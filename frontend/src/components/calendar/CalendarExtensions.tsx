@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CALENDAR_LAYERS,
   type CalendarLayer,
@@ -13,16 +13,19 @@ import {
 import { api } from '../../lib/api';
 import { keys, useServiceTypes, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal } from '../ui';
 import { Icon } from '../icons';
+
+/** Where a scoped feed draws its plans from. */
+type FeedScope = CreateScopedFeedRequest['scope_type'];
+const FEED_SCOPES: readonly FeedScope[] = ['team', 'service_type'];
 
 /** Opt-in layers for one team (null = none chosen); the server decides which the viewer may see. */
 export const useCalendarLayers = (query: CalendarLayersRequest | null) => {
   const { organizationId } = useAuth();
   return useQuery({
     queryKey: keys.calendarLayers(organizationId, query),
-    queryFn: () => api.calendarLayers(query!),
-    enabled: Boolean(organizationId && query),
+    queryFn: organizationId && query ? () => api.calendarLayers(query) : skipToken,
   });
 };
 
@@ -149,16 +152,13 @@ export const ScopedFeedsPanel = () => {
         <div className="space-y-4 text-sm">
           <label className="field">
             {t('feeds.scopeLabel')}
-            <select
+            <ChoiceSelect
               className="input"
               value={draft.scope_type}
-              onChange={(event) =>
-                setDraft({ scope_type: event.target.value as CreateScopedFeedRequest['scope_type'], include_rehearsals: draft.include_rehearsals, layers: [] })
-              }
-            >
-              <option value="team">{t('feeds.scopeOption.team')}</option>
-              <option value="service_type">{t('feeds.scopeOption.service_type')}</option>
-            </select>
+              options={FEED_SCOPES}
+              optionLabel={(scope) => t(`feeds.scopeOption.${scope}`)}
+              onChange={(scope) => setDraft({ scope_type: scope, include_rehearsals: draft.include_rehearsals, layers: [] })}
+            />
           </label>
           {draft.scope_type === 'team' ? (
             <label className="field">

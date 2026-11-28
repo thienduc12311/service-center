@@ -9,10 +9,12 @@ import {
   type FileSummary,
 } from '@service-center/shared';
 import { api } from '../../lib/api';
-import { Button, Modal } from '../ui';
+import { Button, ChoiceSelect, Modal } from '../ui';
 import { AudienceFields, type FileAudienceValue } from './AudienceFields';
 import { FILE_CATEGORIES, fileErrorMessage, fileUploadFailureText } from './fileActions';
 import { useFileUpload } from './useFileUpload';
+
+const CATEGORY_OPTIONS: readonly (FileCategory | '')[] = ['', ...FILE_CATEGORIES];
 
 /** Upload a file, add a web link or write a text document under one parent. */
 export type AddFileMode = 'upload' | 'link' | 'document';
@@ -148,14 +150,17 @@ export const AddFileModal = ({ owner, planId = null, mode, onClose, onAdded }: A
 
         <label className="block">
           <span className="label">{t('files.category')}</span>
-          <select className="input" value={category} onChange={(event) => setCategory(event.target.value as FileCategory | '')}>
-            <option value="">{mode === 'upload' ? t('addFile.categoryFromType') : t('addFile.categoryChoose')}</option>
-            {FILE_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {t(`files.categories.${value}`)}
-              </option>
-            ))}
-          </select>
+          <ChoiceSelect
+            className="input"
+            value={category}
+            options={CATEGORY_OPTIONS}
+            optionLabel={(value) =>
+              value === ''
+                ? mode === 'upload' ? t('addFile.categoryFromType') : t('addFile.categoryChoose')
+                : t(`files.categories.${value}`)
+            }
+            onChange={setCategory}
+          />
         </label>
 
         <AudienceFields ownerKind={owner.kind} planId={planId} value={audience} onChange={setAudience} />

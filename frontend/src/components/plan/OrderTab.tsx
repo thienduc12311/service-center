@@ -176,12 +176,12 @@ export const OrderTab = ({
             ].join(' · ')}
             </span>
           </p>
-          {schedule.planned_finish_at && (
+          {schedule.planned_finish_at && schedule.service_starts_at && (
             <p className="mt-0.5 pl-[22px]">
               <Trans
                 t={t}
                 i18nKey="orderTab.plannedFinish"
-                values={{ start: clock(schedule.service_starts_at!), finish: clock(schedule.planned_finish_at), timeZone }}
+                values={{ start: clock(schedule.service_starts_at), finish: clock(schedule.planned_finish_at), timeZone }}
                 components={[<strong key="finish" className="font-semibold text-slate-700 dark:text-slate-200" />, <span key="zone" className="text-xs" />]}
               />
             </p>
@@ -394,7 +394,8 @@ const useOrderKeyboard = ({ plan, canManage, busy, onEditItem, onMoveItem, onRem
     (id: string | null) => {
       setSelectedId(id);
       const index = id === null ? -1 : items.findIndex((item) => item.id === id);
-      setAnnouncement(index === -1 ? '' : t('orderTab.selected', { title: items[index]!.title, position: index + 1, count: items.length }));
+      const item = items[index];
+      setAnnouncement(item ? t('orderTab.selected', { title: item.title, position: index + 1, count: items.length }) : '');
     },
     [items, t],
   );
@@ -419,15 +420,17 @@ const useOrderKeyboard = ({ plan, canManage, busy, onEditItem, onMoveItem, onRem
       const shortcut = orderShortcutFor(event);
       if (!shortcut) return;
 
-      const selected = selectedIndex === -1 ? null : items[selectedIndex]!;
+      const selected = items[selectedIndex] ?? null;
       const step = (direction: 1 | -1) => {
         if (!items.length) return;
         const next =
           selectedIndex === -1
             ? direction === 1 ? 0 : items.length - 1
             : Math.min(items.length - 1, Math.max(0, selectedIndex + direction));
+        const nextItem = items[next];
+        if (!nextItem) return;
         focusPending.current = true;
-        select(items[next]!.id);
+        select(nextItem.id);
       };
 
       switch (shortcut) {

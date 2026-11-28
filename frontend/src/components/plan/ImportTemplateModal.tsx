@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ApiError, type AttendanceConflict, type PlanDetail, type PlanSummary } from '@service-center/shared';
+import { ApiError, attendanceConflictsFrom, type AttendanceConflict, type PlanDetail, type PlanSummary } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { usePeople, usePlanPages, useInvalidateOrg } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
@@ -99,7 +99,7 @@ export const ImportTemplateModal = ({ open, plan, onClose }: ImportTemplateModal
   // refuses the whole import unless an authorized scheduler gives a reason.
   const conflicts: AttendanceConflict[] =
     runImport.error instanceof ApiError && runImport.error.code === 'scheduling_conflict'
-      ? ((runImport.error.details as AttendanceConflict[] | undefined) ?? [])
+      ? attendanceConflictsFrom(runImport.error.details)
       : [];
   const mayOverride = can('scheduling.override_conflicts', { serviceTypeId: plan.service_type_id });
   const nameOf = (personId: string): string =>

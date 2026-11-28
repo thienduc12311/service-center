@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   ApiError,
@@ -19,14 +19,13 @@ import {
   type PlanDetail,
   type PlanItemDetail,
   type PlanItemDraft,
-  type PlanItemSegment,
   type TeamWithPositions,
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { keys, usePeople, useSong, useSongPages } from '../../hooks/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal } from '../ui';
 import { KeySelect } from '../KeySelect';
 import { SearchCombobox } from '../SearchCombobox';
 import { SearchableSelect } from '../SearchableSelect';
@@ -92,7 +91,7 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
   const effectiveArrangementId = draft.arrangementId ?? song.data?.arrangements.find((a) => a.is_default)?.id;
   const labeledKeys = useQuery({
     queryKey: ['arrangement-materials', organizationId, user?.profile.id, effectiveArrangementId],
-    queryFn: () => api.getArrangementMaterials(effectiveArrangementId!),
+    queryFn: effectiveArrangementId ? () => api.getArrangementMaterials(effectiveArrangementId) : skipToken,
     enabled: draft.itemType === 'song' && !!effectiveArrangementId,
   });
   const changes = useMemo(
@@ -281,7 +280,7 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
               />
               {!!labeledKeys.data?.keys.length && <div className="mt-2">
                 <label className="label" htmlFor="edit-item-labeled-key">{t('editItem.labeledKey')}</label>
-                <select className="input" id="edit-item-labeled-key" value={labeledKeys.data.keys.some((k) => k.song_key === draft.keyOverride) ? draft.keyOverride! : ''} onChange={(e) => set('keyOverride', e.target.value || null)}>
+                <select className="input" id="edit-item-labeled-key" value={draft.keyOverride && labeledKeys.data.keys.some((k) => k.song_key === draft.keyOverride) ? draft.keyOverride : ''} onChange={(e) => set('keyOverride', e.target.value || null)}>
                   <option value="">{t('editItem.labeledKeyNone')}</option>
                   {labeledKeys.data.keys.map((k) => (
                     <option key={k.id} value={k.song_key}>
@@ -331,11 +330,7 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
             </div>
             <div>
               <label className="label" htmlFor="edit-item-segment">{t('editItem.when')}</label>
-              <select id="edit-item-segment" className="input" value={draft.segment} onChange={(event) => set('segment', event.target.value as PlanItemSegment)}>
-                {PLAN_ITEM_SEGMENTS.map((segment) => (
-                  <option key={segment} value={segment}>{t(`segment.${segment}`)}</option>
-                ))}
-              </select>
+              <ChoiceSelect id="edit-item-segment" className="input" value={draft.segment} options={PLAN_ITEM_SEGMENTS} optionLabel={(segment) => t(`segment.${segment}`)} onChange={(segment) => set('segment', segment)} />
             </div>
           </div>
         )}

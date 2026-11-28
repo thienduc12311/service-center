@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { EligibilityStatus } from '@service-center/shared';
 import { api } from '../lib/api';
 import { keys, useInvalidateOrg } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, ErrorNotice } from './ui';
+import { Button, ChoiceSelect, ErrorNotice } from './ui';
 import { useFormatters } from '../i18n';
 
 export interface PersonPolicyPanelProps {
@@ -35,8 +35,7 @@ export const PersonPolicyPanel = ({ personId, profileId }: PersonPolicyPanelProp
   });
   const records = useQuery({
     queryKey: [...keys.person(organizationId, personId), 'eligibility'],
-    queryFn: () => api.listEligibilityRecords(profileId!),
-    enabled: Boolean(profileId),
+    queryFn: profileId ? () => api.listEligibilityRecords(profileId) : skipToken,
   });
 
   const [tagText, setTagText] = useState('');
@@ -59,9 +58,9 @@ export const PersonPolicyPanel = ({ personId, profileId }: PersonPolicyPanelProp
   const [expiresOn, setExpiresOn] = useState('');
 
   const record = useMutation({
-    mutationFn: () =>
+    mutationFn: (userId: string) =>
       api.recordEligibility({
-        user_id: profileId!,
+        user_id: userId,
         kind: kind.trim(),
         status,
         provider: provider.trim(),
@@ -121,13 +120,14 @@ export const PersonPolicyPanel = ({ personId, profileId }: PersonPolicyPanelProp
           {canEdit && (
             <div className="mt-3 grid gap-2 sm:grid-cols-3">
               <input aria-label={t('policy.kindLabel')} className="input" value={kind} onChange={(e) => setKind(e.target.value)} />
-              <select aria-label={t('policy.statusLabel')} className="input" value={status} onChange={(e) => setStatus(e.target.value as EligibilityStatus)}>
-                {ELIGIBILITY_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`policy.status.${value}`)}
-                  </option>
-                ))}
-              </select>
+              <ChoiceSelect
+                aria-label={t('policy.statusLabel')}
+                className="input"
+                value={status}
+                options={ELIGIBILITY_STATUSES}
+                optionLabel={(value) => t(`policy.status.${value}`)}
+                onChange={setStatus}
+              />
               <input aria-label={t('policy.providerLabel')} className="input" value={provider} onChange={(e) => setProvider(e.target.value)} />
               <input aria-label={t('policy.referenceLabel')} className="input" value={reference} onChange={(e) => setReference(e.target.value)} placeholder={t('policy.referencePlaceholder')} />
               <label className="field">
@@ -143,7 +143,7 @@ export const PersonPolicyPanel = ({ personId, profileId }: PersonPolicyPanelProp
                   variant="secondary"
                   disabled={!verifiedOn || !expiresOn || !kind.trim() || !provider.trim()}
                   loading={record.isPending}
-                  onClick={() => record.mutate()}
+                  onClick={() => record.mutate(profileId)}
                 >
                   {t('policy.addRecord')}
                 </Button>

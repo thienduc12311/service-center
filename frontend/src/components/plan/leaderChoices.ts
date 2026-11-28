@@ -49,13 +49,14 @@ export const leaderPersonChoices = ({ plan, roster, labels }: LeaderPersonChoice
   const order: string[] = [];
   for (const assignment of plan.assignments) {
     if (assignment.status === 'declined') continue;
-    if (!roles.has(assignment.person_id)) {
-      roles.set(assignment.person_id, []);
+    let list = roles.get(assignment.person_id);
+    if (!list) {
+      list = [];
+      roles.set(assignment.person_id, list);
       order.push(assignment.person_id);
     }
     const team = assignment.team?.name ?? labels.team;
     const role = assignment.position ? labels.teamPosition(team, assignment.position.name) : team;
-    const list = roles.get(assignment.person_id)!;
     if (!list.includes(role)) list.push(role);
   }
 

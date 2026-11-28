@@ -5,7 +5,7 @@ import {
   STORAGE_BUCKETS,
   avatarFileProblem,
   avatarObjectPath,
-  type AvatarMimeType,
+  isAvatarMimeType,
   type AvatarTarget,
   LocalizedError,
 } from '@service-center/shared';
@@ -45,13 +45,14 @@ export const AvatarUpload = ({ name, url, target, onChange }: AvatarUploadProps)
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const problem = avatarFileProblem(file.type, file.size);
-    if (problem) {
-      setError(new LocalizedError({ key: `common:avatar.problem.${problem}` }));
+    const mimeType = file.type;
+    const problem = avatarFileProblem(mimeType, file.size);
+    if (problem || !isAvatarMimeType(mimeType)) {
+      setError(new LocalizedError({ key: `common:avatar.problem.${problem ?? 'unsupported_type'}` }));
       return;
     }
     await run(async () => {
-      const path = avatarObjectPath(target, crypto.randomUUID(), file.type as AvatarMimeType);
+      const path = avatarObjectPath(target, crypto.randomUUID(), mimeType);
       const { error: uploadError } = await supabase.storage
         .from(STORAGE_BUCKETS.avatars)
         .upload(path, file, { contentType: file.type, upsert: false });

@@ -13,7 +13,7 @@ export interface SongSchedulePanelProps {
 }
 
 /** How many services back the panel looks. */
-const SCHEDULE_LIMITS: readonly number[] = [3, 6, 12];
+const SCHEDULE_LIMITS: readonly [number, ...number[]] = [3, 6, 12];
 /** "Show all": the most the schedule endpoint returns (`songScheduleQuerySchema`). */
 const SCHEDULE_MAX = 50;
 
@@ -24,7 +24,7 @@ const SCHEDULE_MAX = 50;
 export const SongSchedulePanel = ({ songId, arrangementId }: SongSchedulePanelProps) => {
   const { t } = useTranslation('songs');
   const formatters = useFormatters();
-  const [limit, setLimit] = useState<number>(SCHEDULE_LIMITS[0]!);
+  const [limit, setLimit] = useState<number>(SCHEDULE_LIMITS[0]);
   const schedule = useSongSchedule(songId, {
     limit,
     ...(arrangementId ? { arrangement_id: arrangementId } : {}),

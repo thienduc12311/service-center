@@ -2,11 +2,11 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { addLocalDays, resolveOneOffBlockout, type BlockoutRow, type PreviewBlockoutSeriesInput } from '@service-center/shared';
+import { addLocalDays, resolveOneOffBlockout, type AmbiguousTimePolicy, type BlockoutRow, type PreviewBlockoutSeriesInput } from '@service-center/shared';
 import { AffectedCommitments } from './AffectedCommitments';
 import { api } from '../../lib/api';
 import { useBlockouts, useInvalidateOrg } from '../../hooks/queries';
-import { Button, ErrorNotice, Loading } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Loading } from '../ui';
 import { useFormatters } from '../../i18n';
 
 interface AvailabilitySettingsProps {
@@ -18,6 +18,9 @@ interface AvailabilitySettingsProps {
 }
 type Repeat = 'none' | 'weekly' | 'monthly';
 type EndKind = 'count' | 'until';
+const REPEAT_OPTIONS: readonly Repeat[] = ['none', 'weekly', 'monthly'];
+const END_KIND_OPTIONS: readonly EndKind[] = ['count', 'until'];
+const AMBIGUOUS_OPTIONS: readonly AmbiguousTimePolicy[] = ['earlier', 'later'];
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 
@@ -38,7 +41,7 @@ export const AvailabilitySettings = ({ timezone, personId, personName }: Availab
   const [endKind, setEndKind] = useState<EndKind>('count');
   const [count, setCount] = useState(4);
   const [untilDate, setUntilDate] = useState(addLocalDays(today(), 28));
-  const [ambiguousPolicy, setAmbiguousPolicy] = useState<'earlier' | 'later'>('earlier');
+  const [ambiguousPolicy, setAmbiguousPolicy] = useState<AmbiguousTimePolicy>('earlier');
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof api.previewBlockoutSeries>> | null>(null);
 
   const intent = () => ({
@@ -105,10 +108,10 @@ export const AvailabilitySettings = ({ timezone, personId, personName }: Availab
         <label className="label">{allDay ? t('blockouts.endDateExclusive') : t('blockouts.endDate')}<input className="input mt-1" type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} /></label>
         {!allDay && <><label className="label">{t('blockouts.startTime')}<input className="input mt-1" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></label><label className="label">{t('blockouts.endTime')}<input className="input mt-1" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></label></>}
       </div>
-      {!editing && <div className="grid gap-3 sm:grid-cols-2"><label className="label">{t('blockouts.repeat')}<select className="input mt-1" value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}><option value="none">{t('blockouts.repeatOptions.none')}</option><option value="weekly">{t('blockouts.repeatOptions.weekly')}</option><option value="monthly">{t('blockouts.repeatOptions.monthly')}</option></select></label>{repeat !== 'none' && <label className="label">{t('blockouts.ends')}<select className="input mt-1" value={endKind} onChange={(e) => setEndKind(e.target.value as EndKind)}><option value="count">{t('blockouts.endOptions.count')}</option><option value="until">{t('blockouts.endOptions.until')}</option></select></label>}</div>}
+      {!editing && <div className="grid gap-3 sm:grid-cols-2"><label className="label">{t('blockouts.repeat')}<ChoiceSelect className="input mt-1" value={repeat} options={REPEAT_OPTIONS} optionLabel={(option) => t(`blockouts.repeatOptions.${option}`)} onChange={setRepeat} /></label>{repeat !== 'none' && <label className="label">{t('blockouts.ends')}<ChoiceSelect className="input mt-1" value={endKind} options={END_KIND_OPTIONS} optionLabel={(option) => t(`blockouts.endOptions.${option}`)} onChange={setEndKind} /></label>}</div>}
       {repeat !== 'none' && !editing && (endKind === 'count' ? <label className="label">{t('blockouts.occurrences')}<input className="input mt-1" type="number" min={1} max={120} value={count} onChange={(e) => setCount(Number(e.target.value))} /></label> : <label className="label">{t('blockouts.until')}<input className="input mt-1" type="date" min={startDate} value={untilDate} onChange={(e) => setUntilDate(e.target.value)} /></label>)}
       <label className="label">{t('blockouts.reason')} <span className="font-normal text-slate-400">{t('blockouts.private')}</span><input className="input mt-1" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
-      {!allDay && <label className="label">{t('blockouts.ambiguous')}<select className="input mt-1" value={ambiguousPolicy} onChange={(e) => setAmbiguousPolicy(e.target.value as 'earlier' | 'later')}><option value="earlier">{t('blockouts.ambiguousOptions.earlier')}</option><option value="later">{t('blockouts.ambiguousOptions.later')}</option></select></label>}
+      {!allDay && <label className="label">{t('blockouts.ambiguous')}<ChoiceSelect className="input mt-1" value={ambiguousPolicy} options={AMBIGUOUS_OPTIONS} optionLabel={(option) => t(`blockouts.ambiguousOptions.${option}`)} onChange={setAmbiguousPolicy} /></label>}
       <p className="text-xs text-slate-500">{t('blockouts.clockHint')}</p>
       <div className="flex flex-wrap gap-2"><Button type="button" variant="secondary" loading={previewMutation.isPending} onClick={() => previewMutation.mutate()}>{t('common:actions.preview')}</Button><Button type="submit" loading={save.isPending}>{editing ? t('common:actions.saveChanges') : t('blockouts.save')}</Button>{editing && <Button type="button" variant="ghost" onClick={reset}>{t('common:actions.cancel')}</Button>}</div>
       <ErrorNotice error={previewMutation.error ?? save.error} />

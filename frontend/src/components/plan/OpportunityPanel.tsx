@@ -1,15 +1,17 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { LocalizedError, isOwnApproval, replacementRequestExpiry, replacementRequiredTimes, type ApprovedSwapRow, type AssignmentDetail, type OpportunityClaimDetail, type PlanTimeRow, type ReplacementRequestDetail, type SignupOpportunity } from '@service-center/shared';
+import { LocalizedError, isOwnApproval, replacementRequestExpiry, replacementRequiredTimes, type ApprovedSwapRow, type AssignmentDetail, type OpportunityClaimDetail, type OpportunityPolicy, type PlanTimeRow, type ReplacementRequestDetail, type SignupOpportunity } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { keys, useInvalidateOrg, usePeople, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice } from '../ui';
 import { Icon } from '../icons';
 import { useFormatters } from '../../i18n';
 import { SearchCombobox } from '../SearchCombobox';
 import { replacementCandidates, type ReplacementCandidateLabels } from './replacementCandidates';
+
+const OPPORTUNITY_POLICY_OPTIONS: readonly OpportunityPolicy[] = ['leader_approval', 'direct'];
 
 export interface SignupSetupOption {
   teamId: string;
@@ -49,7 +51,7 @@ export const OpportunityPanel = ({ planId, options, assignments, times, currentP
   const swaps = useQuery({ queryKey: [...keys.all(organizationId), 'approved-swaps'], queryFn: () => api.listApprovedSwaps() });
   const [setupPosition, setSetupPosition] = useState('');
   const [capacity, setCapacity] = useState(1);
-  const [approval, setApproval] = useState<'direct' | 'leader_approval'>('leader_approval');
+  const [approval, setApproval] = useState<OpportunityPolicy>('leader_approval');
   const [candidateByRequest, setCandidateByRequest] = useState<Record<string, string>>({});
   const [swapFirst, setSwapFirst] = useState('');
   const [swapSecond, setSwapSecond] = useState('');
@@ -133,7 +135,7 @@ export const OpportunityPanel = ({ planId, options, assignments, times, currentP
     {canManage && <div className="surface-inset grid gap-3 p-3 sm:grid-cols-[minmax(0,1fr)_6rem_minmax(0,1fr)_auto] sm:items-end">
       <label className="field">{t('opportunities.position')}<select className="input" value={setupPosition} onChange={(event) => setSetupPosition(event.target.value)}><option value="">{t('opportunities.choose')}</option>{options.filter((item) => item.canManage && item.needed > 0).map((item) => <option key={item.positionId} value={item.positionId}>{t('common:format.teamPosition', { team: item.teamName, position: item.positionName })}</option>)}</select></label>
       <label className="field">{t('opportunities.capacity')}<input className="input" type="number" min={1} max={200} value={capacity} onChange={(event) => setCapacity(Number(event.target.value))} /></label>
-      <label className="field">{t('opportunities.claimPolicy')}<select className="input" value={approval} onChange={(event) => setApproval(event.target.value as typeof approval)}><option value="leader_approval">{t('opportunities.policy.leader_approval')}</option><option value="direct">{t('opportunities.policy.direct')}</option></select></label>
+      <label className="field">{t('opportunities.claimPolicy')}<ChoiceSelect className="input" value={approval} options={OPPORTUNITY_POLICY_OPTIONS} optionLabel={(policy) => t(`opportunities.policy.${policy}`)} onChange={setApproval} /></label>
       <Button loading={create.isPending} disabled={!setupPosition} onClick={() => create.mutate()}>{t('opportunities.openPosition')}</Button>
     </div>}
     {openings.isLoading ? <p className="text-sm text-slate-500 dark:text-slate-400">{t('opportunities.loading')}</p> : openings.error ? <ErrorNotice error={openings.error} /> : (openings.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-app-border px-4 py-5 text-center text-sm text-slate-500 dark:text-slate-400">{t('opportunities.empty')}</p> : <ul className="grid gap-2 md:grid-cols-2">{(openings.data ?? []).map((opening) => <li key={opening.id} className="rounded-xl border border-app-border p-3.5 text-sm">

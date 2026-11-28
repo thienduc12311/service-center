@@ -818,7 +818,7 @@ export const Modal = ({
 
     const onFocus = (event: FocusEvent) => {
       const dialog = entry.dialog;
-      if (!dialog || topModal() !== entry || dialog.contains(event.target as Node)) return;
+      if (!dialog || topModal() !== entry || (event.target instanceof Node && dialog.contains(event.target))) return;
       focusInside(dialog);
     };
 

@@ -62,7 +62,7 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
   const review = useMutation({ mutationFn: () => api.previewArrangementDuplicate(arrangement.id, duplicateArrangementSchema.parse({ name, expected_revision: arrangement.revision, metadata, sections, chart, key_ids: keyIds, file_ids: fileIds })),
     onSuccess: (result) => { if (active.current) setPreview(result); } });
   const duplicate = useMutation({
-    mutationFn: () => api.duplicateArrangement(arrangement.id, { ...preview!.selection, fingerprint: preview!.fingerprint, idempotency_key: requestKey }),
+    mutationFn: (reviewed: DuplicateArrangementPreview) => api.duplicateArrangement(arrangement.id, { ...reviewed.selection, fingerprint: reviewed.fingerprint, idempotency_key: requestKey }),
     onSuccess: async (result) => { if (!active.current) return; await invalidate(); if (active.current) onDuplicated(result.arrangement_id); },
   });
   const busy = save.isPending || review.isPending || duplicate.isPending;
@@ -116,7 +116,7 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
           <p>{t('curation.previewKeys', { count: preview.keys.length, keys: preview.keys.map((k) => t('curation.keyWithPitch', { label: k.label, key: k.song_key })).join(', ') || t('common:states.none') })}{' '}
             {t('curation.previewFiles', { count: preview.files.length, files: preview.files.map((f) => f.title).join(', ') || t('common:states.none') })}{' '}
             {t('curation.previewReuseNote')}</p>
-          <Button disabled={busy} onClick={() => duplicate.mutate()}>{t('curation.createDuplicate')}</Button>{' '}
+          <Button disabled={busy} onClick={() => duplicate.mutate(preview)}>{t('curation.createDuplicate')}</Button>{' '}
           <Button variant="secondary" disabled={busy} onClick={() => { setPreview(null); setRequestKey(crypto.randomUUID()); duplicate.reset(); review.reset(); }}>{t('curation.changeSelection')}</Button>
           {duplicate.isError && <p className="text-sm">{t('curation.retryHelp')}</p>}
         </div>}

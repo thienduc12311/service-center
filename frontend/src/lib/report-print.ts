@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { reportTable, type AnyReport, type AssignmentStatus, type ReportKind } from '@service-center/shared';
+import { isOneOf, reportTable, type AnyReport, type AssignmentStatus, type ReportKind } from '@service-center/shared';
 import type { Formatters } from '../i18n';
 
 /** Translator for report text: the `reports` namespace, plus `common` for plan statuses. */
@@ -171,7 +171,7 @@ const DEFINITION_KEYS: readonly DefinitionKey[] = [
   'absent', 'unknown', 'occurrences', 'plans', 'planned_seconds', 'actual_seconds', 'difference_seconds', 'response',
 ];
 
-const isDefinitionKey = (key: string): key is DefinitionKey => (DEFINITION_KEYS as readonly string[]).includes(key);
+const isDefinitionKey = (key: string): key is DefinitionKey => isOneOf(DEFINITION_KEYS, key);
 
 /** A metric definition shown with a report. */
 export interface LocalizedDefinition {
@@ -191,8 +191,9 @@ export const localizedDefinitions = (report: Pick<AnyReport, 'definitions'>, t: 
 /** Follow-up response wording ("Pending" / "Declined"). */
 export const followUpResponse = (response: AssignmentStatus, t: ReportTranslator): string => t(RESPONSE_KEYS[response]);
 
-const escapeHtml = (value: string): string =>
-  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+const HTML_ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c] ?? c);
 
 /**
  * Print view of a report: the same table the screen and CSV use, with the

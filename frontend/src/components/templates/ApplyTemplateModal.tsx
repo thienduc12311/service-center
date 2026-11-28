@@ -5,6 +5,7 @@ import {
   ApiError,
   LocalizedError,
   PLAN_TEMPLATE_COMPONENTS,
+  attendanceConflictsFrom,
   type AttendanceConflict,
   type PlanDetail,
   type PlanTemplateComponent,
@@ -107,7 +108,7 @@ export const ApplyTemplateModal = ({ plan, onClose }: ApplyTemplateModalProps) =
 
   const conflicts: AttendanceConflict[] =
     apply.error instanceof ApiError && apply.error.code === 'scheduling_conflict'
-      ? ((apply.error.details as AttendanceConflict[] | undefined) ?? [])
+      ? attendanceConflictsFrom(apply.error.details)
       : [];
   const stale = apply.error instanceof ApiError && apply.error.code !== undefined && STALE_CODES.has(apply.error.code);
   const mayOverride = can('scheduling.override_conflicts', { serviceTypeId: plan.service_type_id });

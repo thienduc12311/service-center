@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   STAGE_MAX_OBJECTS,
+  isOneOf,
   refreshStageObjects,
   stageLayoutIssues,
   type PlanDetail,
@@ -15,7 +16,7 @@ import {
 import { keys, usePlanStageLayouts, useStageTemplates } from '../../hooks/queries';
 import { api } from '../../lib/api';
 import { useAuth } from '../../providers/AuthProvider';
-import { Badge, Button, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Modal } from '../ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Modal } from '../ui';
 import { Icon } from '../icons';
 import { StageCanvas } from './StageCanvas';
 import { useErrorText, useFormatters } from '../../i18n';
@@ -26,8 +27,6 @@ export interface StageTabProps {
 
 /** Gear presets; the label is written into the layout in the editor's language and is then the leader's own text. */
 const GEAR = ['drums', 'keys', 'guitarAmp', 'bassAmp', 'mic', 'monitor', 'podium', 'screen'] as const;
-type GearPreset = (typeof GEAR)[number];
-const isGearPreset = (value: string): value is GearPreset => (GEAR as readonly string[]).includes(value);
 
 const BACKGROUNDS: readonly StageBackground[] = ['blank', 'stage', 'thrust', 'round'];
 
@@ -169,11 +168,7 @@ const CreateLayoutModal = ({ plan, onClose, onCreated }: CreateLayoutModalProps)
         {!templateId && (
           <label className="block">
             <span className="label">{t('stage.background')}</span>
-            <select className="input" value={background} onChange={(event) => setBackground(event.target.value as StageBackground)}>
-              {BACKGROUNDS.map((value) => (
-                <option key={value} value={value}>{t(`stage.backgrounds.${value}`)}</option>
-              ))}
-            </select>
+            <ChoiceSelect className="input" value={background} options={BACKGROUNDS} optionLabel={(value) => t(`stage.backgrounds.${value}`)} onChange={setBackground} />
           </label>
         )}
         <ErrorNotice error={create.error} />
@@ -306,11 +301,7 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
             <h3 className="font-semibold text-slate-900 dark:text-white">{view.layout.name}</h3>
           )}
           {canEdit && (
-            <select aria-label={t('stage.background')} className="input w-auto" value={background} onChange={(event) => setBackground(event.target.value as StageBackground)}>
-              {BACKGROUNDS.map((value) => (
-                <option key={value} value={value}>{t(`stage.backgrounds.${value}`)}</option>
-              ))}
-            </select>
+            <ChoiceSelect aria-label={t('stage.background')} className="input w-auto" value={background} options={BACKGROUNDS} optionLabel={(value) => t(`stage.backgrounds.${value}`)} onChange={setBackground} />
           )}
           <span className="inline-flex items-center gap-1 text-xs text-slate-500 sm:ml-auto dark:text-slate-400">
             <Icon name="clock" className="size-3.5" />
@@ -338,7 +329,7 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
                 value=""
                 onChange={(event) => {
                   const preset = event.target.value;
-                  if (isGearPreset(preset)) {
+                  if (isOneOf(GEAR, preset)) {
                     add({ kind: 'gear', x: 0.5, y: 0.35, w: 0.12, h: 0.09, rotation: 0, label: t(`stage.gear.${preset}`), color: '#64748b' });
                   }
                 }}

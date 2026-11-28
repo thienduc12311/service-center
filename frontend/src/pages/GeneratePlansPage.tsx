@@ -6,6 +6,7 @@ import {
   generationProblemText,
   ApiError,
   LocalizedError,
+  attendanceConflictsFrom,
   MAX_GENERATED_PLANS,
   PLAN_TEMPLATE_COMPONENTS,
   defaultRecurrence,
@@ -25,12 +26,14 @@ import { api } from '../lib/api';
 import { useInvalidateOrg, usePeople, usePlanTemplates, useServiceTypes } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useFormatters, useStructuredText } from '../i18n';
-import { Badge, Button, DateTile, EmptyState, ErrorNotice, PageHeader, SectionHeader } from '../components/ui';
+import { Badge, Button, ChoiceSelect, DateTile, EmptyState, ErrorNotice, PageHeader, SectionHeader } from '../components/ui';
 import { Icon } from '../components/icons';
 import { ConflictList } from '../components/plan/attendance';
 import { TemplateApplyReview } from '../components/templates/TemplateApplyReview';
 import { TemplateSelect } from '../components/templates/TemplateSelect';
 import { RecurrenceFields, planCountProblem } from '../components/templates/RecurrenceFields';
+
+const AMBIGUOUS_CHOICES: readonly AmbiguousTimeChoice[] = ['earlier', 'later'];
 
 const WARN_TONE = 'bg-amber-50 text-amber-700 ring-amber-600/20 dark:bg-amber-500/15 dark:text-amber-300';
 
@@ -148,7 +151,7 @@ export const GeneratePlansPage = () => {
 
   const conflicts: AttendanceConflict[] =
     generate.error instanceof ApiError && generate.error.code === 'scheduling_conflict'
-      ? ((generate.error.details as AttendanceConflict[] | undefined) ?? [])
+      ? attendanceConflictsFrom(generate.error.details)
       : [];
   const nameOf = (personId: string): string =>
     people.data?.find((person) => person.person_id === personId)?.full_name ?? t('common:fallback.someone');
@@ -279,10 +282,14 @@ export const GeneratePlansPage = () => {
 
         <label className="flex flex-wrap items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
           {t('generate.ambiguousLabel')}
-          <select aria-label={t('generate.ambiguousAria')} className="input w-auto" value={ambiguous} onChange={(event) => { setAmbiguous(event.target.value as AmbiguousTimeChoice); invalidatePreview(); }}>
-            <option value="earlier">{t('generate.ambiguousEarlier')}</option>
-            <option value="later">{t('generate.ambiguousLater')}</option>
-          </select>
+          <ChoiceSelect
+            aria-label={t('generate.ambiguousAria')}
+            className="input w-auto"
+            value={ambiguous}
+            options={AMBIGUOUS_CHOICES}
+            optionLabel={(value) => (value === 'earlier' ? t('generate.ambiguousEarlier') : t('generate.ambiguousLater'))}
+            onChange={(value) => { setAmbiguous(value); invalidatePreview(); }}
+          />
         </label>
 
         <ErrorNotice error={review.error} />

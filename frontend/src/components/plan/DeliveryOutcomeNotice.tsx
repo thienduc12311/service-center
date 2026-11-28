@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
+  deliveryStatusSchema,
   isDeliveryErrorCode,
+  isOneOf,
   type AssignmentNotificationSendResult,
   type DeliveryChannel,
   type DeliveryStatus,
@@ -24,8 +26,10 @@ const CHANNELS: readonly DeliveryChannel[] = ['email', 'push', 'in_app'];
 const PROBLEM_STATUSES: readonly DeliveryStatus[] = ['failed', 'ambiguous'];
 
 const describeCounts = (counts: DeliveryStatusCounts, t: TFunction<['staffing', 'common']>): string =>
-  (Object.entries(counts) as Array<[DeliveryStatus, number]>)
-    .map(([status, count]) => t(`staffing:deliveryStatusCount.${status}`, { count }))
+  Object.entries(counts)
+    .flatMap(([status, count]) =>
+      isOneOf(deliveryStatusSchema.options, status) && count !== undefined ? [t(`staffing:deliveryStatusCount.${status}`, { count })] : [],
+    )
     .join(t('common:format.listSeparator'));
 
 /**

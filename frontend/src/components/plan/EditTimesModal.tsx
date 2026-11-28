@@ -16,19 +16,19 @@ import {
   unresolvedOrphans,
   updatePlanTimesBody,
   type AmbiguousTimeChoice,
+  attendanceConflictsFrom,
   type AttendanceConflict,
   type OrphanResolutionAction,
   type PlanDetail,
   type PlanTimeDraft,
   type PlanTimeDraftProblemCode,
   type PlanTimeImpact,
-  type PlanTimeKind,
   type PlanTimeRequest,
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useInvalidateOrg } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal } from '../ui';
 import { Icon } from '../icons';
 import { TimeImpactReview } from './TimeImpactReview';
 import { ConflictList } from './attendance';
@@ -49,6 +49,8 @@ const newDraftId = (): string => globalThis.crypto?.randomUUID?.() ?? `draft-${M
 
 /** Problems a row's own wording explains; the rest use the generic "invalid" line. */
 const ROW_PROBLEMS: readonly PlanTimeDraftProblemCode[] = ['start_skipped', 'end_skipped'];
+
+const AMBIGUOUS_TIME_CHOICES: readonly AmbiguousTimeChoice[] = ['earlier', 'later'];
 
 /**
  * F04 / MOB-015: the plan's full time list. Times are entered on the
@@ -121,7 +123,7 @@ export const EditTimesModal = ({ open, plan, onClose }: EditTimesModalProps) => 
   // Resolving a request to "all times" widens it, so the server re-checks it.
   const commitConflicts: AttendanceConflict[] =
     commit.error instanceof ApiError && commit.error.code === 'scheduling_conflict'
-      ? ((commit.error.details as AttendanceConflict[] | undefined) ?? [])
+      ? attendanceConflictsFrom(commit.error.details)
       : [];
   const nameOf = (personId: string): string =>
     impact?.assignments.find((assignment) => assignment.person_id === personId)?.person_name ?? t('common:fallback.someone');
@@ -204,18 +206,14 @@ export const EditTimesModal = ({ open, plan, onClose }: EditTimesModalProps) => 
           return (
             <div key={draft.id} className="surface-inset space-y-2 p-3">
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <select
+                <ChoiceSelect
                   aria-label={t('editTimes.kindFor', { number: index + 1 })}
                   className="input w-28 shrink-0 sm:w-36"
                   value={draft.kind}
-                  onChange={(event) => update(draft.id, { kind: event.target.value as PlanTimeKind })}
-                >
-                  {PLAN_TIME_KINDS.map((kind) => (
-                    <option key={kind} value={kind}>
-                      {t(`timeKind.${kind}`)}
-                    </option>
-                  ))}
-                </select>
+                  options={PLAN_TIME_KINDS}
+                  optionLabel={(kind) => t(`timeKind.${kind}`)}
+                  onChange={(kind) => update(draft.id, { kind })}
+                />
                 <input
                   aria-label={t('editTimes.labelFor', { number: index + 1 })}
                   className="input min-w-0 flex-1"
@@ -279,15 +277,14 @@ export const EditTimesModal = ({ open, plan, onClose }: EditTimesModalProps) => 
               {planTimeDraftIsRepeated(draft, timeZone) && (
                 <label className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                   {t('templates:generate.ambiguousLabel')}
-                  <select
+                  <ChoiceSelect
                     aria-label={t('editTimes.repeatedFor', { number: index + 1 })}
                     className="input w-40"
                     value={draft.ambiguous}
-                    onChange={(event) => update(draft.id, { ambiguous: event.target.value as AmbiguousTimeChoice })}
-                  >
-                    <option value="earlier">{t('templates:generate.ambiguousEarlier')}</option>
-                    <option value="later">{t('templates:generate.ambiguousLater')}</option>
-                  </select>
+                    options={AMBIGUOUS_TIME_CHOICES}
+                    optionLabel={(choice) => (choice === 'earlier' ? t('templates:generate.ambiguousEarlier') : t('templates:generate.ambiguousLater'))}
+                    onChange={(ambiguous) => update(draft.id, { ambiguous })}
+                  />
                 </label>
               )}
               {problem && ROW_PROBLEMS.includes(problem) && (

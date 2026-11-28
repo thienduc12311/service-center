@@ -39,7 +39,7 @@ export const usePopupMenu = (): PopupMenu => {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close();
+      if (!(event.target instanceof Node && rootRef.current?.contains(event.target))) close();
     };
     document.addEventListener('pointerdown', onPointerDown);
     return () => document.removeEventListener('pointerdown', onPointerDown);

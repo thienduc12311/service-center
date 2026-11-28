@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type {
-  DeliveryChannel,
-  PreparedRequestListItem,
-  ReleaseBatchPreview,
-  ReleaseBatchSummary,
+import {
+  isOneOf,
+  type DeliveryChannel,
+  type PreparedRequestListItem,
+  type ReleaseBatchPreview,
+  type ReleaseBatchSummary,
 } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
@@ -19,13 +20,13 @@ type ReleaseT = TFunction<['staffing', 'common']>;
 
 const SKIP_CODES = ['no_email_address', 'no_login', 'recipient_not_eligible'] as const;
 type SkipCode = (typeof SKIP_CODES)[number];
-const isSkipCode = (code: string): code is SkipCode => (SKIP_CODES as readonly string[]).includes(code);
+const isSkipCode = (code: string): code is SkipCode => isOneOf(SKIP_CODES, code);
 const skipText = (code: string, t: ReleaseT): string => (isSkipCode(code) ? t(`staffing:releaseReview.skip.${code}`) : code);
 
 /** Release failure codes the server records (see `lib/reminders.ts`). */
 const FAILURE_CODES = ['scope_changed', 'actor_not_permitted', 'internal_error'] as const;
 type FailureCode = (typeof FAILURE_CODES)[number];
-const isFailureCode = (code: string): code is FailureCode => (FAILURE_CODES as readonly string[]).includes(code);
+const isFailureCode = (code: string): code is FailureCode => isOneOf(FAILURE_CODES, code);
 const failureText = (code: string, t: ReleaseT): string => (isFailureCode(code) ? t(`staffing:releaseReview.failure.${code}`) : code);
 
 /** `datetime-local` value one hour from now, in the browser's zone. */

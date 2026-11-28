@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { useMutation } from '@tanstack/react-query';
 import { type FileCategory, type FilePlaybackRights, type FileSummary } from '@service-center/shared';
 import { api } from '../../lib/api';
-import { Button, Modal } from '../ui';
+import { Button, ChoiceSelect, Modal } from '../ui';
 import { AudienceFields, type FileAudienceValue } from './AudienceFields';
 import { FILE_CATEGORIES, fileErrorMessage } from './fileActions';
+
+const PLAYBACK_RIGHTS: readonly FilePlaybackRights[] = ['download', 'stream_only'];
 
 export interface FileDetailsModalProps {
   file: FileSummary;
@@ -74,21 +76,24 @@ export const FileDetailsModal = ({ file, planId = null, onClose, onSaved }: File
         )}
         <label className="block">
           <span className="label">{t('files.category')}</span>
-          <select className="input" value={category} onChange={(event) => setCategory(event.target.value as FileCategory)}>
-            {FILE_CATEGORIES.map((value) => (
-              <option key={value} value={value}>
-                {t(`files.categories.${value}`)}
-              </option>
-            ))}
-          </select>
+          <ChoiceSelect
+            className="input"
+            value={category}
+            options={FILE_CATEGORIES}
+            optionLabel={(value) => t(`files.categories.${value}`)}
+            onChange={setCategory}
+          />
         </label>
         {file.kind === 'upload' && (
           <label className="block">
             <span className="label">{t('details.rights')}</span>
-            <select className="input" value={rights} onChange={(event) => setRights(event.target.value as FilePlaybackRights)}>
-              <option value="download">{t('details.rightsOptions.download')}</option>
-              <option value="stream_only">{t('details.rightsOptions.stream_only')}</option>
-            </select>
+            <ChoiceSelect
+              className="input"
+              value={rights}
+              options={PLAYBACK_RIGHTS}
+              optionLabel={(value) => t(`details.rightsOptions.${value}`)}
+              onChange={setRights}
+            />
             {rights === 'stream_only' && (
               <span className="mt-1 block text-xs text-slate-500">{t('details.streamOnlyHint')}</span>
             )}

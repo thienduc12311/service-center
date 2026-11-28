@@ -134,10 +134,10 @@ export const AttendanceTab = ({ plan }: AttendanceTabProps) => {
   const shownRows = teamGroups.reduce((sum, group) => sum + group.items.length, 0);
 
   const save = useMutation({
-    mutationFn: () => {
-      const fingerprint = attendanceBatchFingerprint(data!.time.id, changes, reason);
+    mutationFn: (sheetTimeId: string) => {
+      const fingerprint = attendanceBatchFingerprint(sheetTimeId, changes, reason);
       if (batchKey.current?.fingerprint !== fingerprint) batchKey.current = { fingerprint, key: crypto.randomUUID() };
-      return api.recordAttendance(plan.id, recordAttendanceBody(data!.time.id, changes, reason, batchKey.current.key));
+      return api.recordAttendance(plan.id, recordAttendanceBody(sheetTimeId, changes, reason, batchKey.current.key));
     },
     onSuccess: async (result) => {
       setReviewing(false);
@@ -324,7 +324,7 @@ export const AttendanceTab = ({ plan }: AttendanceTabProps) => {
             {stale ? (
               <Button onClick={() => void reloadAfterStale()}>{t('attendance.reload')}</Button>
             ) : (
-              <Button loading={save.isPending} onClick={() => save.mutate()}>
+              <Button loading={save.isPending} onClick={() => save.mutate(data.time.id)}>
                 {uncertain ? t('attendance.tryAgain') : t('attendance.saveChanges', { count: changes.length })}
               </Button>
             )}

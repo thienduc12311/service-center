@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { PLAN_STATUS_LABELS, type ListPlansRequest, type PlanStatus } from '@service-center/shared';
+import { planStatusSchema, type ListPlansRequest, type PlanStatus } from '@service-center/shared';
 import { api } from '../lib/api';
 import { usePlanPages, useServiceTypes, useInvalidateOrg } from '../hooks/queries';
 import { useUrlEnum, useUrlSearch, useUrlString } from '../hooks/useUrlState';
@@ -26,7 +26,7 @@ import {
 import { PlanListCard } from '../components/plan/PlanListCard';
 import { Icon } from '../components/icons';
 
-const PLAN_STATUSES = Object.keys(PLAN_STATUS_LABELS) as PlanStatus[];
+const PLAN_STATUSES: readonly PlanStatus[] = planStatusSchema.options;
 
 /** The status filter: one status, or '' for every status. */
 type StatusFilter = PlanStatus | '';
@@ -241,7 +241,7 @@ export const PlansPage = () => {
                 id={`plans-month-${month.key}`}
                 className="section-label pt-1"
               >
-                {format.date(month.items[0]!.service_date, 'monthYear')}
+                {format.date(month.items[0].service_date, 'monthYear')}
               </h2>
               <ul className="space-y-3">
                 {month.items.map((plan) => (

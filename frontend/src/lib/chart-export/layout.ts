@@ -159,21 +159,23 @@ interface TextRun {
   style: CSSStyleDeclaration;
 }
 
+const isTextNode = (node: Node): node is Text => node.nodeType === Node.TEXT_NODE;
+
 const collectTextRuns = (view: Window, page: Element): TextRun[] => {
   const walker = page.ownerDocument.createTreeWalker(page, NodeFilter.SHOW_TEXT);
   const runs: TextRun[] = [];
 
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const text = node as Text;
+    if (!isTextNode(node)) continue;
     // Whitespace-only nodes are the template's own indentation, plus the
     // non-breaking space a blank lyric row holds its line open with. Neither
     // puts ink on the paper.
-    if (!text.data.trim()) continue;
+    if (!node.data.trim()) continue;
 
-    const element = text.parentElement;
+    const element = node.parentElement;
     if (!element) continue;
 
-    runs.push({ node: text, element, style: view.getComputedStyle(element) });
+    runs.push({ node, element, style: view.getComputedStyle(element) });
   }
 
   return runs;

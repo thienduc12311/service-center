@@ -6,12 +6,12 @@ import {
   ApiError,
   LocalizedError,
   addLocalDays,
+  isOneOf,
   type OrderOnlyReschedulePreview,
   type ReschedulePlanPreview,
   type ReschedulePreview,
   type ReschedulePreviewRequest,
   type RescheduleResult,
-  type ShiftReschedulePreview,
   type TemplateApplyMode,
   type TemplatePreviewNotice,
 } from '@service-center/shared';
@@ -47,7 +47,7 @@ const COUNT_KEYS: RescheduleCountKey[] = [
 /** What an order-only move reports as untouched (server enum values). */
 const UNCHANGED_PARTS = ['times', 'roster', 'answers', 'reminder_jobs', 'calendar_feeds', 'notes'] as const;
 type UnchangedPart = (typeof UNCHANGED_PARTS)[number];
-const isUnchangedPart = (value: string): value is UnchangedPart => (UNCHANGED_PARTS as readonly string[]).includes(value);
+const isUnchangedPart = (value: string): value is UnchangedPart => isOneOf(UNCHANGED_PARTS, value);
 
 interface NoticesProps {
   notices: TemplatePreviewNotice[];
@@ -282,8 +282,8 @@ export const ReschedulePlansPage = () => {
   }
 
   const selected = Object.keys(dates);
-  const shiftPreview = preview?.mode === 'shift' ? (preview as ShiftReschedulePreview) : null;
-  const orderPreview = preview?.mode === 'order_only' ? (preview as OrderOnlyReschedulePreview) : null;
+  const shiftPreview = preview?.mode === 'shift' ? preview : null;
+  const orderPreview = preview?.mode === 'order_only' ? preview : null;
 
   return (
     <div className="space-y-5">
@@ -313,9 +313,9 @@ export const ReschedulePlansPage = () => {
               icon="check"
               disabled={selected.length === 0 || shiftDays === 0}
               onClick={() => {
-                setDates(Object.fromEntries(selected.map((id) => {
+                setDates(Object.fromEntries(Object.entries(dates).map(([id, date]) => {
                   const plan = upcoming.find((candidate) => candidate.id === id);
-                  return [id, plan ? addLocalDays(browserDate(plan.service_date), shiftDays) : dates[id]!];
+                  return [id, plan ? addLocalDays(browserDate(plan.service_date), shiftDays) : date];
                 })));
                 clearReview();
               }}

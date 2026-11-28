@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { FILE_DOWNLOAD_TTL_SECONDS } from '@service-center/shared';
 import { keys } from '../../hooks/queries';
 import { useQueryScope } from '../../hooks/scopedQuery';
@@ -22,7 +22,7 @@ export const MediaThumbnail = ({ fileId, alt, className = 'h-8 w-12' }: MediaThu
   const { org, authorization } = useQueryScope();
   const url = useQuery({
     queryKey: [...keys.media(org), 'thumbnail', fileId, authorization] as const,
-    queryFn: async () => (await api.fileDownload(fileId!, { disposition: 'inline' })).url,
+    queryFn: fileId ? async () => (await api.fileDownload(fileId, { disposition: 'inline' })).url : skipToken,
     enabled: Boolean(org && fileId),
     // A download URL lives a minute; the browser keeps the image it loaded.
     staleTime: (FILE_DOWNLOAD_TTL_SECONDS - 10) * 1000,

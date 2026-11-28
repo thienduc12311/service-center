@@ -10,7 +10,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice } from '../ui';
 
 export interface BulkRosterPanelProps {
   /** Selected Person ids. */
@@ -93,23 +93,17 @@ export const BulkRosterPanel = ({ personIds, onDone }: BulkRosterPanelProps) => 
           <label className="label" htmlFor="bulk-action">
             {t('bulk.change')}
           </label>
-          <select
+          <ChoiceSelect
             id="bulk-action"
             className="input"
             value={action}
-            onChange={(e) => {
-              setAction(e.target.value as RosterBulkAction);
+            options={BULK_ACTIONS.filter((value) => (isTagAction(value) ? canTags : manageableTeams.length > 0))}
+            optionLabel={(value) => t(`bulk.actions.${value}`)}
+            onChange={(value) => {
+              setAction(value);
               resetPreview();
             }}
-          >
-            {BULK_ACTIONS
-              .filter((value) => (isTagAction(value) ? canTags : manageableTeams.length > 0))
-              .map((value) => (
-                <option key={value} value={value}>
-                  {t(`bulk.actions.${value}`)}
-                </option>
-              ))}
-          </select>
+          />
         </div>
         {isTagAction(action) ? (
           <div>

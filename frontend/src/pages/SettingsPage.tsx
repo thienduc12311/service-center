@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, t
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { isAdmin, isLeader, personalFeedState, STORAGE_BUCKETS, type OrganizationRow } from '@service-center/shared';
+import { isAdmin, isLeader, isOneOf, personalFeedState, STORAGE_BUCKETS, type OrganizationRow } from '@service-center/shared';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useCalendarFeed, useInvalidateOrg, useOrganizationStorage } from '../hooks/queries';
@@ -107,7 +107,7 @@ export const SettingsPage = () => {
   const personalKey = personalIds.join(',');
   useEffect(() => {
     if (!showPersonal) return;
-    const ids = personalKey.split(',') as SettingsSection[];
+    const ids = personalKey.split(',').filter((id) => isOneOf(SETTINGS_SECTIONS, id));
     // The current section is the last one whose top has passed just below
     // the sticky header and nav; at the very bottom it is the last section.
     // Five rect reads per scroll event is cheap enough to skip batching.
@@ -252,7 +252,7 @@ export const SettingsPage = () => {
                   <div className="space-y-3">
                     <div className="flex gap-2">
                       <input className="input min-w-0 flex-1 font-mono text-xs" readOnly value={feed.url} />
-                      <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(feed.url!)}>{t('common:actions.copy')}</Button>
+                      <Button variant="secondary" onClick={() => { if (feed.url) void navigator.clipboard.writeText(feed.url); }}>{t('common:actions.copy')}</Button>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <a className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-200" href={feed.webcal_url ?? undefined}>
@@ -304,7 +304,8 @@ export const SettingsPage = () => {
 };
 
 /** The settings pages, one shown at a time. */
-type SettingsSection = 'profile' | 'appearance' | 'church' | 'access' | 'reminders' | 'calendar' | 'availability' | 'account';
+const SETTINGS_SECTIONS = ['profile', 'appearance', 'church', 'access', 'reminders', 'calendar', 'availability', 'account'] as const;
+type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 /** How far below the viewport top a section must reach to count as current (sticky bars + a little). */
 const SPY_OFFSET_PX = 160;
@@ -494,7 +495,7 @@ const OrganizationSettings = ({
   }, [organization]);
 
   const saveProfile = useMutation({
-    mutationFn: () => api.updateOrganization(organization!.id, organizationProfileToInput(profile)),
+    mutationFn: (id: string) => api.updateOrganization(id, organizationProfileToInput(profile)),
     onSuccess: async () => {
       await onChanged();
       setEditingProfile(false);
@@ -569,7 +570,7 @@ const OrganizationSettings = ({
         <form
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
-            saveProfile.mutate();
+            saveProfile.mutate(organization.id);
           }}
           className="mt-5 grid grid-cols-1 gap-4 border-t border-app-border pt-5 sm:grid-cols-2"
         >

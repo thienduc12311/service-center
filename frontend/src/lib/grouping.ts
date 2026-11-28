@@ -1,7 +1,7 @@
 /** One run of a grouped list: the shared key and the items under it, in list order. */
 export interface ListGroup<T> {
   key: string;
-  items: T[];
+  items: [T, ...T[]];
 }
 
 /**
@@ -11,7 +11,7 @@ export interface ListGroup<T> {
  * re-sorted.
  */
 export const groupBy = <T,>(items: readonly T[], keyOf: (item: T) => string): ListGroup<T>[] => {
-  const groups = new Map<string, T[]>();
+  const groups = new Map<string, [T, ...T[]]>();
   for (const item of items) {
     const key = keyOf(item);
     const group = groups.get(key);

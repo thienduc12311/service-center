@@ -84,13 +84,13 @@ export const MessageComposerModal = ({ plan, teams, onClose }: MessageComposerMo
   });
 
   const send = useMutation({
-    mutationFn: () => api.sendMessage(messageSendBody({
+    mutationFn: (reviewed: MessageAudiencePreview) => api.sendMessage(messageSendBody({
       audience,
       subject,
       body,
       templateId,
       excluded,
-      preview: preview!,
+      preview: reviewed,
       idempotencyKey: sendKey.current,
     })),
     onSuccess: async (result) => {
@@ -309,7 +309,9 @@ export const MessageComposerModal = ({ plan, teams, onClose }: MessageComposerMo
           <Button
             loading={send.isPending}
             disabled={!preview || reachable.length === 0 || !subject.trim() || !body.trim() || unknown.length > 0 || outcome === 'keyReused'}
-            onClick={() => send.mutate()}
+            onClick={() => {
+              if (preview) send.mutate(preview);
+            }}
           >
             {outcome === 'uncertain' ? t('messageComposer.tryAgain') : t('messageComposer.sendTo', { count: reachable.length })}
           </Button>

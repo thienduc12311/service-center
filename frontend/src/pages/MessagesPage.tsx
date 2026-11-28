@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { DeliveryStatus, MessageRecipientOutcome, OperationalMessageSummary } from '@service-center/shared';
+import { isDeliveryErrorCode, type DeliveryStatus, type MessageRecipientOutcome, type OperationalMessageSummary } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useInvalidateOrg, useMessage, useMessagePages, useTeams } from '../hooks/queries';
 import { matchesSearch } from '../lib/search';
@@ -24,36 +24,6 @@ const NEUTRAL = 'bg-slate-100 text-slate-600 ring-slate-500/20 dark:bg-slate-800
 type MessageBox = 'received' | 'sent';
 
 /** Delivery error codes with a plain-language reason in `messages:delivery.errors`. */
-const DELIVERY_ERROR_CODES = [
-  'no_email_address',
-  'no_active_device',
-  'recipient_not_eligible',
-  'scheduler_not_active',
-  'plan_missing',
-  'request_missing',
-  'already_reviewed',
-  'provider_rate_limited',
-  'provider_unavailable',
-  'provider_rejected',
-  'provider_misconfigured',
-  'provider_timeout',
-  'outcome_unknown',
-  'worker_lease_expired',
-  'internal_error',
-  'reminder_obsolete',
-  'provider_duplicate_key',
-  'content_removed',
-  'conversation_muted',
-  'channel_not_used',
-  'already_read',
-  'plan_not_published',
-] as const;
-
-type DeliveryErrorCode = (typeof DELIVERY_ERROR_CODES)[number];
-
-const isDeliveryErrorCode = (code: string): code is DeliveryErrorCode =>
-  (DELIVERY_ERROR_CODES as readonly string[]).includes(code);
-
 /** Messages sent to me, and (for senders) messages I sent with their outcomes. */
 export const MessagesPage = () => {
   const { t } = useTranslation(['messages', 'common']);
@@ -205,7 +175,7 @@ export const MessageDetailPage = () => {
   const { messageId } = useParams<{ messageId: string }>();
   const message = useMessage(messageId);
   const invalidate = useInvalidateOrg();
-  const retry = useMutation({ mutationFn: () => api.retryMessage(messageId!), onSuccess: invalidate });
+  const retry = useMutation({ mutationFn: (id: string) => api.retryMessage(id), onSuccess: invalidate });
 
   if (message.isLoading) return <SkeletonList rows={3} />;
   if (message.error) {
@@ -240,7 +210,7 @@ export const MessageDetailPage = () => {
               ? t('messageDetail.recipientsHeadingWithExcluded', { included: row.recipient_count, excluded: row.excluded_count })
               : t('messageDetail.recipientsHeading', { included: row.recipient_count })}
             action={can_retry ? (
-              <Button variant="secondary" size="sm" loading={retry.isPending} onClick={() => retry.mutate()}>
+              <Button variant="secondary" size="sm" loading={retry.isPending} onClick={() => retry.mutate(row.id)}>
                 {t('messageDetail.retry', { count: failed })}
               </Button>
             ) : undefined}

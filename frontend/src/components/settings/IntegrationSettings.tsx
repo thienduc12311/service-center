@@ -10,6 +10,7 @@ import {
   type WebhookDeliveryStatus,
   type WebhookEndpointSummary,
   type WebhookEventType,
+  isOneOf,
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import {
@@ -56,16 +57,12 @@ const KNOWN_WEBHOOK_ERRORS = [
   'endpoint_disabled',
   'endpoint_revoked',
 ] as const;
-type KnownWebhookError = (typeof KNOWN_WEBHOOK_ERRORS)[number];
-
-const isKnownWebhookError = (code: string): code is KnownWebhookError =>
-  (KNOWN_WEBHOOK_ERRORS as readonly string[]).includes(code);
 
 /** Human text for a stored delivery error code (`http_503` → "Endpoint answered HTTP 503"); unknown codes stay as-is. */
 const webhookErrorText = (t: TFunction<'settings'>, code: string): string => {
   const http = /^http_(\d{3})$/.exec(code);
   if (http) return t('integrations.webhookError.http', { status: http[1] });
-  return isKnownWebhookError(code) ? t(`integrations.webhookError.${code}`) : code;
+  return isOneOf(KNOWN_WEBHOOK_ERRORS, code) ? t(`integrations.webhookError.${code}`) : code;
 };
 
 /** Shown once after creation: the value cannot be retrieved again. */

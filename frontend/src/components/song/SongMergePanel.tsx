@@ -31,7 +31,7 @@ const MergeWorkspace = ({ song }: SongMergePanelProps) => {
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const candidates = useQuery({ queryKey: ['song-duplicates', organizationId, user?.profile.id, song.id], queryFn: () => api.getSongDuplicates(song.id), enabled: expanded });
   const review = useMutation({ mutationFn: () => api.previewSongMerge({ winner_id: winnerId, loser_id: song.id }), onSuccess: (r) => { if (active.current) setPreview(r); } });
-  const merge = useMutation({ mutationFn: () => api.mergeSongs({ winner_id: preview!.winner_id, loser_id: preview!.loser_id, fingerprint: preview!.fingerprint, idempotency_key: requestKey }),
+  const merge = useMutation({ mutationFn: (reviewed: SongMergePreview) => api.mergeSongs({ winner_id: reviewed.winner_id, loser_id: reviewed.loser_id, fingerprint: reviewed.fingerprint, idempotency_key: requestKey }),
     onSuccess: async (r) => { if (!active.current) return; await invalidate(); if (active.current) navigate(`/songs/${r.winner_id}`); } });
   const busy = review.isPending || merge.isPending;
   return <details className="card group p-5" onToggle={(e) => setExpanded(e.currentTarget.open)}>
@@ -87,7 +87,7 @@ const MergeWorkspace = ({ song }: SongMergePanelProps) => {
           <p className="text-sm">{t('merge.liveHistory', { count: preview.live_history })}</p>
         </details>
         {preview.blockers.length > 0 && <ul className="list-inside list-disc">{preview.blockers.map((b) => <li key={b}>{b}</li>)}</ul>}
-        <Button variant="danger" disabled={busy || preview.blockers.length > 0} onClick={() => merge.mutate()}>{t('merge.mergeReviewed')}</Button>{' '}
+        <Button variant="danger" disabled={busy || preview.blockers.length > 0} onClick={() => merge.mutate(preview)}>{t('merge.mergeReviewed')}</Button>{' '}
         <Button variant="secondary" disabled={busy} onClick={() => { setPreview(null); setRequestKey(crypto.randomUUID()); merge.reset(); review.reset(); }}>{t('merge.changeReview')}</Button>
         {merge.isError && <p className="text-sm">{t('merge.retryHelp')}</p>}
       </div>}
