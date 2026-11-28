@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import type { AttendanceConflict } from '../types/attendance.js';
 import { conflictOverrideReason, idempotencyKey, uuid } from './common.js';
-import { planTimeSchema } from './plan.js';
+import { planTimeKindSchema, planTimeSchema } from './plan.js';
 
 export const attendanceModeSchema = z.enum(['all', 'selected']);
 
@@ -76,3 +77,22 @@ export type SetAssignmentAttendanceRequest = z.input<typeof setAssignmentAttenda
 export type PreviewPlanTimesInput = z.infer<typeof previewPlanTimesSchema>;
 /** What a client sends to preview a full time list. */
 export type PreviewPlanTimesRequest = z.input<typeof previewPlanTimesSchema>;
+
+/** One conflict as the API returns it in a refused change's error `details`. */
+export const attendanceConflictSchema: z.ZodType<AttendanceConflict> = z.object({
+  candidate_key: z.string(),
+  person_id: z.string(),
+  kind: z.enum(['blockout', 'overlapping_commitment']),
+  severity: z.enum(['blocking', 'warning']),
+  plan_time_id: z.string().nullable(),
+  interval_source: z.enum(['plan_time', 'untimed_fallback']),
+  starts_at: z.string(),
+  ends_at: z.string(),
+  other_plan_id: z.string().nullable(),
+  other_assignment_id: z.string().nullable(),
+  other_plan_time_id: z.string().nullable(),
+  other_time_kind: planTimeKindSchema.nullable(),
+  detail: z.string(),
+  redacted: z.boolean(),
+  override_permitted: z.boolean().optional(),
+});

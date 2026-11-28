@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LocalizedError } from '@service-center/shared';
+import { LocalizedError, type RespondToAssignmentNotificationRequest } from '@service-center/shared';
 import { api } from '../lib/api';
 import { Button, DateTile, ErrorNotice, Loading } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -12,7 +12,7 @@ import { LocaleSwitcher, useFormatters, useRecipientLanguage } from '../i18n';
 /** One answer to an assignment request, sent with the link's token. */
 interface ResponseVariables {
   token: string;
-  status: 'confirmed' | 'declined';
+  status: RespondToAssignmentNotificationRequest['status'];
 }
 
 export const RespondAssignmentPage = () => {

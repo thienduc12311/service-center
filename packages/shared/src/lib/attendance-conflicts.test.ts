@@ -28,6 +28,10 @@ describe('attendanceConflictsFrom', () => {
   it('reads missing or malformed details as no conflicts', () => {
     expect(attendanceConflictsFrom(undefined)).toEqual([]);
     expect(attendanceConflictsFrom({ conflicts: [conflict] })).toEqual([]);
-    expect(attendanceConflictsFrom([{ ...conflict, severity: 'fatal' }])).toEqual([]);
+  });
+
+  it('drops only the malformed entries and keeps the rest', () => {
+    const unknownKind = { ...conflict, candidate_key: 'c2', other_time_kind: 'setup' };
+    expect(attendanceConflictsFrom([conflict, unknownKind, null])).toEqual([conflict]);
   });
 });
