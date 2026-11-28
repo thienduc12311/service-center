@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ListErrorNotice, Menu, MenuItem, Modal, Tabs, listFailed, listOffline, overflowMask } from './ui';
+import { ChoiceSelect, ListErrorNotice, Menu, MenuItem, Modal, Tabs, listFailed, listOffline, overflowMask } from './ui';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -398,5 +398,22 @@ describe('Tabs overflow cue (W2-PLANS-D11)', () => {
     expect(strip.dataset.overflowEnd).toBe('true');
     expect(strip.dataset.overflowStart).toBeUndefined();
     expect(strip.style.maskImage).toContain('transparent');
+  });
+});
+
+describe('ChoiceSelect', () => {
+  it('reports the chosen option with its listed value', async () => {
+    const onChange = vi.fn();
+    render(
+      <ChoiceSelect
+        aria-label="Size"
+        value="small"
+        options={['small', 'large'] as const}
+        optionLabel={(value) => value.toUpperCase()}
+        onChange={onChange}
+      />,
+    );
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Size' }), 'LARGE');
+    expect(onChange).toHaveBeenCalledWith('large');
   });
 });

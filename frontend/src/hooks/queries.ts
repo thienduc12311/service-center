@@ -3,6 +3,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  skipToken,
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { useMemo } from 'react';
@@ -185,7 +186,7 @@ export const usePerson = (id: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.person(org, id ?? ''),
-    queryFn: () => api.getPerson(id!),
+    queryFn: id ? () => api.getPerson(id) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -244,7 +245,7 @@ export const useSong = (id: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.song(org, id ?? ''),
-    queryFn: () => api.getSong(id!),
+    queryFn: id ? () => api.getSong(id) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -257,7 +258,7 @@ export const useSongSchedule = (
   const { org, authorization } = useQueryScope();
   return useQuery({
     ...scopedQuery(keys.songSchedule(org, id ?? '', query), authorization, [id]),
-    queryFn: () => api.getSongSchedule(id!, query),
+    queryFn: id ? () => api.getSongSchedule(id, query) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -291,7 +292,7 @@ export const usePlan = (id: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.plan(org, id ?? ''),
-    queryFn: () => api.getPlan(id!),
+    queryFn: id ? () => api.getPlan(id) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -476,7 +477,7 @@ export const useSongbook = (id: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.songbook(org, id ?? ''),
-    queryFn: () => api.getSongbook(id!),
+    queryFn: id ? () => api.getSongbook(id) : skipToken,
     enabled: Boolean(org && id),
     // document_url is signed for SONGBOOK_DOCUMENT_URL_TTL_SECONDS; never
     // hand a cached (possibly expired) one to the viewer on return.
@@ -641,7 +642,7 @@ export const useAvailabilityRequest = (id: string | null) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.availabilityRequest(org, id ?? ''),
-    queryFn: () => api.getAvailabilityRequest(id!),
+    queryFn: id ? () => api.getAvailabilityRequest(id) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -655,7 +656,7 @@ export const useDelegatedSchedule = (id: string | undefined, enabled: boolean) =
   const org = useOrg();
   return useQuery({
     queryKey: keys.delegatedSchedule(org, id ?? ''),
-    queryFn: () => api.delegatedSchedule(id!),
+    queryFn: id ? () => api.delegatedSchedule(id) : skipToken,
     enabled: Boolean(org && id) && enabled,
   });
 };
@@ -689,7 +690,7 @@ export const useItemComments = (itemId: string | null) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.itemComments(org, itemId ?? ''),
-    queryFn: () => api.itemComments(itemId!, { limit: 50 }),
+    queryFn: itemId ? () => api.itemComments(itemId, { limit: 50 }) : skipToken,
     enabled: Boolean(org && itemId),
     retry: false,
   });
@@ -700,7 +701,7 @@ export const useMentionCandidates = (target: { plan_id: string } | { conversatio
   const id = target ? ('plan_id' in target ? `plan:${target.plan_id}` : `conversation:${target.conversation_id}`) : '';
   return useQuery({
     queryKey: keys.mentionCandidates(org, id),
-    queryFn: () => api.mentionCandidates(target!),
+    queryFn: target ? () => api.mentionCandidates(target) : skipToken,
     enabled: Boolean(org && target),
     retry: false,
   });
@@ -732,7 +733,7 @@ export const useMessage = (id: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.message(org, id ?? ''),
-    queryFn: () => api.getMessage(id!),
+    queryFn: id ? () => api.getMessage(id) : skipToken,
     enabled: Boolean(org && id),
     retry: false,
   });
@@ -772,7 +773,7 @@ export const useConversation = (id: string | undefined) => {
   const { queryKey } = scopedQuery(keys.conversation(org, id ?? ''), authorization);
   const query = useQuery({
     queryKey,
-    queryFn: () => api.getConversation(id!),
+    queryFn: id ? () => api.getConversation(id) : skipToken,
     enabled: Boolean(org && id),
     refetchInterval: CONVERSATION_THREAD_POLL_MS,
     refetchOnWindowFocus: 'always',
@@ -796,7 +797,7 @@ export const usePlanTemplate = (id: string | null, revision: number | null = nul
   const org = useOrg();
   return useQuery({
     queryKey: keys.planTemplate(org, id ?? '', revision),
-    queryFn: () => api.planTemplate(id!, revision ?? undefined),
+    queryFn: id ? () => api.planTemplate(id, revision ?? undefined) : skipToken,
     enabled: Boolean(org && id),
   });
 };
@@ -805,7 +806,7 @@ export const useTemplateApplications = (planId: string | undefined, enabled = tr
   const org = useOrg();
   return useQuery({
     queryKey: keys.templateApplications(org, planId ?? ''),
-    queryFn: () => api.planTemplateApplications(planId!),
+    queryFn: planId ? () => api.planTemplateApplications(planId) : skipToken,
     enabled: Boolean(org && planId) && enabled,
   });
 };
@@ -819,7 +820,7 @@ export const useLivePlanRuns = (planId: string | undefined) => {
   useBroadcastRefresh('live_plan', planId ? [planId] : [], { queryKey, exact: true });
   return useQuery({
     queryKey,
-    queryFn: () => api.liveRuns(planId!),
+    queryFn: planId ? () => api.liveRuns(planId) : skipToken,
     enabled: Boolean(org && planId),
     refetchInterval: LIVE_FALLBACK_POLL_MS,
     refetchOnWindowFocus: 'always',
@@ -831,7 +832,7 @@ export const useLiveRunHistory = (runId: string | null, enabled: boolean) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.liveRunHistory(org, runId ?? ''),
-    queryFn: () => api.liveRunHistory(runId!),
+    queryFn: runId ? () => api.liveRunHistory(runId) : skipToken,
     enabled: Boolean(org && runId && enabled),
   });
 };
@@ -842,7 +843,7 @@ export const useParentFiles = (ownerKind: FileOwnerKind, ownerId: string | null 
   const org = useOrg();
   return useQuery({
     queryKey: keys.parentFiles(org, ownerKind, ownerId ?? ''),
-    queryFn: () => api.files(ownerKind, ownerId!),
+    queryFn: ownerId ? () => api.files(ownerKind, ownerId) : skipToken,
     enabled: Boolean(org && ownerId),
   });
 };
@@ -851,21 +852,21 @@ export const usePlanFiles = (planId: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.planFiles(org, planId ?? ''),
-    queryFn: () => api.planFiles(planId!),
+    queryFn: planId ? () => api.planFiles(planId) : skipToken,
     enabled: Boolean(org && planId),
   });
 };
 
 export const useFileDetail = (fileId: string | null) => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.file(org, fileId ?? ''), queryFn: () => api.file(fileId!), enabled: Boolean(org && fileId) });
+  return useQuery({ queryKey: keys.file(org, fileId ?? ''), queryFn: fileId ? () => api.file(fileId) : skipToken, enabled: Boolean(org && fileId) });
 };
 
 export const useFileDocument = (fileId: string | null, versionId: string | null) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.fileDocument(org, fileId ?? '', versionId),
-    queryFn: () => api.fileDocument(fileId!, versionId ?? undefined),
+    queryFn: fileId ? () => api.fileDocument(fileId, versionId ?? undefined) : skipToken,
     enabled: Boolean(org && fileId),
   });
 };
@@ -887,7 +888,7 @@ export const useRehearsalManifest = (planId: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.rehearsal(org, planId ?? ''),
-    queryFn: () => api.rehearsalManifest(planId!),
+    queryFn: planId ? () => api.rehearsalManifest(planId) : skipToken,
     enabled: Boolean(org && planId),
     staleTime: REHEARSAL_MANIFEST_TTL_SECONDS * 1000,
     refetchInterval: REHEARSAL_MANIFEST_TTL_SECONDS * 1000,
@@ -907,7 +908,7 @@ export const useMediaDetail = (mediaId: string | null | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.mediaDetail(org, mediaId ?? ''),
-    queryFn: () => api.media(mediaId!),
+    queryFn: mediaId ? () => api.media(mediaId) : skipToken,
     enabled: Boolean(org && mediaId),
   });
 };
@@ -931,7 +932,7 @@ export const usePlanStageLayouts = (planId: string | undefined) => {
   const org = useOrg();
   return useQuery({
     queryKey: keys.stageLayouts(org, planId ?? ''),
-    queryFn: () => api.planStageLayouts(planId!),
+    queryFn: planId ? () => api.planStageLayouts(planId) : skipToken,
     enabled: Boolean(org && planId),
   });
 };
