@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type {
   RotationPreviewEntry,
+  RotationSubstitutePolicy,
   TeamRotation,
   TeamRotationException,
   TeamRotationSlot,
@@ -11,7 +12,7 @@ import type {
 import { api } from '../../lib/api';
 import { keys, useRotations } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Badge, Button, ErrorNotice, Loading } from '../ui';
+import { Badge, Button, ChoiceSelect, ErrorNotice, Loading } from '../ui';
 import { Icon } from '../icons';
 import { useFormatters } from '../../i18n';
 
@@ -26,13 +27,21 @@ export interface RotationsPanelProps {
   members: RotationMember[];
 }
 
+/** A saved rotation at the revision being archived. */
+interface SavedRotationRef {
+  id: string;
+  revision: number;
+}
+
+const SUBSTITUTE_POLICIES: readonly RotationSubstitutePolicy[] = ['vacancy', 'fairness'];
+
 interface RotationDraft {
   id: string | null;
   revision: number;
   name: string;
   cycle_weeks: number;
   anchor_date: string;
-  substitute_policy: 'vacancy' | 'fairness';
+  substitute_policy: RotationSubstitutePolicy;
   slots: TeamRotationSlot[];
   exceptions: TeamRotationException[];
 }
@@ -70,7 +79,7 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
     onSuccess: async (saved) => { setDraft(toDraft(saved)); await refresh(); },
   });
   const archive = useMutation({
-    mutationFn: (value: RotationDraft) => api.archiveRotation(value.id!, value.revision),
+    mutationFn: (value: SavedRotationRef) => api.archiveRotation(value.id, value.revision),
     onSuccess: async () => { setDraft(null); setPreview(null); await refresh(); },
   });
   const loadPreview = useMutation({
@@ -125,10 +134,7 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
             </label>
             <label className="field">{t('rotations.anchorDate')}<input className="input" type="date" required value={draft.anchor_date} onChange={(e) => setDraft({ ...draft, anchor_date: e.target.value })} /></label>
             <label className="field">{t('rotations.substitutePolicy')}
-              <select className="input" value={draft.substitute_policy} onChange={(e) => setDraft({ ...draft, substitute_policy: e.target.value as RotationDraft['substitute_policy'] })}>
-                <option value="vacancy">{t('rotations.policy.vacancy')}</option>
-                <option value="fairness">{t('rotations.policy.fairness')}</option>
-              </select>
+              <ChoiceSelect className="input" value={draft.substitute_policy} options={SUBSTITUTE_POLICIES} optionLabel={(policy) => t(`rotations.policy.${policy}`)} onChange={(policy) => setDraft({ ...draft, substitute_policy: policy })} />
             </label>
           </div>
           <div className="scrollbar-thin overflow-x-auto rounded-xl border border-app-border">
@@ -187,8 +193,8 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
           </div>
           <div className="flex flex-wrap gap-2 border-t border-app-border pt-4">
             <Button type="submit" icon="check" loading={save.isPending} disabled={!draft.name.trim()}>{draft.id ? t('rotations.saveVersion') : t('rotations.create')}</Button>
-            {draft.id && <Button type="button" variant="secondary" loading={loadPreview.isPending} onClick={() => loadPreview.mutate(draft.id!)}>{t('rotations.previewWeeks', { count: 12 })}</Button>}
-            {draft.id && <Button type="button" variant="secondary" loading={archive.isPending} onClick={() => archive.mutate(draft)}>{t('common:actions.archive')}</Button>}
+            {draft.id && <Button type="button" variant="secondary" loading={loadPreview.isPending} onClick={() => { if (draft.id) loadPreview.mutate(draft.id); }}>{t('rotations.previewWeeks', { count: 12 })}</Button>}
+            {draft.id && <Button type="button" variant="secondary" loading={archive.isPending} onClick={() => { if (draft.id) archive.mutate({ id: draft.id, revision: draft.revision }); }}>{t('common:actions.archive')}</Button>}
             {draft.id && <span className="self-center text-xs text-slate-500 dark:text-slate-400">{t('rotations.version', { number: draft.revision })}</span>}
           </div>
         </form>

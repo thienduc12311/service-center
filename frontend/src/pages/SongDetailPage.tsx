@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import type { ArrangementRow } from '@service-center/shared';
+import type { ArrangementRow, SongRow } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useSong, useInvalidateOrg } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
@@ -40,7 +40,7 @@ export const SongDetailPage = () => {
   const [editingArrangement, setEditingArrangement] = useState<ArrangementRow | null>(null);
 
   const removeSong = useMutation({
-    mutationFn: () => api.deleteSong(songId!),
+    mutationFn: (id: string) => api.deleteSong(id),
     onSuccess: async () => {
       await invalidate();
       navigate('/songs');
@@ -56,7 +56,7 @@ export const SongDetailPage = () => {
   });
 
   const archive = useMutation({
-    mutationFn: () => api.archiveSong(songId!, { expected_revision: song.data!.revision, archived: !song.data!.archived_at }),
+    mutationFn: (current: SongRow) => api.archiveSong(current.id, { expected_revision: current.revision, archived: !current.archived_at }),
     onSuccess: () => invalidate(),
     onError: () => { void invalidate(); },
   });
@@ -94,7 +94,7 @@ export const SongDetailPage = () => {
         onDelete={() => {
           if (removeSong.isPending) return;
           if (window.confirm(t('songDetail.deleteSongConfirm', { title: detail.title }))) {
-            removeSong.mutate();
+            removeSong.mutate(detail.id);
           }
         }}
       />
@@ -109,7 +109,7 @@ export const SongDetailPage = () => {
           {pane.kind === 'arrangement' && arrangement?.archived_at && <Notice tone="warning">{t('songDetail.archivedArrangement')}</Notice>}
           {canManage && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="secondary" disabled={archive.isPending} onClick={() => archive.mutate()}>{detail.archived_at ? t('songDetail.restoreSong') : t('songDetail.archiveSong')}</Button>
+              <Button size="sm" variant="secondary" disabled={archive.isPending} onClick={() => archive.mutate(detail)}>{detail.archived_at ? t('songDetail.restoreSong') : t('songDetail.archiveSong')}</Button>
               {pane.kind === 'arrangement' && arrangement && <Button size="sm" variant="secondary" disabled={archiveArrangement.isPending} onClick={() => archiveArrangement.mutate(arrangement)}>{arrangement.archived_at ? t('songDetail.restoreArrangement') : t('songDetail.archiveArrangement')}</Button>}
             </div>
           )}

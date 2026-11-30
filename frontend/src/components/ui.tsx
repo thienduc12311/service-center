@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, RefObject } from 'react';
+import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode, RefObject, SelectHTMLAttributes } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { isOneOf } from '@service-center/shared';
 import { avatarColor, initials } from '../lib/format';
 import { useErrorText } from '../i18n';
 import { usePopupMenu } from '../hooks/usePopupMenu';
@@ -456,6 +457,36 @@ export function Segmented<T extends string>({ items, value, onChange, label, cla
   );
 }
 
+export interface ChoiceSelectProps<T extends string>
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange' | 'children'> {
+  value: T;
+  /** Every value the select offers, in display order. */
+  options: readonly T[];
+  /** The visible text for one option. */
+  optionLabel: (value: T) => string;
+  onChange: (value: T) => void;
+}
+
+/** A native `<select>` over a fixed list; `onChange` only ever receives one of `options`. */
+export function ChoiceSelect<T extends string>({ value, options, optionLabel, onChange, ...props }: ChoiceSelectProps<T>) {
+  return (
+    <select
+      {...props}
+      value={value}
+      onChange={(event) => {
+        const next = event.target.value;
+        if (isOneOf(options, next)) onChange(next);
+      }}
+    >
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {optionLabel(option)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /* -------------------------------------------------------------------------
  * States
  * ---------------------------------------------------------------------- */
@@ -787,7 +818,7 @@ export const Modal = ({
 
     const onFocus = (event: FocusEvent) => {
       const dialog = entry.dialog;
-      if (!dialog || topModal() !== entry || dialog.contains(event.target as Node)) return;
+      if (!dialog || topModal() !== entry || (event.target instanceof Node && dialog.contains(event.target))) return;
       focusInside(dialog);
     };
 

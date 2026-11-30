@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   LIVE_FALLBACK_POLL_MS,
@@ -137,14 +137,14 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   const query = useQuery({
     queryKey,
     enabled: Boolean(organizationId && runId),
-    queryFn: async (): Promise<LiveStateReading> => {
+    queryFn: runId ? async (): Promise<LiveStateReading> => {
       const requestStartedAt = Date.now();
-      const state = await api.liveRunState(runId!);
+      const state = await api.liveRunState(runId);
       const receivedAt = Date.now();
       return latestLiveReading(queryClient.getQueryData(queryKey), {
         state, offsetMs: estimateClockOffset({ serverNow: state.server_now, requestStartedAt, responseReceivedAt: receivedAt }), receivedAt,
       });
-    },
+    } : skipToken,
     refetchInterval: (q) => isAccessLoss(q.state.error) ? false : LIVE_FALLBACK_POLL_MS,
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
@@ -181,7 +181,8 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   const command = useMutation({
     mutationFn: async (input: LiveRunActionInput) => {
       const requestStartedAt = Date.now();
-      return { next: await api.liveRunAction(runId!, input), requestStartedAt };
+      if (!runId) throw new Error('No live run to command');
+      return { next: await api.liveRunAction(runId, input), requestStartedAt };
     },
     onSuccess: ({ next, requestStartedAt }) => {
       failed.current = null;
@@ -210,7 +211,7 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
         client_id: clientId,
         action_id: crypto.randomUUID(),
         expected_revision: state.run.revision,
-      } as LiveRunActionInput);
+      });
     },
     [state, command, clientId],
   );
@@ -218,7 +219,7 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   const retry = useCallback(() => {
     if (!failed.current || command.isPending) return;
     const input = failed.current;
-    setPending(input.action === 'renew' ? null : (input as LiveCommand));
+    setPending(input.action === 'renew' ? null : input);
     command.mutate(input);
   }, [command]);
 

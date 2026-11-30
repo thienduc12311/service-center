@@ -20,7 +20,7 @@ import { groupBy } from '../lib/grouping';
 import { matchesSearch } from '../lib/search';
 import { useAuth } from '../providers/AuthProvider';
 import { useFormatters } from '../i18n';
-import { Badge, Button, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Loading, Notice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Loading, Notice, PageHeader, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 import { useTemplateNames } from '../components/templates/useTemplateNames';
 import { NewTemplateModal } from '../components/templates/NewTemplateModal';
@@ -60,7 +60,8 @@ const move = <T,>(list: readonly T[], index: number, by: number): T[] => {
   const target = index + by;
   if (target < 0 || target >= list.length) return [...list];
   const next = [...list];
-  [next[index], next[target]] = [next[target]!, next[index]!];
+  next.splice(index, 1, ...list.slice(target, target + 1));
+  next.splice(target, 1, ...list.slice(index, index + 1));
   return next;
 };
 
@@ -210,9 +211,7 @@ const TemplateEditor = ({ template, viewingOld, onOpenTemplate }: TemplateEditor
           )}
           {!readOnly && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <select aria-label={t('editor.newTimeKind')} className="input w-auto" value={newTimeKind} onChange={(event) => setNewTimeKind(event.target.value as PlanTimeKind)}>
-                {TIME_KINDS.map((kind) => <option key={kind} value={kind}>{t(`timeKinds.${kind}`)}</option>)}
-              </select>
+              <ChoiceSelect aria-label={t('editor.newTimeKind')} className="input w-auto" value={newTimeKind} options={TIME_KINDS} optionLabel={(kind) => t(`timeKinds.${kind}`)} onChange={setNewTimeKind} />
               <Button
                 variant="secondary"
                 size="sm"
@@ -520,7 +519,7 @@ export const PlanTemplatesPage = () => {
                     value={revision ?? detail.data.current_revision}
                     onChange={(event) => {
                       const value = Number(event.target.value);
-                      setRevision(value === detail.data!.current_revision ? null : value);
+                      setRevision(value === detail.data?.current_revision ? null : value);
                     }}
                   >
                     {detail.data.revisions.map((info) => (

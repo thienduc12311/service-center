@@ -45,9 +45,23 @@ const sameSlot = (a: { plan_id: string; position_id: string; person_id: string }
 
 type StaffingT = TFunction<['staffing', 'common']>;
 
+/** Every exclusion code, keyed so a new code is a compile error here. */
+const EXCLUSION_CODES: Record<ProposalExclusionCode, true> = {
+  not_position_member: true,
+  blockout: true,
+  overlapping_commitment: true,
+  already_on_plan: true,
+  already_chosen_on_plan: true,
+  excluded_by_reviewer: true,
+};
+
+const isExclusionCode = (code: string): code is ProposalExclusionCode => Object.hasOwn(EXCLUSION_CODES, code);
+
 const exclusionSummary = (counts: Partial<Record<ProposalExclusionCode, number>>, t: StaffingT): string =>
-  (Object.entries(counts) as Array<[ProposalExclusionCode, number]>)
-    .map(([code, count]) => t(`staffing:proposalReview.exclusionCount.${code}`, { count }))
+  Object.entries(counts)
+    .flatMap(([code, count]) =>
+      isExclusionCode(code) && count !== undefined ? [t(`staffing:proposalReview.exclusionCount.${code}`, { count })] : [],
+    )
     .join(' · ');
 
 /** Membership check only: the shared map's keys are the known preference codes. */

@@ -5,9 +5,11 @@ import type { AssignmentVisibility, TeamWithPositions } from '@service-center/sh
 import { api } from '../lib/api';
 import { keys, useTeams, useInvalidateOrg } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, ErrorNotice, Modal, Spinner } from './ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal, Spinner } from './ui';
 import { ScopeAccessEditor } from './settings/ScopeAccessEditor';
 import { ReminderPolicyEditor } from './settings/ReminderPolicyEditor';
+
+const VISIBILITY_OPTIONS: readonly AssignmentVisibility[] = ['released', 'prepared'];
 
 export interface TeamPolicyModalProps {
   team: TeamWithPositions;
@@ -90,15 +92,14 @@ export const TeamPolicyModal = ({ team, onClose }: TeamPolicyModalProps) => {
           <fieldset disabled={!canEdit} className="space-y-4">
             <div>
               <label className="label" htmlFor="team-default-visibility">{t('teamPolicy.newRequests')}</label>
-              <select
+              <ChoiceSelect
                 id="team-default-visibility"
                 className="input"
                 value={visibility}
-                onChange={(e) => setVisibility(e.target.value as AssignmentVisibility)}
-              >
-                <option value="released">{t('teamPolicy.visibility.released')}</option>
-                <option value="prepared">{t('teamPolicy.visibility.prepared')}</option>
-              </select>
+                options={VISIBILITY_OPTIONS}
+                optionLabel={(value) => t(`teamPolicy.visibility.${value}`)}
+                onChange={setVisibility}
+              />
             </div>
 
             <div>

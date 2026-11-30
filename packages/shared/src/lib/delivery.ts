@@ -1,5 +1,6 @@
 import type { DeliveryChannel, DeliveryStatus } from '../types/database.js';
 import type { DeliveryOutcome, DeliveryOutcomeSummary } from '../types/domain.js';
+import { isOneOf } from './guards.js';
 
 /** Outcomes an administrator may retry. */
 export const RETRYABLE_DELIVERY_STATUSES: readonly DeliveryStatus[] = ['failed', 'ambiguous'];
@@ -102,4 +103,4 @@ export const DELIVERY_ERROR_CODES = [
 export type DeliveryErrorCode = (typeof DELIVERY_ERROR_CODES)[number];
 
 export const isDeliveryErrorCode = (code: string): code is DeliveryErrorCode =>
-  (DELIVERY_ERROR_CODES as readonly string[]).includes(code);
+  isOneOf(DELIVERY_ERROR_CODES, code);

@@ -1,13 +1,19 @@
 import { useState, type ReactNode } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LocalizedError } from '@service-center/shared';
+import { LocalizedError, type RespondToAssignmentNotificationRequest } from '@service-center/shared';
 import { api } from '../lib/api';
 import { Button, DateTile, ErrorNotice, Loading } from '../components/ui';
 import { Icon } from '../components/icons';
 import { AuthLayout } from '../components/AuthLayout';
 import { LocaleSwitcher, useFormatters, useRecipientLanguage } from '../i18n';
+
+/** One answer to an assignment request, sent with the link's token. */
+interface ResponseVariables {
+  token: string;
+  status: RespondToAssignmentNotificationRequest['status'];
+}
 
 export const RespondAssignmentPage = () => {
   const { t } = useTranslation(['auth', 'common']);
@@ -17,11 +23,11 @@ export const RespondAssignmentPage = () => {
   const [done, setDone] = useState<'confirmed' | 'declined' | null>(null);
   const preview = useQuery({
     queryKey: ['assignment-response', token],
-    queryFn: () => api.previewAssignmentResponse(token!),
+    queryFn: token ? () => api.previewAssignmentResponse(token) : skipToken,
     enabled: Boolean(token),
   });
   const respond = useMutation({
-    mutationFn: (status: 'confirmed' | 'declined') => api.respondToAssignmentNotification(token!, { status }),
+    mutationFn: ({ token: notificationToken, status }: ResponseVariables) => api.respondToAssignmentNotification(notificationToken, { status }),
     onSuccess: (result) => setDone(result.status),
   });
   // Once the token is verified, show the page in the recipient's saved language.
@@ -91,8 +97,8 @@ export const RespondAssignmentPage = () => {
         <ErrorNotice error={respond.error} />
       </div>
       <div className="grid grid-cols-2 gap-3 border-t border-app-border bg-slate-50/70 px-6 py-4 sm:px-8 dark:bg-slate-950/40">
-        <Button size="lg" variant="secondary" icon="close" loading={respond.isPending} onClick={() => respond.mutate('declined')}>{t('common:actions.decline')}</Button>
-        <Button size="lg" icon="check" loading={respond.isPending} onClick={() => respond.mutate('confirmed')}>{t('common:actions.confirm')}</Button>
+        <Button size="lg" variant="secondary" icon="close" loading={respond.isPending} onClick={() => respond.mutate({ token, status: 'declined' })}>{t('common:actions.decline')}</Button>
+        <Button size="lg" icon="check" loading={respond.isPending} onClick={() => respond.mutate({ token, status: 'confirmed' })}>{t('common:actions.confirm')}</Button>
       </div>
     </section>,
   );

@@ -11,7 +11,7 @@ import {
 import { api } from '../../lib/api';
 import { keys, useFolderTree, useInvalidateOrg, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal, Notice, Spinner } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal, Notice, Spinner } from '../ui';
 import { flattenFolders } from './folders';
 
 export interface CopyServiceTypeModalProps {
@@ -126,18 +126,14 @@ export const CopyServiceTypeModal = ({ source, onClose, onCopied }: CopyServiceT
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label className="label" htmlFor="copy-st-recurrence">{t('serviceTypes.copy.recurrence')}</label>
-            <select
+            <ChoiceSelect
               id="copy-st-recurrence"
               className="input"
               value={form.recurrence}
-              onChange={(event) => setForm({ ...form, recurrence: event.target.value as PlanRecurrence })}
-            >
-              {RECURRENCES.map((recurrence) => (
-                <option key={recurrence} value={recurrence}>
-                  {t(`teams:nameStep.recurrence.${recurrence}`)}
-                </option>
-              ))}
-            </select>
+              options={RECURRENCES}
+              optionLabel={(recurrence) => t(`teams:nameStep.recurrence.${recurrence}`)}
+              onChange={(recurrence) => setForm({ ...form, recurrence })}
+            />
           </div>
           <div>
             <label className="label" htmlFor="copy-st-folder">{t('serviceTypes.copy.folder')}</label>

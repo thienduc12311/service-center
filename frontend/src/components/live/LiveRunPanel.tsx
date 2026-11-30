@@ -10,7 +10,7 @@ import {
   type LiveRunWarningCode,
   type LiveView,
 } from '@service-center/shared';
-import { Badge, Button, Modal } from '../ui';
+import { Badge, Button, ChoiceSelect, Modal } from '../ui';
 import { Icon } from '../icons';
 import { useLiveRefusalText, type LiveConnection, type LiveRunHandle } from './useLiveRun';
 import { useFormatters, useLanguage } from '../../i18n';
@@ -283,16 +283,14 @@ export const LiveRunPanel = ({ live, onStage }: LiveRunPanelProps) => {
             )}
             <label className="flex items-center gap-2 text-sm text-slate-600 sm:ml-auto dark:text-slate-300">
               {t('live.countdownLabel')}
-              <select
+              <ChoiceSelect
                 className="input w-auto"
                 value={run.countdown_policy}
                 disabled={busy}
-                onChange={(event) => live.send({ action: 'set_policy', countdown_policy: event.target.value as LiveCountdownPolicy })}
-              >
-                {LIVE_POLICIES.map((policy) => (
-                  <option key={policy} value={policy}>{t(`live.policies.${policy}`)}</option>
-                ))}
-              </select>
+                options={LIVE_POLICIES}
+                optionLabel={(policy) => t(`live.policies.${policy}`)}
+                onChange={(policy) => live.send({ action: 'set_policy', countdown_policy: policy })}
+              />
             </label>
             <Button variant="ghost" disabled={busy} onClick={() => live.send({ action: 'release_control' })}>{t('live.releaseControl')}</Button>
           </div>

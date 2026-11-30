@@ -5,6 +5,7 @@ import {
   type FileOwnerKind,
 } from '@service-center/shared';
 import { useTeams } from '../../hooks/queries';
+import { ChoiceSelect } from '../ui';
 
 /** The audience part of a file form; teams/positions only when that audience is chosen. */
 export interface FileAudienceValue {
@@ -32,17 +33,13 @@ export const AudienceFields = ({ ownerKind, value, onChange, planId = null }: Au
   return (
     <fieldset className="space-y-3">
       <legend className="label">{t('audience.legend')}</legend>
-      <select
+      <ChoiceSelect
         className="input"
         value={value.audience}
-        onChange={(event) => onChange({ ...value, audience: event.target.value as FileAudience })}
-      >
-        {audiences.map((audience) => (
-          <option key={audience} value={audience}>
-            {t(`files.audiences.${audience}`)}
-          </option>
-        ))}
-      </select>
+        options={audiences}
+        optionLabel={(audience) => t(`files.audiences.${audience}`)}
+        onChange={(audience) => onChange({ ...value, audience })}
+      />
       <p className="text-xs text-slate-500">
         {ownerKind === 'song' || ownerKind === 'arrangement' ? t('audience.songLeaders') : t('audience.planLeaders')}
         {value.audience === 'scheduled' ? ` ${t('audience.scheduledHint')}` : ''}

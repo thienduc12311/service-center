@@ -7,9 +7,9 @@ import {
   weekdayNames,
   type PlanSeriesEnd,
   type PlanSeriesRecurrence,
-  type RecurrenceOrdinal,
 } from '@service-center/shared';
 import { useStructuredText } from '../../i18n';
+import { ChoiceSelect } from '../ui';
 
 type Frequency = PlanSeriesRecurrence['frequency'];
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly_weekday', 'monthly_day'];
@@ -70,14 +70,14 @@ export const RecurrenceFields = ({
     <div className="grid gap-3 sm:grid-cols-2">
       <div>
         <label className="label" htmlFor="gen-frequency">{t('generate.frequencyLabel')}</label>
-        <select
+        <ChoiceSelect
           id="gen-frequency"
           className="input"
           value={recurrence.frequency}
-          onChange={(event) => onRecurrenceChange(recurrenceForFrequency(event.target.value as Frequency, startDate))}
-        >
-          {FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{t(FREQUENCY_LABEL[frequency])}</option>)}
-        </select>
+          options={FREQUENCIES}
+          optionLabel={(frequency) => t(FREQUENCY_LABEL[frequency])}
+          onChange={(frequency) => onRecurrenceChange(recurrenceForFrequency(frequency, startDate))}
+        />
         {serviceTypeName && <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{t('generate.followsServiceType', { serviceType: serviceTypeName })}</p>}
       </div>
 
@@ -101,14 +101,14 @@ export const RecurrenceFields = ({
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <label className="label" htmlFor="gen-ordinal">{t('generate.weekOfMonth')}</label>
-            <select
+            <ChoiceSelect
               id="gen-ordinal"
               className="input"
               value={recurrence.ordinal}
-              onChange={(event) => onRecurrenceChange({ ...recurrence, ordinal: event.target.value as RecurrenceOrdinal })}
-            >
-              {RECURRENCE_ORDINALS.map((ordinal) => <option key={ordinal} value={ordinal}>{t(`recurrence.ordinal.${ordinal}`)}</option>)}
-            </select>
+              options={RECURRENCE_ORDINALS}
+              optionLabel={(ordinal) => t(`recurrence.ordinal.${ordinal}`)}
+              onChange={(ordinal) => onRecurrenceChange({ ...recurrence, ordinal })}
+            />
           </div>
           <div className="min-w-0">
             <label className="label" htmlFor="gen-weekday">{t('generate.weekday')}</label>

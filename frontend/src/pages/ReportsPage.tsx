@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   canRebuildReportExport,
   defaultReportFilters,
@@ -114,14 +114,14 @@ export const ReportsPage = () => {
 
   const report = useQuery({
     queryKey: keys.report(organizationId, kind, filters),
-    queryFn: () => fetchReport(kind, filters!),
+    queryFn: filters ? () => fetchReport(kind, filters) : skipToken,
     enabled: Boolean(filters),
   });
   const table = useMemo(() => (report.data ? localizedReportTable(report.data, localization) : null), [report.data, localization]);
   const rowOrder = useMemo(() => (table ? sortedRowOrder(table.raw, sort, localization.locale) : []), [table, sort, localization.locale]);
 
   const csv = useMutation({
-    mutationFn: async () => downloadText(await api.reportCsv(kind, filters!), `${kind.replace('_', '-')}-${filters!.from}-to-${filters!.to}.csv`),
+    mutationFn: async (current: ReportFiltersRequest) => downloadText(await api.reportCsv(kind, current), `${kind.replace('_', '-')}-${current.from}-to-${current.to}.csv`),
   });
   const exports = useQuery({
     queryKey: keys.reportExports(organizationId),
@@ -129,7 +129,7 @@ export const ReportsPage = () => {
     refetchInterval: (query) => (reportExportsInProgress(query.state.data) ? 5000 : false),
   });
   const queueExport = useMutation({
-    mutationFn: () => api.requestReportExport({ kind, filters: filters!, idempotency_key: crypto.randomUUID() }),
+    mutationFn: (current: ReportFiltersRequest) => api.requestReportExport({ kind, filters: current, idempotency_key: crypto.randomUUID() }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.reportExports(organizationId) }),
   });
 
@@ -275,12 +275,12 @@ export const ReportsPage = () => {
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => printDocument(reportPrintHtml(report.data!, localization), reportTitle(report.data!.kind, t))}
+                onClick={() => { if (report.data) printDocument(reportPrintHtml(report.data, localization), reportTitle(report.data.kind, t)); }}
               >
                 {t('common:actions.print')}
               </Button>
-              <Button variant="secondary" size="sm" icon="document" loading={csv.isPending} onClick={() => csv.mutate()}>{t('results.downloadCsv')}</Button>
-              <Button variant="secondary" size="sm" icon="clock" loading={queueExport.isPending} onClick={() => queueExport.mutate()}>{t('results.queueExport')}</Button>
+              <Button variant="secondary" size="sm" icon="document" loading={csv.isPending} onClick={() => csv.mutate(filters)}>{t('results.downloadCsv')}</Button>
+              <Button variant="secondary" size="sm" icon="clock" loading={queueExport.isPending} onClick={() => queueExport.mutate(filters)}>{t('results.queueExport')}</Button>
             </div>
           </div>
           <ErrorNotice error={csv.error ?? queueExport.error} />
@@ -324,7 +324,7 @@ export const ReportsPage = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {rowOrder.map((rowIndex) => (
-                    <tr key={rowIndex} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">{table.rows[rowIndex]!.map((value, i) => <td key={i} className="whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-200">{value}</td>)}</tr>
+                    <tr key={rowIndex} className="transition hover:bg-slate-50 dark:hover:bg-slate-800/40">{table.rows[rowIndex]?.map((value, i) => <td key={i} className="whitespace-nowrap px-4 py-2 text-slate-700 dark:text-slate-200">{value}</td>)}</tr>
                   ))}
                 </tbody>
               </table>

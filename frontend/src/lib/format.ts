@@ -27,8 +27,9 @@ export const planTone: Record<PlanStatus, string> = {
 
 /** Deterministic colour per person, so avatars stay stable between renders. */
 export const avatarColor = (seed: string): string => {
+  const first = 'bg-brand-100 text-brand-700';
   const palette = [
-    'bg-brand-100 text-brand-700',
+    first,
     'bg-emerald-100 text-emerald-700',
     'bg-amber-100 text-amber-700',
     'bg-sky-100 text-sky-700',
@@ -37,5 +38,5 @@ export const avatarColor = (seed: string): string => {
   ];
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return palette[hash % palette.length]!;
+  return palette[hash % palette.length] ?? first;
 };

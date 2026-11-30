@@ -24,6 +24,12 @@ const MAX_PLANS = 12;
 const LOOKBACK_OPTIONS = [28, 56, 90, 180, 365];
 const STALE_CODES = new Set(['proposal_stale', 'proposal_expired', 'scheduling_conflict']);
 
+/** A recompute of one proposal with the reviewer's edits. */
+interface RecomputeVariables {
+  proposal: StaffingProposal;
+  edits: StaffingProposalEdits;
+}
+
 /** Translation keys for the ordering policy, in the order `describeProposalPolicy` returns its lines. */
 const POLICY_KEYS = ['kept', 'locks', 'eligibility', 'rotation', 'freshness', 'fairnessOrder', 'fairnessDisclaimer'] as const;
 
@@ -79,15 +85,15 @@ export const StaffingProposalsPage = () => {
     onSuccess: async (next) => { show(next); await client.invalidateQueries({ queryKey: keys.staffingProposals(organizationId) }); },
   });
   const recompute = useMutation({
-    mutationFn: (edits: StaffingProposalEdits) => api.recomputeStaffingProposal(proposal!.id, { expected_revision: proposal!.revision, edits }),
+    mutationFn: ({ proposal: current, edits }: RecomputeVariables) => api.recomputeStaffingProposal(current.id, { expected_revision: current.revision, edits }),
     onSuccess: show,
   });
   const refresh = useMutation({
-    mutationFn: () => api.refreshStaffingProposal(proposal!.id),
+    mutationFn: (current: StaffingProposal) => api.refreshStaffingProposal(current.id),
     onSuccess: async (next) => { show(next); commitMutation.reset(); await client.invalidateQueries({ queryKey: keys.staffingProposals(organizationId) }); },
   });
   const commitMutation = useMutation({
-    mutationFn: () => api.commitStaffingProposal(proposal!.id, { expected_revision: proposal!.revision, idempotency_key: commitKey }),
+    mutationFn: (current: StaffingProposal) => api.commitStaffingProposal(current.id, { expected_revision: current.revision, idempotency_key: commitKey }),
     onSuccess: async (result) => {
       setCommitted(result); setConfirming(false);
       setProposal((current) => current && { ...current, status: 'committed', commit_result: result });
@@ -150,11 +156,11 @@ export const StaffingProposalsPage = () => {
           </fieldset>
           <ErrorNotice error={generate.error ?? plans.error ?? teams.error} />
           <div className="flex justify-end border-t border-app-border pt-4"><Button icon="sparkle" disabled={!planIds.length || !teamIds.length} loading={generate.isPending} onClick={() => generate.mutate()}>{t('proposals.preview')}</Button></div>
-          {(drafts.data ?? []).length > 0 && (
+          {drafts.data && drafts.data.length > 0 && (
             <div>
               <p className="section-label mb-2">{t('proposals.recentDrafts')}</p>
               <ul className="row-list surface-inset text-sm">
-                {drafts.data!.map((draft) => (
+                {drafts.data.map((draft) => (
                   <li key={draft.id} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2">
                     <Icon name="document" className="size-4 shrink-0 text-slate-400" />
                     <button type="button" className="min-w-0 text-left font-medium text-brand-700 hover:underline dark:text-brand-200" onClick={() => show(draft)}>
@@ -191,7 +197,7 @@ export const StaffingProposalsPage = () => {
                 />
               </p>
               <Button variant="secondary" onClick={() => { setProposal(null); setCommitted(null); commitMutation.reset(); }}>{t('proposals.changeScope')}</Button>
-              {proposal.status === 'draft' && <Button variant="secondary" icon="sparkle" loading={refresh.isPending} onClick={() => refresh.mutate()}>{t('proposals.refreshFromCurrent')}</Button>}
+              {proposal.status === 'draft' && <Button variant="secondary" icon="sparkle" loading={refresh.isPending} onClick={() => refresh.mutate(proposal)}>{t('proposals.refreshFromCurrent')}</Button>}
               {proposal.status === 'draft' && (
                 <Button icon="check" disabled={proposal.expired || toCreate === 0 || recompute.isPending}
                   onClick={() => { setCommitKey(crypto.randomUUID()); commitMutation.reset(); setConfirming(true); }}>
@@ -230,7 +236,7 @@ export const StaffingProposalsPage = () => {
               </details>
             )}
           </section>
-          <ProposalReview proposal={proposal} busy={recompute.isPending} onEdit={(edits) => recompute.mutate(edits)} />
+          <ProposalReview proposal={proposal} busy={recompute.isPending} onEdit={(edits) => recompute.mutate({ proposal, edits })} />
         </>
       )}
 
@@ -252,10 +258,10 @@ export const StaffingProposalsPage = () => {
           <p>{t('proposals.confirmBody', { count: toCreate })}</p>
           <p>{t('proposals.confirmStale')}</p>
           <ErrorNotice error={commitError} />
-          {needsRefresh && <Button variant="secondary" loading={refresh.isPending} onClick={() => { setConfirming(false); refresh.mutate(); }}>{t('proposals.refreshProposal')}</Button>}
+          {needsRefresh && <Button variant="secondary" loading={refresh.isPending} onClick={() => { setConfirming(false); if (proposal) refresh.mutate(proposal); }}>{t('proposals.refreshProposal')}</Button>}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setConfirming(false)}>{t('common:actions.back')}</Button>
-            <Button loading={commitMutation.isPending} disabled={needsRefresh} onClick={() => commitMutation.mutate()}>{t('proposals.commit')}</Button>
+            <Button loading={commitMutation.isPending} disabled={needsRefresh} onClick={() => { if (proposal) commitMutation.mutate(proposal); }}>{t('proposals.commit')}</Button>
           </div>
         </div>
       </Modal>

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { PlanRecurrence } from '@service-center/shared';
 import type { NameStepValue } from './types';
+import { ChoiceSelect } from '../ui';
 
 export interface NameStepProps {
   value: NameStepValue;
@@ -81,20 +82,14 @@ export const NameStep = ({ value, onChange }: NameStepProps) => {
           <label className="label text-base" htmlFor="service-type-recurrence">
             {t('nameStep.recurrenceLabel')}
           </label>
-          <select
+          <ChoiceSelect
             id="service-type-recurrence"
             className="input sm:w-52"
             value={value.recurrence}
-            onChange={(event) =>
-              onChange({ ...value, recurrence: event.target.value as PlanRecurrence })
-            }
-          >
-            {RECURRENCES.map((recurrence) => (
-              <option key={recurrence} value={recurrence}>
-                {t(`nameStep.recurrence.${recurrence}`)}
-              </option>
-            ))}
-          </select>
+            options={RECURRENCES}
+            optionLabel={(recurrence) => t(`nameStep.recurrence.${recurrence}`)}
+            onChange={(recurrence) => onChange({ ...value, recurrence })}
+          />
         </div>
       </div>
     </div>

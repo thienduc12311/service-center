@@ -12,7 +12,7 @@ import {
 import { api } from '../lib/api';
 import { keys, useLivePlanRuns, usePlan } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, EmptyState, ErrorNotice, Loading, PageHeader, SectionHeader } from '../components/ui';
+import { Button, ChoiceSelect, EmptyState, ErrorNotice, Loading, PageHeader, SectionHeader } from '../components/ui';
 import { Icon } from '../components/icons';
 import { LIVE_POLICIES, LiveRunPanel } from '../components/live/LiveRunPanel';
 import { useLanguage } from '../i18n';
@@ -30,6 +30,7 @@ const useWhen = (): ((iso: string) => string) => {
 };
 
 interface CreateRunVariables {
+  planId: string;
   time: LiveServiceTimeOption;
   policy: LiveCountdownPolicy;
   key: string;
@@ -66,30 +67,30 @@ export const LivePage = () => {
   const [pendingKey, setPendingKey] = useState<string | null>(null);
 
   const create = useMutation({
-    mutationFn: ({ time, policy: countdown, key }: CreateRunVariables) =>
-      api.createLiveRun(planId!, {
+    mutationFn: ({ planId: id, time, policy: countdown, key }: CreateRunVariables) =>
+      api.createLiveRun(id, {
         plan_time_id: time.id,
         countdown_policy: countdown,
         idempotency_key: key,
         client_id: liveClientId(),
       }),
-    onSuccess: (state: LiveRunState) => {
+    onSuccess: (state: LiveRunState, { planId: id }) => {
       setPendingKey(null);
-      void queryClient.invalidateQueries({ queryKey: keys.liveRuns(organizationId, planId!) });
+      void queryClient.invalidateQueries({ queryKey: keys.liveRuns(organizationId, id) });
       setParams({ run: state.run.id });
     },
-    onError: () => void queryClient.invalidateQueries({ queryKey: keys.liveRuns(organizationId, planId!) }),
+    onError: (_error, { planId: id }) => void queryClient.invalidateQueries({ queryKey: keys.liveRuns(organizationId, id) }),
   });
 
   const openChat = useMutation({
-    mutationFn: () => api.openConversation({ kind: 'plan', target_id: planId! }),
+    mutationFn: (id: string) => api.openConversation({ kind: 'plan', target_id: id }),
     onSuccess: (conversation) => navigate(`/chat/${conversation.id}`),
   });
 
   const closeStage = useCallback(() => setStage(false), []);
 
   if (runs.isLoading) return <Loading />;
-  if (runs.error || !runs.data) return <ErrorNotice error={runs.error ?? new LocalizedError({ key: 'media:live.page.planNotFound' })} />;
+  if (runs.error || !runs.data || !planId) return <ErrorNotice error={runs.error ?? new LocalizedError({ key: 'media:live.page.planNotFound' })} />;
 
   const data = runs.data;
   const selected = runId ? data.runs.find((run) => run.id === runId) : undefined;
@@ -102,7 +103,7 @@ export const LivePage = () => {
         title={plan.data?.title ? t('live.page.title', { title: plan.data.title }) : t('live.page.titleFallback')}
         actions={
           canChat ? (
-            <Button variant="secondary" icon="chat" loading={openChat.isPending} onClick={() => openChat.mutate()}>
+            <Button variant="secondary" icon="chat" loading={openChat.isPending} onClick={() => openChat.mutate(planId)}>
               {t('live.page.planChat')}
             </Button>
           ) : undefined
@@ -127,11 +128,11 @@ export const LivePage = () => {
                   <Icon name="clock" className="size-3.5" />
                   {when(time.starts_at)}
                 </p>
-                {time.run_id ? (
-                  <Button variant="secondary" size="sm" icon="play" className="mt-3 w-full" onClick={() => setParams({ run: time.run_id! })}>
+                {time.run_id && time.run_status ? (
+                  <Button variant="secondary" size="sm" icon="play" className="mt-3 w-full" onClick={() => { if (time.run_id) setParams({ run: time.run_id }); }}>
                     {time.run_id === runId
-                      ? t('live.page.showing', { status: t(`live.status.${time.run_status!}`) })
-                      : t('live.page.open', { status: t(`live.status.${time.run_status!}`) })}
+                      ? t('live.page.showing', { status: t(`live.status.${time.run_status}`) })
+                      : t('live.page.open', { status: t(`live.status.${time.run_status}`) })}
                   </Button>
                 ) : data.can_control ? (
                   <Button
@@ -143,7 +144,7 @@ export const LivePage = () => {
                     onClick={() => {
                       const key = pendingKey ?? crypto.randomUUID();
                       setPendingKey(key);
-                      create.mutate({ time, policy, key });
+                      create.mutate({ planId, time, policy, key });
                     }}
                   >
                     {t('live.page.createRun')}
@@ -157,11 +158,7 @@ export const LivePage = () => {
           {data.can_control && (
             <label className="field">
               {t('live.page.countdownForNew')}
-              <select className="input" value={policy} onChange={(event) => setPolicy(event.target.value as LiveCountdownPolicy)}>
-                {LIVE_POLICIES.map((option) => (
-                  <option key={option} value={option}>{t(`live.policies.${option}`)}</option>
-                ))}
-              </select>
+              <ChoiceSelect className="input" value={policy} options={LIVE_POLICIES} optionLabel={(option) => t(`live.policies.${option}`)} onChange={setPolicy} />
             </label>
           )}
           <ErrorNotice error={create.error} />

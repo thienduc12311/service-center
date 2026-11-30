@@ -57,6 +57,7 @@ export const MyReminderSettings = () => {
     }),
     onSuccess: invalidate,
   });
+  const current = preferences.data;
 
   return (
     <section className="card p-5">
@@ -64,15 +65,15 @@ export const MyReminderSettings = () => {
       <p className="mb-4 text-sm text-slate-500">{t('myReminders.description')}</p>
       {preferences.isLoading ? (
         <Spinner />
-      ) : preferences.data ? (
+      ) : current ? (
         <div className="flex flex-wrap gap-4 text-sm" role="group" aria-label={t('myReminders.channels')}>
           {CHANNELS.map((channel) => (
             <label key={channel} className="flex items-center gap-2">
               <input
                 type="checkbox"
-                checked={preferences.data[channel]}
+                checked={current[channel]}
                 disabled={save.isPending}
-                onChange={(e) => save.mutate({ ...preferences.data!, [channel]: e.target.checked })}
+                onChange={(e) => save.mutate({ ...current, [channel]: e.target.checked })}
               />
               {t(`delivery.channel.${channel}`)}
             </label>
@@ -80,17 +81,17 @@ export const MyReminderSettings = () => {
           {save.isSuccess && <span className="text-emerald-600">{t('settingsPage.saved')}</span>}
         </div>
       ) : null}
-      {preferences.data && !preferences.data.email && !preferences.data.push && !preferences.data.in_app && (
+      {current && !current.email && !current.push && !current.in_app && (
         <p className="mt-2 text-sm text-amber-700">{t('myReminders.none')}</p>
       )}
-      {preferences.data && (
+      {current && (
         <label className="mt-4 flex items-start gap-2 border-t border-slate-200 pt-4 text-sm dark:border-slate-700">
           <input
             type="checkbox"
             className="mt-0.5"
-            checked={preferences.data.mention_email}
+            checked={current.mention_email}
             disabled={save.isPending}
-            onChange={(e) => save.mutate({ ...preferences.data!, mention_email: e.target.checked })}
+            onChange={(e) => save.mutate({ ...current, mention_email: e.target.checked })}
           />
           <span>
             <span className="block text-slate-900 dark:text-white">{t('myReminders.mentionEmail')}</span>

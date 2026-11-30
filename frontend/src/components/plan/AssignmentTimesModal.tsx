@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   ApiError,
   type AssignmentDetail,
+  attendanceConflictsFrom,
   type AttendanceConflict,
   type PlanDetail,
 } from '@service-center/shared';
@@ -60,19 +61,21 @@ export const AssignmentTimesModal = ({ plan, assignment, onClose }: AssignmentTi
       mode: scope.mode,
       time_ids: [...scope.timeIds].sort(),
     }),
-    queryFn: () =>
-      api.checkAssignmentConflicts({
-        candidates: [{
-          key: assignment!.id,
-          person_id: assignment!.person_id,
-          plan_id: plan.id,
-          team_id: assignment!.team_id,
-          position_id: assignment!.position_id,
-          attendance_mode: scope.mode,
-          time_ids: scope.mode === 'selected' ? scope.timeIds : [],
-        }],
-        exclude_assignment_ids: [assignment!.id],
-      }),
+    queryFn: assignment
+      ? () =>
+        api.checkAssignmentConflicts({
+          candidates: [{
+            key: assignment.id,
+            person_id: assignment.person_id,
+            plan_id: plan.id,
+            team_id: assignment.team_id,
+            position_id: assignment.position_id,
+            attendance_mode: scope.mode,
+            time_ids: scope.mode === 'selected' ? scope.timeIds : [],
+          }],
+          exclude_assignment_ids: [assignment.id],
+        })
+      : skipToken,
     enabled: Boolean(assignment) && changed && isScopeComplete(scope) && assignment?.status !== 'declined',
   });
   const conflicts = commitConflicts ?? (changed ? check.data?.conflicts ?? [] : []);
@@ -83,11 +86,11 @@ export const AssignmentTimesModal = ({ plan, assignment, onClose }: AssignmentTi
     (commitConflicts !== null || check.data?.override_permitted !== false);
 
   const save = useMutation({
-    mutationFn: () =>
+    mutationFn: (target: AssignmentDetail) =>
       api.setAssignmentAttendance(plan.id, {
         changes: [{
-          assignment_id: assignment!.id,
-          expected_request_revision: assignment!.request_revision,
+          assignment_id: target.id,
+          expected_request_revision: target.request_revision,
           attendance_mode: scope.mode,
           time_ids: scope.mode === 'selected' ? scope.timeIds : [],
         }],
@@ -100,7 +103,7 @@ export const AssignmentTimesModal = ({ plan, assignment, onClose }: AssignmentTi
     },
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'scheduling_conflict') {
-        setCommitConflicts((error.details as AttendanceConflict[] | undefined) ?? []);
+        setCommitConflicts(attendanceConflictsFrom(error.details));
       }
     },
   });
@@ -161,7 +164,7 @@ export const AssignmentTimesModal = ({ plan, assignment, onClose }: AssignmentTi
               disabled={
                 !changed || stale || !isScopeComplete(scope) || (blocking.length > 0 && (!mayOverride || !reason.trim()))
               }
-              onClick={() => save.mutate()}
+              onClick={() => save.mutate(assignment)}
             >
               {blocking.length > 0 ? t('assignmentTimes.saveAnyway') : t('assignmentTimes.save')}
             </Button>

@@ -8,7 +8,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, usePeople, useSchedulingPreferences, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Loading } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Loading } from '../ui';
 
 export interface SchedulingPreferencesProps {
   /** A person you help (F03 delegate); omitted for yourself. */
@@ -20,6 +20,7 @@ export interface SchedulingPreferencesProps {
 const ALL_TEAMS = '';
 const WEEKS = [1, 2, 3, 4, 5] as const;
 const FREQUENCIES: readonly SchedulingFrequency[] = ['every_week', 'every_other_week', 'every_third_week', 'once_a_month'];
+const FREQUENCY_OPTIONS: readonly (SchedulingFrequency | '')[] = ['', ...FREQUENCIES];
 
 interface PreferenceDraft {
   frequency: SchedulingFrequency | '';
@@ -119,10 +120,13 @@ export const SchedulingPreferences = ({ personId, memberPersonId }: SchedulingPr
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="label">
           {t('preferences.howOften')}
-          <select className="input mt-1" value={draft.frequency} onChange={(e) => setDraft({ ...draft, frequency: e.target.value as SchedulingFrequency | '' })}>
-            <option value="">{t('preferences.noPreference')}</option>
-            {FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{t(`preferences.frequency.${frequency}`)}</option>)}
-          </select>
+          <ChoiceSelect
+            className="input mt-1"
+            value={draft.frequency}
+            options={FREQUENCY_OPTIONS}
+            optionLabel={(frequency) => (frequency === '' ? t('preferences.noPreference') : t(`preferences.frequency.${frequency}`))}
+            onChange={(frequency) => setDraft({ ...draft, frequency })}
+          />
         </label>
         <label className="label">
           {t('preferences.maxPerMonth')}

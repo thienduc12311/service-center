@@ -48,6 +48,8 @@ export * from './lib/chart-editor.js';
 export * from './lib/plan-time-draft.js';
 export * from './lib/plan-notes.js';
 export * from './lib/attendance-marking.js';
+export * from './lib/attendance-conflicts.js';
+export * from './lib/guards.js';
 export * from './lib/message-compose.js';
 export * from './lib/conversations.js';
 export * from './lib/plan-chat.js';

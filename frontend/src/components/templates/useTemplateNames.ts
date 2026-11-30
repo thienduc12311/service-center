@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { templateNoticeText, type TemplatePreviewNotice, type TemplatePreviewTemplateRef } from '@service-center/shared';
+import { isOneOf, templateNoticeText, type TemplatePreviewNotice, type TemplatePreviewTemplateRef } from '@service-center/shared';
 import { useStructuredText } from '../../i18n';
 import { usePeople, useTeams } from '../../hooks/queries';
 
@@ -31,8 +31,6 @@ export const useTemplateNames = (): TemplateNames => {
 
 /** Preview notice codes whose text needs no values from the server. */
 const PLAIN_NOTICE_CODES = ['other_service_type', 'times_in_use', 'notes_too_long', 'roster_appended', 'reset_silent'] as const;
-type PlainNoticeCode = (typeof PLAIN_NOTICE_CODES)[number];
-const isPlainNoticeCode = (code: string): code is PlainNoticeCode => (PLAIN_NOTICE_CODES as readonly string[]).includes(code);
 
 /** Values a notice's translation can take from the preview it belongs to. */
 export interface TemplateNoticeContext {
@@ -52,7 +50,7 @@ export const useTemplateNoticeText = (): TemplateNoticeText => {
   const structured = useStructuredText();
   return useCallback<TemplateNoticeText>(
     (notice, context) => {
-      if (isPlainNoticeCode(notice.code)) return t(`notices.${notice.code}`);
+      if (isOneOf(PLAIN_NOTICE_CODES, notice.code)) return t(`notices.${notice.code}`);
       if (notice.code === 'older_revision' && !notice.params && context?.template) {
         return t('notices.older_revision', { revision: context.template.revision, latest: context.template.latest_revision });
       }

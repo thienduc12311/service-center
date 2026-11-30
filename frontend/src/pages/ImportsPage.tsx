@@ -2,15 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { LocalizedError, parseImportCsv, importFieldNames, importPreviewRequestSchema, IMPORT_MAX_BYTES,
+import { LocalizedError, isOneOf, parseImportCsv, importFieldNames, importPreviewRequestSchema, IMPORT_MAX_BYTES,
   type ImportKind, type ImportPreview, type ImportPreviewRequest, type ImportJobDetail } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
 import { useInvalidateOrg } from '../hooks/queries';
-import { Button, EmptyState, ErrorNotice, Notice, PageHeader, SectionHeader, SkeletonList } from '../components/ui';
+import { Button, ChoiceSelect, EmptyState, ErrorNotice, Notice, PageHeader, SectionHeader, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 
 type Resolutions = ImportPreviewRequest['resolutions'];
+type ResolutionAction = Resolutions[number]['action'];
+/** Import types in the order the picker lists them. */
+const IMPORT_KINDS: readonly ImportKind[] = ['songs', 'people'];
+
+/** Resolutions picked without a target row. */
+const DIRECT_RESOLUTIONS = ['create', 'skip'] as const;
+
 /** Shows an imported value; `none` is the localized word for an empty value. */
 const display = (value: unknown, none: string) => value === null ? none : Array.isArray(value) ? value.join('; ') : String(value);
 /** Import field names are the machine CSV contract and stay as written; only the stable ID gets a caption. */
@@ -54,7 +61,8 @@ const ImportWorkspace = () => {
     mutationFn: async () => {
       let saved = job;
       if (!saved) {
-        saved = await api.saveImport({ source: reviewedSource!, preview_hash: preview!.preview_hash, idempotency_key: saveKey });
+        if (!reviewedSource || !preview) throw new Error('An import must be reviewed before it is saved.');
+        saved = await api.saveImport({ source: reviewedSource, preview_hash: preview.preview_hash, idempotency_key: saveKey });
         if (!active.current) return saved;
         setJob(saved); setParams({ job: saved.job.id });
       }
@@ -90,16 +98,14 @@ const ImportWorkspace = () => {
     } catch (error) { setFileError(error instanceof Error ? error : new LocalizedError({ key: 'songs:errors.csvUnreadable' })); }
     finally { setReadingFile(false); }
   };
+  const requestedJobId = params.get('job');
   if (!canAnywhere('people.manage') && !canAnywhere('songs.manage')) return <EmptyState icon="alert" title={t('imports.permissionRequired')} />;
   return <div className="text-sm text-slate-700 dark:text-slate-300">
     <PageHeader title={t('imports.title')} subtitle={t('imports.subtitle')} />
     <Notice tone="info" className="mb-5">{t('imports.intro')}</Notice>
     {!job && <section className="card space-y-4 p-5 sm:p-6">
       <div className="grid gap-4 sm:grid-cols-2">
-      <label className="field">{t('imports.importType')}<select className="input" value={kind} disabled={busy} onChange={(event) => { setKind(event.target.value as ImportKind); setMapping({}); setResolutions([]); change(); }}>
-        {canAnywhere('songs.manage') && <option value="songs">{t('imports.kind.songs')}</option>}
-        {canAnywhere('people.manage') && <option value="people">{t('imports.kind.people')}</option>}
-      </select></label>
+      <label className="field">{t('imports.importType')}<ChoiceSelect className="input" value={kind} disabled={busy} options={IMPORT_KINDS.filter((option) => canAnywhere(option === 'songs' ? 'songs.manage' : 'people.manage'))} optionLabel={(option) => t(`imports.kind.${option}`)} onChange={(next) => { setKind(next); setMapping({}); setResolutions([]); change(); }} /></label>
       <label className="field">{t('imports.csvFile')}<input className="input" type="file" accept=".csv,text/csv" disabled={!permitted || busy} onChange={(event) => { void requestFile(event.target.files?.[0]); }} /></label>
       </div>
       {file && <><p className="surface-inset px-4 py-3">{t('imports.fileSummary', { filename: file.filename, count: headers.length })} {t('imports.mappingHelp')}</p>
@@ -125,9 +131,10 @@ const ImportWorkspace = () => {
           ? `update:${resolutions.find((r) => r.row === row.row)?.target_id}` : resolutions.find((r) => r.row === row.row)?.action ?? ''}
           onChange={(event) => {
             const value = event.target.value;
-            setResolutions((current) => [...current.filter((r) => r.row !== row.row), ...(value ? [{ row: row.row,
-              action: value.startsWith('update:') ? 'update' as const : value as 'create' | 'skip',
-              ...(value.startsWith('update:') ? { target_id: value.slice(7) } : {}) }] : [])]);
+            const action: ResolutionAction | null = value.startsWith('update:') ? 'update' : isOneOf(DIRECT_RESOLUTIONS, value) ? value : null;
+            setResolutions((current) => [...current.filter((r) => r.row !== row.row), ...(action ? [{ row: row.row,
+              action,
+              ...(action === 'update' ? { target_id: value.slice(7) } : {}) }] : [])]);
             setReviewedSource(null);
           }}>
           <option value="">{t('imports.resolutionDefault')}</option><option value="create">{t('imports.resolutionCreate')}</option><option value="skip">{t('imports.resolutionSkip')}</option>
@@ -158,7 +165,7 @@ const ImportWorkspace = () => {
     <section className="mt-8 space-y-3"><SectionHeader className="!mb-0" title={t('imports.recent')} meta={jobs.data?.length} />
       {jobs.isLoading && <SkeletonList rows={2} />}
       {jobs.data?.length === 0 && <EmptyState compact icon="document" title={t('imports.noneSaved')} />}
-      {!locked && params.get('job') && <Button onClick={() => resume.mutate(params.get('job')!)}>{t('imports.resumeFromUrl')}</Button>}
+      {!locked && requestedJobId && <Button onClick={() => resume.mutate(requestedJobId)}>{t('imports.resumeFromUrl')}</Button>}
       {!!jobs.data?.length && <ul className="card row-list overflow-hidden">{jobs.data.map((item) => <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={item.id}>
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300"><Icon name="document" className="size-4" /></span>
         <span className="min-w-0 flex-1 text-slate-800 dark:text-slate-100">{t('imports.jobSummary', { filename: item.filename, kind: t(`imports.kind.${item.kind}`), status: t(`imports.status.${item.status}`) })}</span><Button size="sm" variant="secondary" disabled={busy} onClick={() => resume.mutate(item.id)}>{t('imports.openReview')}</Button>

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import {
   ApiError,
-  PUBLIC_PLAN_FIELD_LABELS,
+  publicPlanFieldSchema,
   type PlanDetail,
   type PlanPublicationView,
   type PublicPlanField,
@@ -22,7 +22,7 @@ export interface ShareTabProps {
   plan: PlanDetail;
 }
 
-const FIELDS = Object.keys(PUBLIC_PLAN_FIELD_LABELS) as PublicPlanField[];
+const FIELDS: readonly PublicPlanField[] = publicPlanFieldSchema.options;
 const DEFAULT_FIELDS: PublicPlanField[] = ['title', 'date', 'times', 'songs'];
 
 const absoluteUrl = (path: string): string => `${window.location.origin}${path}`;
@@ -60,7 +60,7 @@ export const ShareTab = ({ plan }: ShareTabProps) => {
     onSuccess: done,
   });
   const revoke = useMutation({
-    mutationFn: () => api.revokePlanPublication(plan.id, view.data!.publication!.revision),
+    mutationFn: (revision: number) => api.revokePlanPublication(plan.id, revision),
     onSuccess: done,
   });
   const error = publish.error ?? revoke.error;
@@ -68,8 +68,9 @@ export const ShareTab = ({ plan }: ShareTabProps) => {
 
   if (view.isLoading) return <Loading />;
   if (view.error) return <ErrorNotice error={view.error} />;
-  const data = view.data!;
-  const live = data.publication && !data.publication.revoked_at;
+  const data = view.data;
+  if (!data) return <Loading />;
+  const live = data.publication && !data.publication.revoked_at ? data.publication : null;
 
   return (
     <section aria-labelledby="share-heading" className="space-y-5">
@@ -122,7 +123,7 @@ export const ShareTab = ({ plan }: ShareTabProps) => {
         {live && (
           <>
             <Button variant="secondary" icon="sparkle" onClick={() => publish.mutate(true)}>{t('share.newLinkReplacing')}</Button>
-            <Button variant="danger" loading={revoke.isPending} onClick={() => revoke.mutate()}>{t('share.stopSharing')}</Button>
+            <Button variant="danger" loading={revoke.isPending} onClick={() => revoke.mutate(live.revision)}>{t('share.stopSharing')}</Button>
           </>
         )}
       </div>

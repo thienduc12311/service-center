@@ -20,7 +20,7 @@ import {
   type MemberGrantChange,
 } from '../../lib/access-grants';
 import { useAccessMembers, useInvalidateOrg, useServiceTypes, useTeams } from '../../hooks/queries';
-import { Avatar, Badge, Button, ErrorNotice, Modal, Notice, Segmented, type TabItem } from '../ui';
+import { Avatar, Badge, Button, ChoiceSelect, ErrorNotice, Modal, Notice, Segmented, type TabItem } from '../ui';
 import { Icon } from '../icons';
 import { ROLE_TONES } from './access-roles';
 import { groupGrants, useScopeCatalog, type ScopeCatalog, type ScopeChoice } from './access-scopes';
@@ -124,18 +124,14 @@ const AddPermission = ({ member, catalog, onAdd, pending }: AddPermissionProps) 
         </div>
         <div>
           <label className="label" htmlFor="member-access-capability">{t('access.permission')}</label>
-          <select
+          <ChoiceSelect
             id="member-access-capability"
             className="input"
             value={chosen}
-            onChange={(e) => setCapability(e.target.value as AccessCapability)}
-          >
-            {capabilities.map((value) => (
-              <option key={value} value={value}>
-                {t(`capabilities.${value}`)}
-              </option>
-            ))}
-          </select>
+            options={capabilities}
+            optionLabel={(value) => t(`capabilities.${value}`)}
+            onChange={setCapability}
+          />
         </div>
       </div>
       <div className="flex items-center justify-between gap-3">
@@ -185,21 +181,17 @@ const AccessCheck = ({ userId }: AccessCheckProps) => {
     <div className="space-y-2">
       <div>
         <label className="label" htmlFor="member-access-check">{t('memberAccess.checkWhat')}</label>
-        <select
+        <ChoiceSelect
           id="member-access-check"
           className="input"
           value={capability}
-          onChange={(e) => {
-            setCapability(e.target.value as AccessCapability);
+          options={ACCESS_CAPABILITIES}
+          optionLabel={(value) => t(`capabilities.${value}`)}
+          onChange={(value) => {
+            setCapability(value);
             reset();
           }}
-        >
-          {ACCESS_CAPABILITIES.map((value) => (
-            <option key={value} value={value}>
-              {t(`capabilities.${value}`)}
-            </option>
-          ))}
-        </select>
+        />
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <select

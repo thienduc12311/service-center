@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ApiError, type AttendanceConflict, type PlanDetail } from '@service-center/shared';
+import { ApiError, attendanceConflictsFrom, type AttendanceConflict, type PlanDetail } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useInvalidateOrg, usePeople } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
@@ -72,7 +72,7 @@ export const CopyPlanModal = ({ plan, onClose }: CopyPlanModalProps) => {
   const failure = copy.error ? classifyCopyPlanError(copy.error) : null;
   const conflicts: AttendanceConflict[] =
     failure === 'conflict' && copy.error instanceof ApiError
-      ? ((copy.error.details as AttendanceConflict[] | undefined) ?? [])
+      ? attendanceConflictsFrom(copy.error.details)
       : [];
   const mayOverride = can('scheduling.override_conflicts', { serviceTypeId: plan.service_type_id });
   const people = usePeople({ enabled: conflicts.length > 0 });

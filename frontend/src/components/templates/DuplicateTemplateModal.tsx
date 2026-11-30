@@ -22,8 +22,8 @@ export interface DuplicateTemplateModalProps {
 
 const isCounts = (value: unknown): value is PlanTemplateUnavailableCounts =>
   typeof value === 'object' && value !== null
-  && typeof (value as Record<string, unknown>).needs === 'number'
-  && typeof (value as Record<string, unknown>).roster === 'number';
+  && 'needs' in value && typeof value.needs === 'number'
+  && 'roster' in value && typeof value.roster === 'number';
 
 /** The counts a 409 `template_copy_unavailable` carries, or null for any other outcome. */
 const unavailableFrom = (error: unknown): PlanTemplateUnavailableCounts | null =>

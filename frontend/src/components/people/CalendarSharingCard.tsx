@@ -24,8 +24,8 @@ export const CalendarSharingCard = ({ personId }: CalendarSharingCardProps) => {
     mutationFn: (next: { share_birthday: boolean; share_anniversary: boolean }) => api.setPersonCalendarSharing(personId, next),
     onSuccess: (row) => queryClient.setQueryData(key, row),
   });
-  if (sharing.isLoading || sharing.error) return null;
-  const current = sharing.data!;
+  const current = sharing.data;
+  if (sharing.isLoading || sharing.error || !current) return null;
   return (
     <section className="card space-y-3 p-5 text-sm">
       <div>

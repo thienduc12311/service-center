@@ -69,7 +69,7 @@ const PolicyForm = ({ kind, effective, explicit, canEdit, serviceTypeId, teamId,
     onSuccess: invalidate,
   });
   const reset = useMutation({
-    mutationFn: () => api.deleteReminderPolicy(explicit!.id),
+    mutationFn: (policyId: string) => api.deleteReminderPolicy(policyId),
     onSuccess: invalidate,
   });
 
@@ -173,7 +173,7 @@ const PolicyForm = ({ kind, effective, explicit, canEdit, serviceTypeId, teamId,
               {t('reminders.saveFor', { scope: scopeLabel })}
             </Button>
             {explicit && (
-              <Button variant="ghost" loading={reset.isPending} onClick={() => reset.mutate()}>
+              <Button variant="ghost" loading={reset.isPending} onClick={() => reset.mutate(explicit.id)}>
                 {t('reminders.useInherited')}
               </Button>
             )}

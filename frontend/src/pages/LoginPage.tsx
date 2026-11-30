@@ -48,10 +48,14 @@ export const localizeAuthError = (error: unknown, action: AuthAction): unknown =
   return new LocalizedError({ key });
 };
 
+/** The path the router sent the visitor here from (`state.from`), if it gave one. */
+const returnPathFrom = (state: unknown): string | undefined =>
+  typeof state === 'object' && state !== null && 'from' in state && typeof state.from === 'string' ? state.from : undefined;
+
 export const LoginPage = () => {
   const { t } = useTranslation(['auth', 'common', 'legal']);
   const { session } = useAuth();
-  const location = useLocation() as { state?: { from?: string } };
+  const location = useLocation();
   const [accountDeleted] = useState(wasAccountDeleted);
   useEffect(clearAccountDeleted, []);
   const [mode, setMode] = useState<Mode>('sign-in');
@@ -62,7 +66,7 @@ export const LoginPage = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to={location.state?.from ?? '/'} replace />;
+  if (session) return <Navigate to={returnPathFrom(location.state) ?? '/'} replace />;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

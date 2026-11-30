@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { type DeliveryListItem, type DeliveryStatus } from '@service-center/shared';
+import { isOneOf, type DeliveryListItem, type DeliveryStatus } from '@service-center/shared';
 import { useFormatters } from '../../i18n';
 import { api } from '../../lib/api';
 import { useDeliveries, useDeliveryStatus, useInvalidateOrg } from '../../hooks/queries';
@@ -43,14 +43,10 @@ const KNOWN_DELIVERY_ERRORS = [
   'already_read',
   'plan_not_published',
 ] as const;
-type KnownDeliveryError = (typeof KNOWN_DELIVERY_ERRORS)[number];
-
-const isKnownDeliveryError = (code: string): code is KnownDeliveryError =>
-  (KNOWN_DELIVERY_ERRORS as readonly string[]).includes(code);
 
 /** Plain-language reason for a stored error code; unknown (newer) codes are shown as-is. */
 const deliveryErrorText = (t: TFunction<'settings'>, code: string): string =>
-  isKnownDeliveryError(code) ? t(`delivery.error.${code}`) : code;
+  isOneOf(KNOWN_DELIVERY_ERRORS, code) ? t(`delivery.error.${code}`) : code;
 
 const DeliveryRowView = ({ delivery }: { delivery: DeliveryListItem }) => {
   const { t } = useTranslation('settings');

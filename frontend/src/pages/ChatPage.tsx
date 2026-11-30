@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useMutationState, useQuery, useQueryClient, type DefaultError, type InfiniteData, type MutationStatus } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import {
@@ -27,7 +27,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { matchesSearch } from '../lib/search';
 import { useAuth } from '../providers/AuthProvider';
 import { useErrorText, useFormatters, type Formatters } from '../i18n';
-import { Badge, Button, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, Notice, PageHeader, SkeletonList, Spinner } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, Notice, PageHeader, SkeletonList, Spinner } from '../components/ui';
 import { Icon } from '../components/icons';
 import { DiscussionComposer, type DiscussionSubmission } from '../components/collaboration/DiscussionComposer';
 import { DiscussionEntry } from '../components/collaboration/DiscussionEntry';
@@ -77,9 +77,7 @@ const ReportModal = ({ conversationId, message, onClose, onBlock }: ReportModalP
       ) : (
         <div className="space-y-3 text-sm">
           <p className="surface-inset whitespace-pre-wrap break-words px-3 py-2 text-slate-600 dark:text-slate-300">{message.body}</p>
-          <select className="input" value={reason} onChange={(event) => setReason(event.target.value as ConversationReportReason)} aria-label={t('reportModal.reason')}>
-            {REPORT_REASONS.map((value) => <option key={value} value={value}>{t(`reportModal.reasons.${value}`)}</option>)}
-          </select>
+          <ChoiceSelect className="input" value={reason} options={REPORT_REASONS} optionLabel={(value) => t(`reportModal.reasons.${value}`)} onChange={setReason} aria-label={t('reportModal.reason')} />
           <textarea className="input" rows={3} maxLength={1000} placeholder={t('reportModal.detailsPlaceholder')} value={details} onChange={(event) => setDetails(event.target.value)} />
           <ErrorNotice error={report.error} />
           <div className="flex justify-end gap-2">
@@ -100,6 +98,24 @@ interface OutgoingMessage extends DiscussionSubmission {
   replyToId: string | null;
   createdAt: string;
 }
+
+/** One send of an outgoing message, as the mutation cache tracks it. */
+interface SendAttempt {
+  draft: OutgoingMessage;
+  status: MutationStatus;
+  error: DefaultError | null;
+}
+
+const isStringArray = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === 'string');
+
+const isOutgoingMessage = (value: unknown): value is OutgoingMessage =>
+  typeof value === 'object' && value !== null
+  && 'id' in value && typeof value.id === 'string'
+  && 'body' in value && typeof value.body === 'string'
+  && 'mentionIds' in value && isStringArray(value.mentionIds)
+  && 'replyToId' in value && (value.replyToId === null || typeof value.replyToId === 'string')
+  && 'createdAt' in value && typeof value.createdAt === 'string';
 
 /** Where the thread was scrolled before older messages were added above it. */
 interface ScrollAnchor {
@@ -183,10 +199,12 @@ const ConversationThread = ({ conversationId }: ConversationThreadProps) => {
   });
   const sendAttempts = useMutationState({
     filters: { mutationKey: sendKey, exact: true, predicate: (mutation) => mutation.state.variables !== undefined },
-    select: ({ state }) => ({ draft: state.variables as OutgoingMessage, status: state.status, error: state.error }),
+    select: ({ state }): SendAttempt | null =>
+      isOutgoingMessage(state.variables) ? { draft: state.variables, status: state.status, error: state.error } : null,
   });
   const confirmedIds = new Set(detail.data?.messages.data.map((message) => message.id));
-  const latestAttempts = new Map(sendAttempts.map((attempt) => [attempt.draft.id, attempt]));
+  const latestAttempts = new Map<string, SendAttempt>();
+  for (const attempt of sendAttempts) if (attempt) latestAttempts.set(attempt.draft.id, attempt);
   const outgoing = [...latestAttempts.values()].filter(({ draft, status }) =>
     !confirmedIds.has(draft.id) && (status === 'pending' || status === 'error'));
   const latestOutgoing = outgoing.at(-1)?.draft.id;

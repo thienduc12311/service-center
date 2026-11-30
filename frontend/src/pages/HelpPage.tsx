@@ -14,6 +14,7 @@ import { SchedulingPreferences } from '../components/settings/SchedulingPreferen
 import { useFormatters } from '../i18n';
 
 interface DelegatedAnswer {
+  delegationId: string;
   entry: DelegatedScheduleEntry;
   status: 'confirmed' | 'declined';
 }
@@ -37,7 +38,7 @@ export const HelpPage = () => {
   const timezone = user?.memberships.find((m) => m.organization.id === organizationId)?.organization.timezone ?? 'UTC';
 
   const respond = useMutation({
-    mutationFn: ({ entry, status }: DelegatedAnswer) => api.respondAsDelegate(delegationId!, entry.assignment_id, {
+    mutationFn: ({ delegationId: id, entry, status }: DelegatedAnswer) => api.respondAsDelegate(id, entry.assignment_id, {
       status,
       expected_status: entry.status,
       reason: status === 'declined' ? reason[entry.assignment_id]?.trim() || null : null,
@@ -84,14 +85,14 @@ export const HelpPage = () => {
                     <div className="flex flex-wrap items-center gap-2 sm:pl-[4.25rem]">
                       {entry.status === 'unconfirmed' && (
                         <Button icon="check" loading={respond.isPending && respond.variables?.entry.assignment_id === entry.assignment_id && respond.variables.status === 'confirmed'}
-                          onClick={() => respond.mutate({ entry, status: 'confirmed' })}>{t('help.accept')}</Button>
+                          onClick={() => respond.mutate({ delegationId: delegation.id, entry, status: 'confirmed' })}>{t('help.accept')}</Button>
                       )}
                       <input className="input min-w-40 max-w-xs flex-1" placeholder={t('help.reasonPlaceholder')} maxLength={500}
                         aria-label={t('help.reasonLabel', { plan: entry.plan_title })}
                         value={reason[entry.assignment_id] ?? ''} onChange={(e) => setReason({ ...reason, [entry.assignment_id]: e.target.value })} />
                       <Button variant="secondary" className="!text-rose-600 dark:!text-rose-400"
                         loading={respond.isPending && respond.variables?.entry.assignment_id === entry.assignment_id && respond.variables.status === 'declined'}
-                        onClick={() => respond.mutate({ entry, status: 'declined' })}>
+                        onClick={() => respond.mutate({ delegationId: delegation.id, entry, status: 'declined' })}>
                         {entry.status === 'confirmed' ? t('help.withdraw') : t('common:actions.decline')}
                       </Button>
                     </div>

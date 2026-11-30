@@ -26,7 +26,7 @@ export const TagSelect = ({ options, value, onChange, id, placeholder, optionLab
     onChange(value.includes(option) ? value.filter((tag) => tag !== option) : [...value, option]);
 
   const label =
-    value.length === 0 ? (placeholder ?? t('tagSelect.none')) : value.length === 1 ? optionLabel(value[0]!) : t('tagSelect.count', { count: value.length });
+    value.length === 0 ? (placeholder ?? t('tagSelect.none')) : value.length === 1 && value[0] !== undefined ? optionLabel(value[0]) : t('tagSelect.count', { count: value.length });
 
   return (
     <div className="relative">

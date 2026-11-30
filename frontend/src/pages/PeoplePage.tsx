@@ -311,9 +311,9 @@ export const PeoplePage = () => {
                         size="sm"
                         icon="mail"
                         loading={invite.isPending && invite.variables?.personId === person.person_id}
-                        onClick={() =>
-                          invite.mutate({ personId: person.person_id as string, personName: person.full_name ?? person.email ?? t('list.thisPerson') })
-                        }
+                        onClick={() => {
+                          if (person.person_id) invite.mutate({ personId: person.person_id, personName: person.full_name ?? person.email ?? t('list.thisPerson') });
+                        }}
                         disabled={!person.email}
                         title={person.email ? undefined : t('list.addEmailFirst')}
                       >

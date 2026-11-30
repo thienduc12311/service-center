@@ -76,7 +76,7 @@ export const StageCanvas = ({ ref, background, objects, selectedId, editable, fl
     const at = point(event);
     if (!at) return;
     dragging.current = { id: object.id, dx: object.x - at.x, dy: object.y - at.y };
-    (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const drag = (event: PointerEvent<SVGGElement>) => {
     const state = dragging.current;
@@ -108,7 +108,7 @@ export const StageCanvas = ({ ref, background, objects, selectedId, editable, fl
       ref={(element) => {
         box.current = element;
         if (typeof ref === 'function') ref(element);
-        else if (ref && typeof ref === 'object') (ref as { current: SVGSVGElement | null }).current = element;
+        else if (ref) ref.current = element;
       }}
       viewBox={`0 0 ${W} ${H}`}
       xmlns="http://www.w3.org/2000/svg"

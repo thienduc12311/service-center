@@ -61,7 +61,7 @@ export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, team
     },
   });
   const remove = useMutation({
-    mutationFn: () => api.deletePlanNote(planId, note!.id, note!.revision),
+    mutationFn: (target: PlanNote) => api.deletePlanNote(planId, target.id, target.revision),
     onSuccess: async () => {
       await invalidate();
       onClose();
@@ -154,7 +154,7 @@ export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, team
                 className="text-rose-600"
                 loading={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(t('noteEditor.deleteConfirm'))) remove.mutate();
+                  if (window.confirm(t('noteEditor.deleteConfirm'))) remove.mutate(note);
                 }}
               >
                 {t('common:actions.delete')}

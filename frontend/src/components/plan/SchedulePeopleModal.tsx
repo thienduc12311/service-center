@@ -5,6 +5,7 @@ import {
   ApiError,
   isFreshnessWarning,
   type AssignmentVisibility,
+  attendanceConflictsFrom,
   type AttendanceConflict,
   type PreferenceWarning,
   type RosterPerson,
@@ -185,7 +186,7 @@ export const SchedulePeopleModal = ({
       // A 409 at commit means the picture changed since the check (or a
       // reason is needed): show exactly what the server found.
       if (error instanceof ApiError && error.status === 409 && error.code === 'scheduling_conflict') {
-        setCommitConflicts((error.details as AttendanceConflict[] | undefined) ?? []);
+        setCommitConflicts(attendanceConflictsFrom(error.details));
       }
     },
   });

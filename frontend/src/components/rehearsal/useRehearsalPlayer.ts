@@ -66,7 +66,7 @@ export interface RehearsalPlayerControls {
 }
 
 const RENEW_MARGIN_MS = 20_000;
-const REPEAT_ORDER: RehearsalRepeatMode[] = ['off', 'all', 'one'];
+const NEXT_REPEAT: Readonly<Record<RehearsalRepeatMode, RehearsalRepeatMode>> = { off: 'all', all: 'one', one: 'off' };
 
 const trackKey = (track: RehearsalTrack): string => `${track.material.file_id}:${track.material.version_id ?? ''}`;
 
@@ -306,7 +306,7 @@ export const useRehearsalPlayer = (
       const element = media.current;
       if (element && Number.isFinite(seconds)) element.currentTime = Math.max(0, Math.min(seconds, duration || seconds));
     },
-    cycleRepeat: () => setRepeat((current) => REPEAT_ORDER[(REPEAT_ORDER.indexOf(current) + 1) % REPEAT_ORDER.length]!),
+    cycleRepeat: () => setRepeat((current) => NEXT_REPEAT[current]),
     setRate,
     choose: (itemId, fileId) => setChoices((current) => ({ ...current, [itemId]: fileId })),
     retry: () => {

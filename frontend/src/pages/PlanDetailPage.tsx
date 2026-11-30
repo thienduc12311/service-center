@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ApiError,
   LocalizedError,
@@ -17,6 +17,7 @@ import {
   renderServiceSongBookHtml,
   serviceSongBookDocumentFromPlan,
   type AssignmentDetail,
+  type PlanDetail,
   type PlanItemDetail,
   canOpenPlanChat,
 } from '@service-center/shared';
@@ -69,6 +70,38 @@ const PLAN_CHAT_RESTRICTED = new LocalizedError({ key: 'plans:planDetail.errors.
 /** Which dialog, if any, is on top of the workspace. */
 type PlanDialog = 'add-item' | 'schedule-people' | 'edit-times' | 'import-template' | 'apply-template' | 'save-template' | 'print-order' | 'publish' | 'copy-plan';
 
+/** Publishing a plan, and whether to ask the people released on it. */
+interface PublishVariables {
+  planId: string;
+  notify: boolean;
+}
+
+/** Asking a plan's released people once; the key makes a retry safe. */
+interface NotifyVariables {
+  planId: string;
+  idempotencyKey: string;
+}
+
+/** Removing one item, made against the order revision it was seen at. */
+interface RemoveItemVariables {
+  planId: string;
+  itemId: string;
+  revision: number;
+}
+
+/** Releasing exactly the reviewed assignments of a plan. */
+interface ReleaseVariables {
+  planId: string;
+  assignments: AssignmentDetail[];
+}
+
+/** How many people one position of a plan needs. */
+interface SetNeedVariables {
+  planId: string;
+  positionId: string;
+  needed: number;
+}
+
 export const PlanDetailPage = () => {
   const { planId } = useParams<{ planId: string }>();
   const { t } = useTranslation(['plans', 'common']);
@@ -83,7 +116,7 @@ export const PlanDetailPage = () => {
   // F04: which requests were committed over a conflict (RLS shows only teams I schedule).
   const overrides = useQuery({
     queryKey: keys.conflictOverrides(organizationId, planId ?? ''),
-    queryFn: () => api.planConflictOverrides(planId!),
+    queryFn: planId ? () => api.planConflictOverrides(planId) : skipToken,
     enabled: Boolean(planId) && canAnywhere('scheduling.manage'),
   });
   // F10: which template revisions this plan's content came from.
@@ -110,7 +143,7 @@ export const PlanDetailPage = () => {
   const [composing, setComposing] = useState(false);
   const queryClient = useQueryClient();
   const openChat = useMutation({
-    mutationFn: () => api.openConversation({ kind: 'plan', target_id: planId! }),
+    mutationFn: (id: string) => api.openConversation({ kind: 'plan', target_id: id }),
     onSuccess: async (conversation) => {
       await queryClient.invalidateQueries({ queryKey: keys.conversations(organizationId) });
       navigate(`/chat/${conversation.id}`);
@@ -133,15 +166,15 @@ export const PlanDetailPage = () => {
   // ADR-0006: publishing asks everyone released and never notified. The key
   // travels with the request so a retry never asks twice.
   const publish = useMutation({
-    mutationFn: (notify: boolean) =>
-      api.updatePlan(planId!, { status: 'published', notify, idempotency_key: crypto.randomUUID() }),
+    mutationFn: ({ planId: id, notify }: PublishVariables) =>
+      api.updatePlan(id, { status: 'published', notify, idempotency_key: crypto.randomUUID() }),
     onSuccess: async () => {
       setDialog(null);
       await invalidate();
     },
   });
   const unpublish = useMutation({
-    mutationFn: () => api.updatePlan(planId!, { status: 'draft' }),
+    mutationFn: (id: string) => api.updatePlan(id, { status: 'draft' }),
     onSuccess: async () => {
       publish.reset();
       await invalidate();
@@ -151,7 +184,7 @@ export const PlanDetailPage = () => {
   // The key travels with the request, so a retried request is answered with
   // the first one's outcomes instead of notifying everyone twice.
   const notify = useMutation({
-    mutationFn: (idempotencyKey: string) => api.notifyPlan(planId!, { idempotency_key: idempotencyKey }),
+    mutationFn: ({ planId: id, idempotencyKey }: NotifyVariables) => api.notifyPlan(id, { idempotency_key: idempotencyKey }),
     onSuccess: invalidate,
   });
 
@@ -161,15 +194,15 @@ export const PlanDetailPage = () => {
   const reorder = useOptimisticReorder(planId ?? '');
 
   const removeItem = useMutation({
-    mutationFn: ({ itemId, revision }: { itemId: string; revision: number }) =>
-      api.deletePlanItem(planId!, itemId, revision),
+    mutationFn: ({ planId: id, itemId, revision }: RemoveItemVariables) =>
+      api.deletePlanItem(id, itemId, revision),
     onSettled: invalidate,
   });
 
   // Exactly the reviewed ids; a repeated click is a no-op on the server.
   const release = useMutation({
-    mutationFn: (assignments: AssignmentDetail[]) =>
-      api.releaseAssignments(planId!, {
+    mutationFn: ({ planId: id, assignments }: ReleaseVariables) =>
+      api.releaseAssignments(id, {
         assignment_ids: assignments.map((assignment) => assignment.id),
         expected_revisions: assignments.map((assignment) => ({
           assignment_id: assignment.id,
@@ -193,13 +226,13 @@ export const PlanDetailPage = () => {
   });
 
   const setNeed = useMutation({
-    mutationFn: ({ positionId, needed }: { positionId: string; needed: number }) =>
-      api.setPlanPositionNeeds(planId!, { needs: [{ position_id: positionId, needed }] }),
+    mutationFn: ({ planId: id, positionId, needed }: SetNeedVariables) =>
+      api.setPlanPositionNeeds(id, { needs: [{ position_id: positionId, needed }] }),
     onSuccess: invalidate,
   });
 
   const removePlan = useMutation({
-    mutationFn: () => api.deletePlan(planId!),
+    mutationFn: (id: string) => api.deletePlan(id),
     onSuccess: async () => {
       await invalidate();
       navigate('/plans', { replace: true });
@@ -208,8 +241,7 @@ export const PlanDetailPage = () => {
 
   /** "+" adds the next plan in the service type's rhythm, with the times shifted to match. */
   const addNextPlan = useMutation({
-    mutationFn: async () => {
-      const current = plan.data!;
+    mutationFn: async (current: PlanDetail) => {
       const start = nextOccurrence(
         current.service_date,
         current.service_type?.recurrence ?? 'weekly',
@@ -324,7 +356,7 @@ export const PlanDetailPage = () => {
       ? t('planDetail.removeItemWithNotesConfirm', { title: item.title, count: notesOnItem })
       : t('planDetail.removeItemConfirm', { title: item.title });
     if (window.confirm(question)) {
-      removeItem.mutate({ itemId: item.id, revision: detail.content_revision });
+      removeItem.mutate({ planId, itemId: item.id, revision: detail.content_revision });
     }
   };
   const orderError = reorder.error ?? removeItem.error;
@@ -364,19 +396,19 @@ export const PlanDetailPage = () => {
         previousPlanId={neighbours.previous}
         nextPlanId={neighbours.next}
         creatingNextPlan={addNextPlan.isPending}
-        onCreateNextPlan={() => addNextPlan.mutate()}
+        onCreateNextPlan={() => addNextPlan.mutate(detail)}
         onExportSongBook={exportSongBook}
         onTogglePublished={() => {
-          if (detail.status === 'published') unpublish.mutate();
+          if (detail.status === 'published') unpublish.mutate(planId);
           else setDialog('publish');
         }}
-        onNotify={() => notify.mutate(crypto.randomUUID())}
+        onNotify={() => notify.mutate({ planId, idempotencyKey: crypto.randomUUID() })}
         onCopy={() => setDialog('copy-plan')}
         deleting={removePlan.isPending}
         onDelete={() => {
           if (removePlan.isPending) return;
           if (window.confirm(t('planDetail.deleteConfirm', { title: detail.title }))) {
-            removePlan.mutate();
+            removePlan.mutate(planId);
           }
         }}
       />
@@ -406,7 +438,7 @@ export const PlanDetailPage = () => {
             {t('planDetail.live')}
           </Button>
           {canChat && (
-            <Button variant="secondary" icon="chat" loading={openChat.isPending} onClick={() => openChat.mutate()}>
+            <Button variant="secondary" icon="chat" loading={openChat.isPending} onClick={() => openChat.mutate(planId)}>
               {t('planDetail.planChat')}
             </Button>
           )}
@@ -430,13 +462,13 @@ export const PlanDetailPage = () => {
             </Menu>
           )}
         </div>
-        {(templateApplications.data?.length ?? 0) > 0 && (
+        {templateApplications.data && templateApplications.data.length > 0 && (
           <p className="inline-flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <Icon name="document" className="mt-px size-3.5 shrink-0" />
             <span>
               {t('planDetail.fromTemplates', {
                 templates: format.list(
-                  templateApplications.data!.map((applied) =>
+                  templateApplications.data.map((applied) =>
                     t(applied.template_kind === 'section' ? 'planDetail.templateEntrySection' : 'planDetail.templateEntry', {
                       name: applied.template_name,
                       revision: applied.template_revision,
@@ -521,12 +553,12 @@ export const PlanDetailPage = () => {
               teams={showAllTeams ? everyTeam : serviceTeams}
               canScheduleTeam={canScheduleTeam}
               canEditPlan={canEditPlan}
-              onRelease={(assignments) => release.mutate(assignments)}
+              onRelease={(assignments) => release.mutate({ planId, assignments })}
               releasing={release.isPending}
               currentUserId={user?.profile.id ?? null}
               editingNeeds={editingNeeds && (canEditPlan || canSchedule)}
               onEditingNeedsChange={setEditingNeeds}
-              onNeedChange={(positionId, needed) => setNeed.mutate({ positionId, needed })}
+              onNeedChange={(positionId, needed) => setNeed.mutate({ planId, positionId, needed })}
               onAddPeople={() => setDialog('schedule-people')}
               onRemoveAssignment={(assignmentId) => removeAssignment.mutate(assignmentId)}
               onRespond={(id, status) => respond.mutate({ id, status })}
@@ -597,7 +629,7 @@ export const PlanDetailPage = () => {
           setDialog(null);
           publish.reset();
         }}
-        onPublish={(notifyPeople) => publish.mutate(notifyPeople)}
+        onPublish={(notifyPeople) => publish.mutate({ planId, notify: notifyPeople })}
       />
       <SchedulePeopleModal
         open={dialog === 'schedule-people'}

@@ -7,7 +7,7 @@ import { ORG_ROLES, type CreatePersonInput, type PersonDetail } from '@service-c
 import { api } from '../lib/api';
 import { usePerson, useInvalidateOrg } from '../hooks/queries';
 import { PersonPolicyPanel } from '../components/PersonPolicyPanel';
-import { Badge, Button, ErrorNotice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, ErrorNotice, PageHeader, SkeletonList } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { RosterHistoryPanel } from '../components/people/RosterHistoryPanel';
 import { useAuth } from '../providers/AuthProvider';
@@ -37,6 +37,15 @@ interface PersonFormState {
   medical_note: string;
   /** '' = Automatic. */
   preferred_language: string;
+}
+
+const PERSON_TYPES: readonly PersonFormState['person_type'][] = ['adult', 'child'];
+const GENDER_OPTIONS: readonly PersonFormState['gender'][] = ['', 'male', 'female'];
+
+/** Archive (true) or restore (false) one person. */
+interface ArchiveVariables {
+  id: string;
+  archived: boolean;
 }
 
 const emptyForm: PersonFormState = {
@@ -165,7 +174,7 @@ export const PersonPage = () => {
 
   const save = useMutation({
     mutationFn: () =>
-      isNew ? api.createPerson(toInput(form)) : api.updatePerson(personId!, toInput(form)),
+      personId ? api.updatePerson(personId, toInput(form)) : api.createPerson(toInput(form)),
     onSuccess: async (saved) => {
       await invalidate();
       if (isNew) navigate(`/people/${saved.id}`, { replace: true });
@@ -183,13 +192,14 @@ export const PersonPage = () => {
   const { canAnywhere, organizationId } = useAuth();
   const canManage = canAnywhere('people.manage');
   const saveAvatar = async (avatarUrl: string | null) => {
-    await api.updatePerson(personId!, { avatar_url: avatarUrl });
+    if (!personId) return;
+    await api.updatePerson(personId, { avatar_url: avatarUrl });
     await Promise.all([invalidate(), person.refetch()]);
   };
   const canSeeHistory = canManage || canAnywhere('people.view_private');
   // Reversible: history stays, pickers and new requests leave them out.
   const archive = useMutation({
-    mutationFn: (archived: boolean) => (archived ? api.archivePerson(personId!) : api.restorePerson(personId!)),
+    mutationFn: ({ id, archived }: ArchiveVariables) => (archived ? api.archivePerson(id) : api.restorePerson(id)),
     onSuccess: async () => {
       await invalidate();
       await person.refetch();
@@ -197,7 +207,7 @@ export const PersonPage = () => {
   });
 
   const invite = useMutation({
-    mutationFn: () => api.invitePerson(personId!, { email: inviteEmail || undefined, role: inviteRole }),
+    mutationFn: (id: string) => api.invitePerson(id, { email: inviteEmail || undefined, role: inviteRole }),
     onSuccess: async (result) => {
       await invalidate();
       await person.refetch();
@@ -229,7 +239,7 @@ export const PersonPage = () => {
               <Button
                 variant="secondary"
                 loading={archive.isPending}
-                onClick={() => archive.mutate(!person.data?.archived_at)}
+                onClick={() => archive.mutate({ id: personId, archived: !person.data?.archived_at })}
               >
                 {person.data?.archived_at ? t('common:actions.restore') : t('common:actions.archive')}
               </Button>
@@ -272,27 +282,24 @@ export const PersonPage = () => {
               <input id="last-name" className="input" value={form.last_name} onChange={(e) => set('last_name', e.target.value)} />
             </Field>
             <Field id="person-type" label={t('person.fields.type')}>
-              <select
+              <ChoiceSelect
                 id="person-type"
                 className="input"
                 value={form.person_type}
-                onChange={(e) => set('person_type', e.target.value as 'adult' | 'child')}
-              >
-                <option value="adult">{t('person.personType.adult')}</option>
-                <option value="child">{t('person.personType.child')}</option>
-              </select>
+                options={PERSON_TYPES}
+                optionLabel={(value) => t(`person.personType.${value}`)}
+                onChange={(value) => set('person_type', value)}
+              />
             </Field>
             <Field id="gender" label={t('person.fields.gender')}>
-              <select
+              <ChoiceSelect
                 id="gender"
                 className="input"
                 value={form.gender}
-                onChange={(e) => set('gender', e.target.value as PersonFormState['gender'])}
-              >
-                <option value="">{t('person.gender.notSet')}</option>
-                <option value="male">{t('person.gender.male')}</option>
-                <option value="female">{t('person.gender.female')}</option>
-              </select>
+                options={GENDER_OPTIONS}
+                optionLabel={(value) => (value === '' ? t('person.gender.notSet') : t(`person.gender.${value}`))}
+                onChange={(value) => set('gender', value)}
+              />
             </Field>
             <PersonLanguageField
               id="preferred-language"
@@ -469,7 +476,7 @@ export const PersonPage = () => {
           )}
 
           <div className="flex justify-end">
-            <Button type="button" icon="mail" className="w-full sm:w-auto lg:w-full" loading={invite.isPending} onClick={() => invite.mutate()} disabled={!inviteEmail}>
+            <Button type="button" icon="mail" className="w-full sm:w-auto lg:w-full" loading={invite.isPending} onClick={() => invite.mutate(personId)} disabled={!inviteEmail}>
               {person.data?.pending_invitation ? t('person.invite.resend') : t('person.invite.send')}
             </Button>
           </div>

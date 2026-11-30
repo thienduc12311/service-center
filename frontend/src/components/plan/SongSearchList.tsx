@@ -208,7 +208,7 @@ export const SongSearchList = ({
               const picked = arrangementFor(song);
               const key = picked ? picked.song_key ?? defaults.key : defaults.key;
               const bpm = picked ? picked.bpm ?? defaults.bpm : defaults.bpm;
-              const recent = Boolean(planDate) && !state.inPlan && isRecentlyUsed(song.last_scheduled_at, planDate!);
+              const recent = !!planDate && !state.inPlan && isRecentlyUsed(song.last_scheduled_at, planDate);
               const arrangements = activeArrangements(song);
               const isExpanded = expandable && expanded === song.id;
               const isActive = index === active;

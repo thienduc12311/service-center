@@ -10,7 +10,7 @@ import {
 } from '@service-center/shared';
 import { keys, usePeople, useInvalidateOrg } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Avatar, Button, ErrorNotice, Spinner } from '../ui';
+import { Avatar, Button, ChoiceSelect, ErrorNotice, Spinner } from '../ui';
 import { Icon } from '../icons';
 import { MemberCombobox, type MemberOption } from './MemberCombobox';
 
@@ -153,18 +153,14 @@ export const ScopeAccessEditor = ({ scopeType, scopeId, scopeName, load, save }:
           />
           <div>
             <label className="label" htmlFor={`grant-capability-${fieldId}`}>{t('access.permission')}</label>
-            <select
+            <ChoiceSelect
               id={`grant-capability-${fieldId}`}
               className="input"
               value={capability}
-              onChange={(e) => setCapability(e.target.value as AccessCapability)}
-            >
-              {capabilities.map((value) => (
-                <option key={value} value={value}>
-                  {t(`capabilities.${value}`)}
-                </option>
-              ))}
-            </select>
+              options={capabilities}
+              optionLabel={(value) => t(`capabilities.${value}`)}
+              onChange={setCapability}
+            />
           </div>
           <Button
             icon="plus"

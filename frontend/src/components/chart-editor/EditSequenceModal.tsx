@@ -53,7 +53,8 @@ export const EditSequenceModal = ({ open, sequence, onClose, onSave }: EditSeque
       if (target < 0 || target >= current.length) return current;
       const next = [...current];
       const [moved] = next.splice(index, 1);
-      next.splice(target, 0, moved!);
+      if (moved === undefined) return current;
+      next.splice(target, 0, moved);
       return next;
     });
 

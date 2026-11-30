@@ -6,7 +6,6 @@ import {
   CHART_FONT_SIZES,
   DEFAULT_CHART_CHORD_COLOR,
   DEFAULT_CHART_FONT_SIZE,
-  type ChartColumns,
   type ChartFormatting,
   type ChartStyleOption,
   type TranslationKey,
@@ -152,9 +151,10 @@ export const ChartFormattingModal = ({
               className="input"
               aria-label={t('formatting.columnsLabel')}
               value={draft.columns}
-              onChange={(event) =>
-                update('columns', Number(event.target.value) as ChartColumns)
-              }
+              onChange={(event) => {
+                const columns = Number(event.target.value);
+                if (columns === 1 || columns === 2) update('columns', columns);
+              }}
             >
               <option value={1}>1</option>
               <option value={2}>2</option>

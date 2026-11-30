@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type {
+  AssignmentVisibility,
   AttendanceConflict,
   Paginated,
   PlanSummary,
   StaffingMatrixAction,
   StaffingMatrixFilters,
+  StaffingMatrixPlan,
   StaffingMatrixPreview,
 } from '@service-center/shared';
 import { api } from '../lib/api';
@@ -20,7 +22,7 @@ import {
   STAFFING_MATRIX_PLAN_LIMIT,
 } from '../lib/staffing-window';
 import { useAuth } from '../providers/AuthProvider';
-import { Badge, Button, EmptyState, ErrorNotice, Modal, Notice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Modal, Notice, PageHeader, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 import { assignmentTone } from '../lib/format';
 import { useFormatters, useStructuredText } from '../i18n';
@@ -36,6 +38,14 @@ const dateInput = (value: string): string => value.slice(0, 10);
 const dateStart = (value: string): string => new Date(`${value}T00:00:00`).toISOString();
 const dateEnd = (value: string): string => new Date(`${value}T23:59:59.999`).toISOString();
 const cellKey = (personId: string, planId: string): string => `${personId}:${planId}`;
+
+const VISIBILITY_OPTIONS: readonly AssignmentVisibility[] = ['prepared', 'released'];
+
+/** One plan column of the grid, with its staffing totals. */
+interface PlanColumn {
+  plan: StaffingMatrixPlan;
+  totals: { needed: number; staffed: number; prepared: number };
+}
 
 export const StaffingMatrixPage = () => {
   const { t } = useTranslation(['staffing', 'common']);
@@ -57,7 +67,7 @@ export const StaffingMatrixPage = () => {
   const [viewName, setViewName] = useState('');
   const [teamId, setTeamId] = useState('');
   const [positionId, setPositionId] = useState('');
-  const [visibility, setVisibility] = useState<'prepared' | 'released'>('prepared');
+  const [visibility, setVisibility] = useState<AssignmentVisibility>('prepared');
   const [notify, setNotify] = useState(true);
   const gridRef = useRef<HTMLTableElement>(null);
   const matrixFilters = useMemo<StaffingMatrixFilters>(() => ({
@@ -116,14 +126,15 @@ export const StaffingMatrixPage = () => {
     return map;
   }, [matrix.data]);
   const conflictsByCell = useMemo(() => new Map((matrix.data?.conflicts ?? []).map((cell) => [cell.key, cell.conflicts])), [matrix.data]);
-  const totalsByPlan = useMemo(() => new Map((matrix.data?.plans ?? []).map((plan) => {
+  const planColumns = useMemo(() => (matrix.data?.plans ?? []).map((plan): PlanColumn => {
     const requests = (matrix.data?.assignments ?? []).filter((assignment) => assignment.plan_id === plan.id);
-    return [plan.id, {
+    return { plan, totals: {
       needed: plan.needs.reduce((sum, need) => sum + need.needed, 0),
       staffed: requests.length,
       prepared: requests.filter((assignment) => assignment.visibility === 'prepared').length,
-    }];
-  })), [matrix.data]);
+    } };
+  }), [matrix.data]);
+  const nextCursor = matrix.data?.next_cursor;
   const selectedTeam = teams.data?.find((team) => team.id === teamId);
 
   const previewMutation = useMutation({
@@ -131,9 +142,9 @@ export const StaffingMatrixPage = () => {
     onSuccess: (result) => { setPreview(result); setCommitKey(crypto.randomUUID()); },
   });
   const commitMutation = useMutation({
-    mutationFn: () => api.commitStaffingMatrix({
-      operation_id: preview!.operation_id, actions: preview!.actions,
-      base_revisions: preview!.base_revisions, idempotency_key: commitKey,
+    mutationFn: (reviewed: StaffingMatrixPreview) => api.commitStaffingMatrix({
+      operation_id: reviewed.operation_id, actions: reviewed.actions,
+      base_revisions: reviewed.base_revisions, idempotency_key: commitKey,
     }),
     onSuccess: async (result) => {
       setPreview(null); setSelected(new Set());
@@ -146,9 +157,9 @@ export const StaffingMatrixPage = () => {
     onSuccess: async () => { setViewName(''); await client.invalidateQueries({ queryKey: keys.staffingMatrixViews(organizationId) }); },
   });
 
-  const selectedEntries = [...selected].map((key) => {
+  const selectedEntries = [...selected].flatMap((key) => {
     const [personId, planId] = key.split(':');
-    return { key, personId: personId!, planId: planId!, assignments: assignmentsByCell.get(key) ?? [] };
+    return personId && planId ? [{ key, personId, planId, assignments: assignmentsByCell.get(key) ?? [] }] : [];
   });
   const previewAssign = () => {
     if (!teamId) return;
@@ -253,7 +264,7 @@ export const StaffingMatrixPage = () => {
             <div className="mr-auto flex w-full items-start gap-3 lg:w-auto"><span className={`grid size-9 shrink-0 place-items-center rounded-xl ${selected.size ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}><Icon name="check" className="size-[18px]" /></span><div className="min-w-0"><p className="font-semibold text-slate-900 dark:text-white">{t('matrix.cellsSelected', { count: selected.size })}</p><p className="text-xs text-slate-500 dark:text-slate-400">{t('matrix.keyboardHint')}</p></div></div>
             <label className="field">{t('matrix.team')}<select className="input min-w-36" value={teamId} onChange={(e) => { setTeamId(e.target.value); setPositionId(''); }}><option value="">{t('matrix.choose')}</option>{(teams.data ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
             <label className="field">{t('matrix.position')}<select className="input min-w-36" value={positionId} onChange={(e) => setPositionId(e.target.value)}><option value="">{t('matrix.noPosition')}</option>{(selectedTeam?.positions ?? []).map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}</select></label>
-            <label className="field">{t('matrix.state')}<select className="input" value={visibility} onChange={(e) => setVisibility(e.target.value as 'prepared' | 'released')}><option value="prepared">{t('matrix.visibility.prepared')}</option><option value="released">{t('matrix.visibility.released')}</option></select></label>
+            <label className="field">{t('matrix.state')}<ChoiceSelect className="input" value={visibility} options={VISIBILITY_OPTIONS} optionLabel={(value) => t(`matrix.visibility.${value}`)} onChange={setVisibility} /></label>
             <label className="flex h-9 items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" className="size-4 rounded border-slate-300 accent-brand-600 dark:border-slate-600" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t('matrix.notifyOnRelease')}</label>
             <Button icon="plus" disabled={!selected.size || !teamId} onClick={previewAssign}>{t('matrix.actions.assign')}</Button>
             <Button variant="secondary" icon="trash" disabled={!selectedEntries.some((entry) => entry.assignments.length)} onClick={previewRemove}>{t('matrix.actions.remove')}</Button>
@@ -262,8 +273,8 @@ export const StaffingMatrixPage = () => {
           </section>
           <div className="card scrollbar-thin overflow-x-auto">
             <table ref={gridRef} className="min-w-full border-collapse text-sm">
-              <thead><tr className="bg-slate-50 dark:bg-slate-900"><th className="sticky left-0 z-10 min-w-44 border-b border-r border-app-border bg-slate-50 p-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 sm:min-w-52 dark:bg-slate-900 dark:text-slate-400">{t('matrix.person')}</th>{matrix.data.plans.map((plan) => { const totals = totalsByPlan.get(plan.id)!; return <th key={plan.id} className="min-w-48 border-b border-r border-app-border p-3 text-left align-top"><Link className="font-semibold text-slate-900 hover:text-brand-700 hover:underline dark:text-white dark:hover:text-brand-200" to={`/plans/${plan.id}`}>{plan.title}</Link><div className="mt-0.5 inline-flex items-center gap-1 text-xs font-normal text-slate-500 dark:text-slate-400"><Icon name="clock" className="size-3" />{dateTime(plan.service_date)}</div><div className="mt-1.5 w-fit rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">{t('matrix.planTotals', { staffed: totals.staffed, needed: totals.needed, prepared: totals.prepared })}</div></th>; })}</tr></thead>
-              <tbody>{matrix.data.people.map((person, row) => <tr key={person.id}><th className="sticky left-0 z-10 border-b border-r border-app-border bg-app-surface p-3 text-left align-top font-normal"><div className="font-medium text-slate-900 dark:text-white">{person.full_name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{person.last_served_at ? t('matrix.recentWithLast', { count: person.recent_serving_count, last: dateTime(person.last_served_at) }) : t('matrix.recent', { count: person.recent_serving_count })}</div></th>{matrix.data!.plans.map((plan, column) => { const key = cellKey(person.id, plan.id); const assignments = assignmentsByCell.get(key) ?? []; const conflicts = conflictsByCell.get(key) ?? []; const chosen = selected.has(key); return <td key={plan.id} className="border-b border-r border-app-border p-1 align-top"><button type="button" data-row={row} data-column={column} aria-pressed={chosen} aria-label={t(chosen ? 'matrix.deselectCell' : 'matrix.selectCell', { name: person.full_name, plan: plan.title })} className={`min-h-20 w-full rounded-lg p-2 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-brand-500 ${chosen ? 'bg-brand-50 ring-1 ring-inset ring-brand-300 dark:bg-brand-500/15 dark:ring-brand-500/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'}`} onClick={() => toggleCell(key)} onKeyDown={(event) => navigateGrid(event, row, column, key)}>{assignments.map((assignment) => <div key={assignment.id} className="mb-1 flex flex-wrap items-center gap-1"><span className="font-medium text-slate-800 dark:text-slate-100">{assignment.position_name ?? assignment.team_name}</span> <Badge tone={assignment.visibility === 'prepared' ? 'bg-transparent text-slate-600 ring-slate-400/50 dark:text-slate-300' : assignmentTone[assignment.status]}>{assignment.visibility === 'prepared' ? t('matrix.prepared') : t(`common:assignmentStatus.${assignment.status}`)}</Badge></div>)}{!assignments.length && <span className="text-slate-300 dark:text-slate-600">{t('matrix.emptyCell')}</span>}{conflicts.length > 0 && <div className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300"><Icon name="alert" className="size-3.5" />{t('matrix.conflictCount', { count: conflicts.length })}</div>}</button></td>; })}</tr>)}</tbody>
+              <thead><tr className="bg-slate-50 dark:bg-slate-900"><th className="sticky left-0 z-10 min-w-44 border-b border-r border-app-border bg-slate-50 p-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500 sm:min-w-52 dark:bg-slate-900 dark:text-slate-400">{t('matrix.person')}</th>{planColumns.map(({ plan, totals }) => <th key={plan.id} className="min-w-48 border-b border-r border-app-border p-3 text-left align-top"><Link className="font-semibold text-slate-900 hover:text-brand-700 hover:underline dark:text-white dark:hover:text-brand-200" to={`/plans/${plan.id}`}>{plan.title}</Link><div className="mt-0.5 inline-flex items-center gap-1 text-xs font-normal text-slate-500 dark:text-slate-400"><Icon name="clock" className="size-3" />{dateTime(plan.service_date)}</div><div className="mt-1.5 w-fit rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 tabular-nums dark:bg-slate-800 dark:text-slate-300">{t('matrix.planTotals', { staffed: totals.staffed, needed: totals.needed, prepared: totals.prepared })}</div></th>)}</tr></thead>
+              <tbody>{matrix.data.people.map((person, row) => <tr key={person.id}><th className="sticky left-0 z-10 border-b border-r border-app-border bg-app-surface p-3 text-left align-top font-normal"><div className="font-medium text-slate-900 dark:text-white">{person.full_name}</div><div className="text-xs text-slate-500 dark:text-slate-400">{person.last_served_at ? t('matrix.recentWithLast', { count: person.recent_serving_count, last: dateTime(person.last_served_at) }) : t('matrix.recent', { count: person.recent_serving_count })}</div></th>{planColumns.map(({ plan }, column) => { const key = cellKey(person.id, plan.id); const assignments = assignmentsByCell.get(key) ?? []; const conflicts = conflictsByCell.get(key) ?? []; const chosen = selected.has(key); return <td key={plan.id} className="border-b border-r border-app-border p-1 align-top"><button type="button" data-row={row} data-column={column} aria-pressed={chosen} aria-label={t(chosen ? 'matrix.deselectCell' : 'matrix.selectCell', { name: person.full_name, plan: plan.title })} className={`min-h-20 w-full rounded-lg p-2 text-left outline-none transition focus-visible:ring-2 focus-visible:ring-brand-500 ${chosen ? 'bg-brand-50 ring-1 ring-inset ring-brand-300 dark:bg-brand-500/15 dark:ring-brand-500/40' : 'hover:bg-slate-50 dark:hover:bg-slate-800/60'}`} onClick={() => toggleCell(key)} onKeyDown={(event) => navigateGrid(event, row, column, key)}>{assignments.map((assignment) => <div key={assignment.id} className="mb-1 flex flex-wrap items-center gap-1"><span className="font-medium text-slate-800 dark:text-slate-100">{assignment.position_name ?? assignment.team_name}</span> <Badge tone={assignment.visibility === 'prepared' ? 'bg-transparent text-slate-600 ring-slate-400/50 dark:text-slate-300' : assignmentTone[assignment.status]}>{assignment.visibility === 'prepared' ? t('matrix.prepared') : t(`common:assignmentStatus.${assignment.status}`)}</Badge></div>)}{!assignments.length && <span className="text-slate-300 dark:text-slate-600">{t('matrix.emptyCell')}</span>}{conflicts.length > 0 && <div className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300"><Icon name="alert" className="size-3.5" />{t('matrix.conflictCount', { count: conflicts.length })}</div>}</button></td>; })}</tr>)}</tbody>
             </table>
           </div>
           {(hasPreviousPage(pages) || matrix.data.next_cursor) && (
@@ -272,8 +283,8 @@ export const StaffingMatrixPage = () => {
               {hasPreviousPage(pages) && (
                 <Button variant="secondary" icon="chevronLeft" onClick={() => setPages(previousPage(pages))}>{t('matrix.previousPeople')}</Button>
               )}
-              {matrix.data.next_cursor && (
-                <Button variant="secondary" icon="chevronRight" onClick={() => setPages(nextPage(pages, matrix.data!.next_cursor!))}>{t('matrix.nextPeople')}</Button>
+              {nextCursor && (
+                <Button variant="secondary" icon="chevronRight" onClick={() => setPages(nextPage(pages, nextCursor))}>{t('matrix.nextPeople')}</Button>
               )}
             </div>
           )}
@@ -281,7 +292,7 @@ export const StaffingMatrixPage = () => {
       )}
 
       <Modal open={Boolean(preview)} title={t('matrix.reviewTitle')} onClose={() => { if (!commitMutation.isPending) setPreview(null); }}>
-        {preview && <div className="space-y-4"><p className="text-sm text-slate-600 dark:text-slate-300">{t('matrix.reviewIntro', { count: preview.items.length })}</p><ul className="scrollbar-thin max-h-80 space-y-2 overflow-y-auto">{preview.items.map((item) => <li key={item.index} className="rounded-xl border border-app-border p-3 text-sm"><div className="font-medium text-slate-900 dark:text-white">{t('matrix.itemTitle', { name: item.person_name, plan: item.plan_title })}</div><div className="text-slate-500 dark:text-slate-400">{t(item.delivery_intent === 'assignment_request' ? 'matrix.itemWillNotify' : 'matrix.itemNoDelivery', { action: t(`matrix.actions.${item.action.kind}`) })}</div>{item.conflicts.map((conflict, index) => <div key={index} className="mt-1 flex items-start gap-1 text-amber-700 dark:text-amber-300"><Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />{conflictText(conflict)}</div>)}{staffingMatrixItemWarnings(item, structured).map((warning) => <div key={warning} className="mt-1 text-amber-700 dark:text-amber-300">{warning}</div>)}</li>)}</ul>{preview.has_blocking_conflicts && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{t('matrix.resolveBlocking')}</p>}<ErrorNotice error={commitMutation.error} /><div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setPreview(null)}>{t('common:actions.back')}</Button><Button disabled={preview.has_blocking_conflicts} loading={commitMutation.isPending} onClick={() => commitMutation.mutate()}>{t('matrix.commitAll')}</Button></div></div>}
+        {preview && <div className="space-y-4"><p className="text-sm text-slate-600 dark:text-slate-300">{t('matrix.reviewIntro', { count: preview.items.length })}</p><ul className="scrollbar-thin max-h-80 space-y-2 overflow-y-auto">{preview.items.map((item) => <li key={item.index} className="rounded-xl border border-app-border p-3 text-sm"><div className="font-medium text-slate-900 dark:text-white">{t('matrix.itemTitle', { name: item.person_name, plan: item.plan_title })}</div><div className="text-slate-500 dark:text-slate-400">{t(item.delivery_intent === 'assignment_request' ? 'matrix.itemWillNotify' : 'matrix.itemNoDelivery', { action: t(`matrix.actions.${item.action.kind}`) })}</div>{item.conflicts.map((conflict, index) => <div key={index} className="mt-1 flex items-start gap-1 text-amber-700 dark:text-amber-300"><Icon name="alert" className="mt-0.5 size-3.5 shrink-0" />{conflictText(conflict)}</div>)}{staffingMatrixItemWarnings(item, structured).map((warning) => <div key={warning} className="mt-1 text-amber-700 dark:text-amber-300">{warning}</div>)}</li>)}</ul>{preview.has_blocking_conflicts && <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{t('matrix.resolveBlocking')}</p>}<ErrorNotice error={commitMutation.error} /><div className="flex justify-end gap-2 pt-2"><Button variant="secondary" onClick={() => setPreview(null)}>{t('common:actions.back')}</Button><Button disabled={preview.has_blocking_conflicts} loading={commitMutation.isPending} onClick={() => commitMutation.mutate(preview)}>{t('matrix.commitAll')}</Button></div></div>}
       </Modal>
     </div>
   );
