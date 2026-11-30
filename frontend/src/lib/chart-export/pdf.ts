@@ -91,7 +91,7 @@ export const writeChartPdf = (
   const doc = new jsPDF({
     unit: 'pt',
     format,
-    orientation: 'portrait',
+    orientation: chart.widthPt > chart.heightPt ? 'landscape' : 'portrait',
     compress: true,
     // A family is fetched in both weights; only the weights actually drawn
     // need to travel in the file.
@@ -102,7 +102,7 @@ export const writeChartPdf = (
   const embedded = embedFonts(doc, fonts);
 
   chart.pages.forEach((page, index) => {
-    if (index > 0) doc.addPage(format, 'portrait');
+    if (index > 0) doc.addPage(format, chart.widthPt > chart.heightPt ? 'landscape' : 'portrait');
 
     for (const box of page.boxes) {
       doc.setFillColor(box.color.r, box.color.g, box.color.b);

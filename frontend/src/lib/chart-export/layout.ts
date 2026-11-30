@@ -15,6 +15,7 @@
 
 import { CHART_PAGE, LocalizedError } from '@service-center/shared';
 import type {
+  ChartPaper,
   ChartPdfBox,
   ChartPdfDocument,
   ChartPdfFontFamily,
@@ -28,15 +29,14 @@ import type {
 const PT_PER_PX = 72 / 96;
 
 /**
- * How wide the off-screen frame is made, in CSS pixels.
+ * How big the off-screen frame is made for a paper size, in CSS pixels.
  *
  * Wide enough that the template's own preview scaling leaves the pages at 1:1
  * (it only ever scales down to fit), which keeps the measured boxes in real
  * paper units. The scale is pinned to 1 after load regardless — this is belt
  * and braces, and it spares the template a pointless scaling pass.
  */
-const FRAME_WIDTH_PX = Math.ceil(CHART_PAGE.widthIn * 96) + 120;
-const FRAME_HEIGHT_PX = Math.ceil(CHART_PAGE.heightIn * 96) + 120;
+const framePx = (inches: number): number => Math.ceil(inches * 96) + 120;
 
 /** Two boxes within this many pixels of each other sit on the same line. */
 const SAME_LINE_PX = 1;
@@ -322,7 +322,11 @@ const readPage = ({ view, doc, baselines }: PageReader, page: Element): ChartPdf
  * Exported for its own sake so the measuring and the loading stay separable —
  * `renderChartPdfDocument` is the pair of them together.
  */
-export const readChartPdfDocument = (frame: HTMLIFrameElement, title: string): ChartPdfDocument => {
+export const readChartPdfDocument = (
+  frame: HTMLIFrameElement,
+  title: string,
+  paper: ChartPaper = CHART_PAGE,
+): ChartPdfDocument => {
   const view = frame.contentWindow;
   const doc = frame.contentDocument;
   if (!view || !doc) throw new LocalizedError({ key: 'songs:errors.chartLayoutFailed' });
@@ -356,14 +360,16 @@ export const readChartPdfDocument = (frame: HTMLIFrameElement, title: string): C
 
   return {
     title,
-    widthPt: CHART_PAGE.widthIn * 72,
-    heightPt: CHART_PAGE.heightIn * 72,
+    widthPt: paper.widthIn * 72,
+    heightPt: paper.heightIn * 72,
     pages: pageElements.map((page) => readPage(reader, page)),
   };
 };
 
 /**
- * Lays the chart out off-screen at true paper size and measures it.
+ * Lays the chart out off-screen at true paper size and measures it. Any
+ * document whose pages are `.page` elements of `paper` size can be measured
+ * the same way — the service song book's cover is one.
  *
  * The frame is off-screen rather than hidden because a `display: none` frame
  * never lays out, and a frame that never lays out has nothing to measure. It
@@ -372,11 +378,12 @@ export const readChartPdfDocument = (frame: HTMLIFrameElement, title: string): C
 export const renderChartPdfDocument = async (
   html: string,
   title: string,
+  paper: ChartPaper = CHART_PAGE,
 ): Promise<ChartPdfDocument> => {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.setAttribute('title', 'Chord chart export');
-  frame.style.cssText = `position:fixed;left:-20000px;top:0;border:0;width:${FRAME_WIDTH_PX}px;height:${FRAME_HEIGHT_PX}px;`;
+  frame.style.cssText = `position:fixed;left:-20000px;top:0;border:0;width:${framePx(paper.widthIn)}px;height:${framePx(paper.heightIn)}px;`;
 
   const loaded = new Promise<void>((resolve, reject) => {
     frame.onload = () => resolve();
@@ -395,7 +402,7 @@ export const renderChartPdfDocument = async (
     // Measuring before the fonts are in would measure a fallback face, and the
     // whole document is positioned off what the fonts turn out to be.
     await frame.contentDocument?.fonts?.ready;
-    return readChartPdfDocument(frame, title);
+    return readChartPdfDocument(frame, title, paper);
   } finally {
     frame.remove();
   }

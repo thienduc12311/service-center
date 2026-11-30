@@ -84,6 +84,7 @@ const renderOrder = (overrides: Partial<OrderTabProps> = {}) => {
     onSelectTime: vi.fn(),
     positionNames: new Map(),
     busy: false,
+    dimmed: false,
     onAddSongs: vi.fn(),
     onAddOther: vi.fn(),
     insertPoint: null,

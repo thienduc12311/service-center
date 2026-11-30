@@ -1,18 +1,13 @@
-import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { PlanDetail, PlanItemDetail } from '../types/domain.js';
+import type { RehearsalMaterial } from '../types/rehearsal.js';
+import { chartDocumentMarkup } from './chart-html.js';
 import {
-  DEFAULT_CHART_FONT,
-  chartDocumentCspMeta,
-  chartDocumentMarkup,
-  chartPageStyles,
-  renderChartHtml,
-  type ChartDocument,
-} from './chart-html.js';
-import {
-  SONG_BOOK_PAGINATION_SCRIPT_SHA256,
-  renderServiceSongBookHtml,
+  renderServiceSongBookCoverHtml,
+  serviceSongBookChartDocument,
   serviceSongBookDocumentFromPlan,
+  serviceSongBookTitle,
+  songBookAttachments,
   type ServiceSongBookDocument,
 } from './service-song-book.js';
 
@@ -188,117 +183,38 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
     });
     expect(book.songs[0]).toMatchObject({ hasChart: false, chordpro: '' });
     expect(book.songs[0]?.unavailableMessage).toMatch(/cannot be shown in D/);
-    expect(renderServiceSongBookHtml({ ...book, title: 't', dateLabel: 'd' })).toContain('cannot be shown in D');
+    expect(serviceSongBookChartDocument(book.songs[0]!, 'en').chordpro).toMatch(/^\{comment: .*cannot be shown in D\.\}$/);
   });
 });
 
-describe('renderServiceSongBookHtml', () => {
-  const document = (): ServiceSongBookDocument => ({
-    title: 'Sunday <Service>',
-    dateLabel: 'August 16, 2026',
+const document = (): ServiceSongBookDocument => ({
+  locale: 'en',
+  title: 'Sunday <Service>',
+  dateLabel: 'August 16, 2026',
+  organizationName: 'Grace Church',
+  location: 'Main Auditorium',
+  songs: serviceSongBookDocumentFromPlan({
+    plan: plan([songItem()]),
     organizationName: 'Grace Church',
-    location: 'Main Auditorium',
-    songs: serviceSongBookDocumentFromPlan({
-      plan: plan([songItem()]),
-      organizationName: 'Grace Church',
-    }).songs,
-  });
+  }).songs,
+});
 
-  it('renders a self-contained landscape cover followed by portrait charts', () => {
-    const html = renderServiceSongBookHtml(document());
+describe('renderServiceSongBookCoverHtml', () => {
+  it('renders a self-contained landscape cover of measurable pages', () => {
+    const html = renderServiceSongBookCoverHtml(document());
 
     expect(html.startsWith('<!doctype html>')).toBe(true);
-    expect(html).toContain('@page cover { size: 11in 8.5in; }');
-    expect(html).toContain('@page chart { size: 8.5in 11in; }');
+    expect(html).toContain('@page { size: 11in 8.5in; margin: 0; }');
+    expect(html).toContain('class="page cover-page"');
     expect(html).toContain('<h1>Sunday &lt;Service&gt;</h1>');
     expect(html).toContain('<h2>August 16, 2026</h2>');
     expect(html).toContain('<p>Grace Church | Main Auditorium</p>');
     expect(html).toContain('class="key-badge">D</span>');
     expect(html).toContain('Default Arrangement at 76bpm');
     expect(html).toContain('Intro, V1, C1');
-    expect(html).toContain('<h1 class="chart-title">Amazing Grace [D]</h1>');
+    expect(html).not.toContain('<script');
     expect(html).not.toContain('<link');
     expect(html).not.toContain('src=');
-  });
-
-  it('uses the same chart markup and page styles as the standalone chart renderer', () => {
-    const songBook = document();
-    const song = songBook.songs[0]!;
-    const chart: ChartDocument = {
-      title: song.title,
-      key: song.key,
-      arrangementName: song.arrangementName,
-      author: song.author,
-      sequence: song.sequence,
-      copyright: song.copyright,
-      chordpro: `${song.chordpro} with a deliberately long lyric line that needs the shared wrapping rules to stay aligned with its chords`,
-      formatting: { ...song.formatting, columns: 2 },
-    };
-    songBook.songs = [{ ...song, chordpro: chart.chordpro, formatting: chart.formatting }];
-
-    const html = renderServiceSongBookHtml(songBook);
-    const standaloneHtml = renderChartHtml(chart);
-    const markup = chartDocumentMarkup(chart);
-
-    for (const sharedFragment of [
-      chartPageStyles(),
-      markup.header,
-      markup.continuationHeader,
-      markup.footer,
-      markup.body,
-    ]) {
-      expect(standaloneHtml).toContain(sharedFragment);
-      expect(html).toContain(sharedFragment);
-    }
-  });
-
-  it('prints a visible missing-chart page rather than silently dropping a song', () => {
-    const missing = document();
-    missing.songs = [
-      {
-        ...missing.songs[0]!,
-        chordpro: '',
-        hasChart: false,
-        unavailableMessage: null,
-      },
-    ];
-
-    expect(renderServiceSongBookHtml(missing)).toContain(
-      'No chord chart has been added for this song.',
-    );
-  });
-
-  it('never prints a font it does not offer, falling back to the default', () => {
-    const book = document();
-    book.songs = [
-      {
-        ...book.songs[0]!,
-        formatting: {
-          columns: 1,
-          fontFamily: '"><script>alert(document.domain)</script>',
-          fontSize: 12,
-          chordColor: '#000000',
-        },
-      },
-    ];
-
-    const html = renderServiceSongBookHtml(book);
-    expect(html).not.toContain('alert(document.domain)');
-    expect(html.match(/<script/g)).toHaveLength(1);
-    expect(html).toContain(`data-font="${DEFAULT_CHART_FONT.replace(/'/g, '&#39;')}"`);
-  });
-
-  it('carries a CSP that allows only its own pagination script', () => {
-    const html = renderServiceSongBookHtml(document());
-    const hashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), (match) =>
-      createHash('sha256').update(match[1] ?? '', 'utf8').digest('base64'),
-    );
-
-    expect(hashes).toHaveLength(1);
-    // A failure here after editing the pagination script: set
-    // SONG_BOOK_PAGINATION_SCRIPT_SHA256 to the expected value.
-    expect(SONG_BOOK_PAGINATION_SCRIPT_SHA256).toBe(hashes[0]);
-    expect(html).toContain(chartDocumentCspMeta(SONG_BOOK_PAGINATION_SCRIPT_SHA256));
   });
 
   it('continues long service orders on additional landscape pages', () => {
@@ -308,8 +224,101 @@ describe('renderServiceSongBookHtml', () => {
       title: `Song ${index + 1}`,
     }));
 
-    const html = renderServiceSongBookHtml(long);
-    expect(html.match(/class="cover-page"/g)).toHaveLength(2);
+    const html = renderServiceSongBookCoverHtml(long);
+    expect(html.match(/class="page cover-page"/g)).toHaveLength(2);
     expect(html).toContain('Song order continued');
+  });
+
+  it('names the book after the plan', () => {
+    expect(serviceSongBookTitle(document())).toBe('Sunday <Service> - Song Book');
+  });
+});
+
+describe('serviceSongBookChartDocument', () => {
+  it('is the chart the song page downloads, in the service key', () => {
+    const song = document().songs[0]!;
+    expect(serviceSongBookChartDocument(song, 'en')).toEqual({
+      title: 'Amazing Grace',
+      key: 'D',
+      arrangementName: 'Default Arrangement',
+      author: 'John Newton',
+      sequence: ['Intro', 'V1', 'C1'],
+      copyright: 'Public domain',
+      chordpro: '[D]Amazing [G]grace',
+      formatting: song.formatting,
+      locale: 'en',
+    });
+  });
+
+  it('prints a visible missing-chart page rather than silently dropping a song', () => {
+    const song = { ...document().songs[0]!, chordpro: '', hasChart: false, unavailableMessage: null };
+    const chart = serviceSongBookChartDocument(song, 'en');
+
+    expect(chartDocumentMarkup(chart).header).toContain('Amazing Grace [D]');
+    expect(chartDocumentMarkup(chart).body).toContain('No chord chart has been added for this song.');
+  });
+
+  it('keeps a reason from being read as further ChordPro', () => {
+    const song = { ...document().songs[0]!, hasChart: false, unavailableMessage: 'Gone}\n{title: X' };
+    expect(serviceSongBookChartDocument(song, 'en').chordpro).toBe('{comment: Gone title: X}');
+  });
+});
+
+describe('songBookAttachments', () => {
+  const material = (overrides: Partial<RehearsalMaterial> = {}): RehearsalMaterial => ({
+    file_id: 'file-1',
+    version_id: 'version-1',
+    version_number: 1,
+    title: 'Lead sheet',
+    filename: 'lead-sheet.pdf',
+    kind: 'upload',
+    category: 'chart',
+    mime_type: 'application/pdf',
+    size_bytes: 1024,
+    source: 'song',
+    external_url: null,
+    playback: 'view',
+    rights: { stream: false, download: true, offline: true },
+    playback_rights: 'download',
+    pinned: false,
+    newer_version_available: false,
+    ...overrides,
+  });
+  const formats = (materials: RehearsalMaterial[]) =>
+    songBookAttachments({ materials }).map(({ material: { file_id }, format }) => [file_id, format]);
+
+  it('keeps the printable files on the item, its song and its arrangement, each once, in order', () => {
+    expect(
+      formats([
+        material({ file_id: 'item-pdf', source: 'item' }),
+        material({ file_id: 'arrangement-png', source: 'arrangement', mime_type: 'image/png', filename: 'chart.png' }),
+        material({ file_id: 'item-pdf', source: 'song' }),
+        material({ file_id: 'no-type', mime_type: null, filename: 'Chart.JPG' }),
+        material({ file_id: 'lyrics', mime_type: 'text/plain', filename: 'lyrics.txt' }),
+        material({ file_id: 'notes', kind: 'document', version_id: null, mime_type: null, filename: null }),
+        material({ file_id: 'word', mime_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', filename: 'x.docx' }),
+        material({ file_id: 'slides', mime_type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', filename: 'x.pptx' }),
+      ]),
+    ).toEqual([
+      ['item-pdf', 'pdf'],
+      ['arrangement-png', 'image'],
+      ['no-type', 'image'],
+      ['lyrics', 'text'],
+      ['notes', 'document'],
+      ['word', 'docx'],
+      ['slides', 'unsupported'],
+    ]);
+  });
+
+  it('leaves out plan-wide files, audio, video, links and unfinished uploads', () => {
+    expect(
+      formats([
+        material({ file_id: 'plan-pdf', source: 'plan' }),
+        material({ file_id: 'audio', mime_type: 'audio/mpeg', filename: 'song.mp3' }),
+        material({ file_id: 'video', mime_type: 'video/mp4', filename: 'song.mp4' }),
+        material({ file_id: 'link', kind: 'link', version_id: null, mime_type: null, filename: null }),
+        material({ file_id: 'pending', version_id: null }),
+      ]),
+    ).toEqual([]);
   });
 });

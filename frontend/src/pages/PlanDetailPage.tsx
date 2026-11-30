@@ -14,7 +14,6 @@ import {
   planNeighbourQueries,
   selectServiceTime,
   serviceTimesOf,
-  renderServiceSongBookHtml,
   serviceSongBookDocumentFromPlan,
   type AssignmentDetail,
   type PlanDetail,
@@ -22,7 +21,7 @@ import {
   canOpenPlanChat,
 } from '@service-center/shared';
 import { api } from '../lib/api';
-import { printDocument } from '../lib/print-document';
+import { useSongBookPdfExport } from '../hooks/chart-export';
 import { keys, usePlan, usePlanNotes, usePlans, useTeams, useTemplateApplications, useInvalidateOrg } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../i18n';
@@ -192,6 +191,7 @@ export const PlanDetailPage = () => {
   // one is refused, and the refreshed order is shown instead.
   // Shown at once and rolled back if the save fails (drag-and-drop and the arrows).
   const reorder = useOptimisticReorder(planId ?? '');
+  const songBookPdf = useSongBookPdfExport();
 
   const removeItem = useMutation({
     mutationFn: ({ planId: id, itemId, revision }: RemoveItemVariables) =>
@@ -369,13 +369,13 @@ export const PlanDetailPage = () => {
   };
 
   const exportSongBook = () => {
-    const songBook = serviceSongBookDocumentFromPlan({
-      plan: detail,
-      organizationName,
-      locale,
+    if (songBookPdf.isExporting) return;
+    songBookPdf.download({
+      planId,
+      book: serviceSongBookDocumentFromPlan({ plan: detail, organizationName, locale }),
     });
-    printDocument(renderServiceSongBookHtml(songBook), t('planDetail.songBookFrameTitle'));
   };
+  const skippedSongBookFiles = songBookPdf.result?.skipped ?? [];
 
   const openSongBrowser = (point: OrderInsertPoint) => {
     setSongInsertPoint(point);
@@ -398,6 +398,7 @@ export const PlanDetailPage = () => {
         creatingNextPlan={addNextPlan.isPending}
         onCreateNextPlan={() => addNextPlan.mutate(detail)}
         onExportSongBook={exportSongBook}
+        exportingSongBook={songBookPdf.isExporting}
         onTogglePublished={() => {
           if (detail.status === 'published') unpublish.mutate(planId);
           else setDialog('publish');
@@ -423,9 +424,18 @@ export const PlanDetailPage = () => {
             release.error ??
             setNeed.error ??
             addNextPlan.error ??
-            removePlan.error
+            removePlan.error ??
+            songBookPdf.error
           }
         />
+        {skippedSongBookFiles.length > 0 && (
+          <Notice tone="warning">
+            {t('planDetail.songBookSkippedFiles', {
+              count: skippedSongBookFiles.length,
+              files: skippedSongBookFiles.map((file) => t('planDetail.songBookSkippedFile', { fileTitle: file.fileTitle, songTitle: file.songTitle })).join('; '),
+            })}
+          </Notice>
+        )}
         {detail.status === 'draft' && (canSchedule || canEditPlan) && (
           <Notice tone="info">{t('planDetail.draftBanner')}</Notice>
         )}
@@ -532,6 +542,7 @@ export const PlanDetailPage = () => {
                 onSelectTime={setTimeId}
                 positionNames={positionNames}
                 busy={orderBusy}
+                dimmed={removeItem.isPending}
                 onAddSongs={openSongBrowser}
                 onAddOther={openAddOther}
                 insertPoint={songBrowserOpen ? songInsertPoint : null}

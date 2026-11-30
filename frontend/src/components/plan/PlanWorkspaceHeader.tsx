@@ -20,6 +20,8 @@ export interface PlanWorkspaceHeaderProps {
   creatingNextPlan: boolean;
   onCreateNextPlan: () => void;
   onExportSongBook: () => void;
+  /** The song book PDF is being built: the button shows it and ignores clicks. */
+  exportingSongBook?: boolean;
   onTogglePublished: () => void;
   onNotify: () => void;
   onDelete: () => void;
@@ -60,6 +62,7 @@ export const PlanWorkspaceHeader = ({
   creatingNextPlan,
   onCreateNextPlan,
   onExportSongBook,
+  exportingSongBook = false,
   onTogglePublished,
   onNotify,
   onDelete,
@@ -136,7 +139,7 @@ export const PlanWorkspaceHeader = ({
             )}
           </div>
 
-          <Button variant="secondary" icon="music" onClick={onExportSongBook}>
+          <Button variant="secondary" icon="music" onClick={onExportSongBook} loading={exportingSongBook}>
             <span className="hidden sm:inline">{t('header.exportSongBook')}</span>
             <span className="sr-only sm:hidden">{t('header.exportSongBook')}</span>
           </Button>

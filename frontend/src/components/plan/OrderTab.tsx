@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import {
   formatDuration,
   itemIdsAfterDrop,
+  itemsInOrder,
   planItemCarriesMedia,
   resolveItemLeader,
   resolvePlanItemChartContext,
@@ -55,6 +56,11 @@ export interface OrderTabProps {
   positionNames: ReadonlyMap<string, string>;
   /** True while an order change is saving or the plan is refreshing. */
   busy: boolean;
+  /**
+   * Fade the list: a change that is not shown at once (removing an item) is
+   * saving. Reorders show at once, so they do not fade it.
+   */
+  dimmed: boolean;
   /** Opens the song browser adding at `point` (the header button appends). */
   onAddSongs: (point: OrderInsertPoint) => void;
   /** Opens the header / free-form item form adding at `point`. */
@@ -98,12 +104,26 @@ const describeLeader = (t: TFunction<['plans', 'common']>, list: (items: readonl
   }
 };
 
+/** The order a drop asked for, held until the plan it was dropped on changes. */
+interface DroppedOrder {
+  /** The plan's items when the row was dropped. */
+  basis: readonly PlanItemDetail[];
+  itemIds: string[];
+}
+
 /**
- * Scroll the page only when the pointer is right at the window's edge, and
- * gently: dnd-kit's default (the outer 20% of the window, fast) runs a drag
- * near the bottom of a laptop screen to the end of the list.
+ * Scroll the page only when the pointer is near the window's edge, and at a
+ * moderate pace: dnd-kit's default (the outer 20% of the window, fast) runs a
+ * drag near the bottom of a laptop screen to the end of the list, while a much
+ * slower one makes a long order feel like it lags behind the pointer.
  */
-const ORDER_AUTO_SCROLL = { threshold: { x: 0, y: 0.06 }, acceleration: 3 } as const satisfies AutoScrollOptions;
+const ORDER_AUTO_SCROLL = { threshold: { x: 0, y: 0.08 }, acceleration: 6 } as const satisfies AutoScrollOptions;
+
+/**
+ * How quickly the other rows slide out of the way. dnd-kit's default (250ms)
+ * reads as lag when a row is dragged quickly past several others.
+ */
+const ROW_SHIFT_TRANSITION = { duration: 140, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' } as const;
 
 export const OrderTab = ({
   plan,
@@ -115,6 +135,7 @@ export const OrderTab = ({
   onSelectTime,
   positionNames,
   busy,
+  dimmed,
   onAddSongs,
   onAddOther,
   insertPoint,
@@ -138,8 +159,14 @@ export const OrderTab = ({
   const misplaced = new Set(schedule.warnings.flatMap((warning) => (warning.code === 'segment_out_of_order' && warning.item_id ? [warning.item_id] : [])));
   const order = useOrderKeyboard({ plan, canManage, busy, onEditItem, onMoveItem, onRemoveItem });
   const [clearing, setClearing] = useState(false);
-  const itemIds = plan.items.map((item) => item.id);
-  const titleOf = (id: UniqueIdentifier): string => plan.items.find((item) => item.id === id)?.title ?? '';
+  // A drop shows its new order in the same frame dnd-kit lets go of the row.
+  // The optimistic cache write lands a tick later; without this the row would
+  // jump back to where it was picked up for a frame and then forward again.
+  // It applies only to the plan it was dropped on: any newer plan wins.
+  const [droppedOrder, setDroppedOrder] = useState<DroppedOrder | null>(null);
+  const items = droppedOrder?.basis === plan.items ? itemsInOrder(plan.items, droppedOrder.itemIds) : plan.items;
+  const itemIds = items.map((item) => item.id);
+  const titleOf = (id: UniqueIdentifier): string => items.find((item) => item.id === id)?.title ?? '';
   const positionOf = (id: UniqueIdentifier): number => itemIds.indexOf(String(id)) + 1;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -158,7 +185,9 @@ export const OrderTab = ({
     order.setDragging(false);
     if (!over || busy) return;
     const ids = itemIdsAfterDrop(itemIds, String(active.id), String(over.id));
-    if (ids) onReorderItems(ids);
+    if (!ids) return;
+    setDroppedOrder({ basis: plan.items, itemIds: ids });
+    onReorderItems(ids);
   };
 
   return (
@@ -272,9 +301,9 @@ export const OrderTab = ({
             onDragEnd={dropped}
           >
           <SortableContext items={itemIds} strategy={verticalListSortingStrategy} disabled={!canManage || busy}>
-          <ol className={`row-list transition-opacity ${busy ? 'opacity-70' : ''}`} aria-busy={busy}>
+          <ol className={`row-list transition-opacity ${dimmed ? 'opacity-70' : ''}`} aria-busy={busy}>
             {insertPoint?.kind === 'after' && insertPoint.itemId === null && <InsertMarker />}
-            {plan.items.map((item, index) => (
+            {items.map((item, index) => (
               <Fragment key={item.id}>
               <OrderRow
                 item={item}
@@ -289,7 +318,7 @@ export const OrderTab = ({
                 canManage={canManage}
                 busy={busy}
                 isFirst={index === 0}
-                isLast={index === plan.items.length - 1}
+                isLast={index === items.length - 1}
                 onMove={onMoveItem}
                 onEdit={() => onEditItem(item)}
                 onRemove={() => onRemoveItem(item)}
@@ -582,7 +611,7 @@ const controlClass =
 const OrderRow = ({ item, index, selected, onSelect, rowRef, slot, clock, leader, misplaced, canManage, busy, isFirst, isLast, onMove, onEdit, onRemove, onDiscuss, onMedia, noteCount, timeLabels, onInsertAfter, onInsertBefore }: OrderRowProps) => {
   const { t } = useTranslation(['plans', 'common']);
   // Drag-and-drop: the row moves, the grip button is the handle (pointer or keyboard).
-  const sortable = useSortable({ id: item.id, disabled: !canManage || busy });
+  const sortable = useSortable({ id: item.id, disabled: !canManage || busy, transition: ROW_SHIFT_TRANSITION });
   const rowProps = {
     ref: (element: HTMLLIElement | null) => {
       sortable.setNodeRef(element);
@@ -683,7 +712,7 @@ const OrderRow = ({ item, index, selected, onSelect, rowRef, slot, clock, leader
   const segment = item.service_segment ?? 'service';
 
   return (
-    <li {...rowProps} className={`${ROW_GRID} group relative items-start px-4 py-3 transition hover:bg-slate-50/60 dark:hover:bg-slate-900/40 ${rowState}`}>
+    <li {...rowProps} className={`${ROW_GRID} group relative items-start px-4 py-3 transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-900/40 ${rowState}`}>
       {insertButtons}
       <span className="pt-0.5 text-sm font-medium tabular-nums text-slate-700 dark:text-slate-200">
         {slot ? clock(slot.starts_at) : '—'}
