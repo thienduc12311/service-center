@@ -106,7 +106,9 @@
     "templateEntrySection": "“{{name}}” rev {{revision}} (section)",
     "fromTemplates": "From template {{templates}}. Later template edits do not change this plan.",
     "orderStale": "Someone else changed this plan, so your last change was not saved. The order below is the latest — check it and try again.",
-    "songBookFrameTitle": "Service song book print preview",
+    "songBookSkippedFiles_one": "This attached file could not be added to the song book: {{files}}",
+    "songBookSkippedFiles_other": "These attached files could not be added to the song book: {{files}}",
+    "songBookSkippedFile": "{{fileTitle}} ({{songTitle}})",
     "errors": {
       "planChatRestricted": "Plan chat is open to plan leaders and the people scheduled on this plan."
     },

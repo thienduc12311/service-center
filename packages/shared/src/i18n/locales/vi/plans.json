@@ -105,7 +105,8 @@
     "templateEntrySection": "“{{name}}” bản {{revision}} (phần)",
     "fromTemplates": "Từ mẫu {{templates}}. Các chỉnh sửa mẫu sau này không làm thay đổi chương trình này.",
     "orderStale": "Người khác vừa thay đổi chương trình này nên thay đổi gần nhất của bạn chưa được lưu. Thứ tự bên dưới là bản mới nhất — hãy kiểm tra rồi thử lại.",
-    "songBookFrameTitle": "Xem trước bản in sách bài hát buổi nhóm",
+    "songBookSkippedFiles_other": "Không thể thêm các tệp đính kèm này vào sách bài hát: {{files}}",
+    "songBookSkippedFile": "{{fileTitle}} ({{songTitle}})",
     "errors": {
       "planChatRestricted": "Trò chuyện chương trình chỉ dành cho người phụ trách chương trình và những người được phân công trong chương trình này."
     },

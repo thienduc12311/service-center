@@ -8,6 +8,12 @@
  * write it out, without either needing to understand the other.
  */
 
+/** A paper size, in inches (CSS `in` is exact on screen and on paper). */
+export interface ChartPaper {
+  widthIn: number;
+  heightIn: number;
+}
+
 /** A solid colour, as 0-255 channels. */
 export interface RgbColor {
   r: number;

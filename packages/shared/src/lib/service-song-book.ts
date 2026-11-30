@@ -1,28 +1,18 @@
 /**
- * A complete, printable service song book: a landscape service-order cover
- * followed by each scheduled song's portrait chord chart.
+ * A service song book: a landscape service-order cover followed by each
+ * scheduled song exactly as the song's own "Download PDF" makes it, and then
+ * the files attached to that song (PDFs, images and documents).
  *
- * Like the single-chart template, the result is a self-contained HTML
- * document that goes through the browser's print pipeline. Text therefore
- * stays selectable, and the PDF does not depend on a server-side renderer.
- * It is printed from a same-origin frame, so it follows the same rules as the
- * chart: text escaped, formatting resolved to known values, and a
- * Content-Security-Policy that runs only its own pagination script.
+ * This module holds the pure parts: what goes in the book, the cover as a
+ * self-contained HTML document (text escaped, no script, a CSP that refuses
+ * everything but inline styles), and which attached files can go in it. The app
+ * measures the cover and charts into PDF pages and merges in the files.
  */
 
 import type { PlanDetail } from '../types/domain.js';
+import type { RehearsalManifestItem, RehearsalMaterial, RehearsalMaterialSource } from '../types/rehearsal.js';
 import type { ChartDocument, ChartFormatting } from './chart-html.js';
-import {
-  DEFAULT_CHART_CHORD_COLOR,
-  DEFAULT_CHART_FONT,
-  DEFAULT_CHART_FONT_SIZE,
-  chartDocumentCspMeta,
-  chartDocumentMarkup,
-  chartFormattingFromRow,
-  chartPageStyles,
-  escapeHtml,
-  resolveChartFormatting,
-} from './chart-html.js';
+import { chartFormattingFromRow, escapeHtml } from './chart-html.js';
 import { renderChartContext, resolvePlanItemChartContext } from './chart-context.js';
 import { formatDuration } from './dates.js';
 import { translatorFor, type FixedTranslator } from '../i18n/engine.js';
@@ -34,6 +24,8 @@ type SongsTranslator = FixedTranslator<'songs'>;
 const SONGS_PER_COVER_PAGE = 7;
 
 export interface ServiceSongBookSong {
+  /** The plan item this song is scheduled as; joins it to the item's files. */
+  itemId: string;
   title: string;
   durationSeconds: number;
   description: string | null;
@@ -101,6 +93,7 @@ export const serviceSongBookDocumentFromPlan = ({
 
     return [
       {
+        itemId: item.id,
         title: item.title || item.song.title,
         durationSeconds: item.length_seconds,
         description: item.description,
@@ -160,7 +153,7 @@ const renderCoverPage = (
     ? `<ol class="cover-order">${songs.map((song) => renderCoverRow(song, t)).join('\n')}</ol>`
     : `<div class="cover-empty">${escapeHtml(t('songBook.noSongs'))}</div>`;
 
-  return `<article class="cover-page">
+  return `<article class="page cover-page">
       <header class="cover-header">
         <h1>${escapeHtml(pageIndex > 0 ? t('songBook.continued', { title: doc.title }) : doc.title)}</h1>
         <h2>${escapeHtml(doc.dateLabel)}</h2>
@@ -170,132 +163,65 @@ const renderCoverPage = (
     </article>`;
 };
 
-const renderChartSource = (song: ServiceSongBookSong, locale: SupportedLocale, t: SongsTranslator): string => {
-  const chart: ChartDocument = {
-    title: song.title,
-    key: song.key,
-    arrangementName: song.arrangementName,
-    author: song.author,
-    sequence: song.sequence,
-    copyright: song.copyright,
-    chordpro: song.chordpro,
-    formatting: song.formatting,
-    locale,
-  };
-  const markup = chartDocumentMarkup(chart);
-  const body = song.hasChart
-    ? markup.body
-    : `<section class="chart-empty"><p>${escapeHtml(song.unavailableMessage ?? t('songBook.noChart'))}</p></section>`;
-  const { columns, fontFamily, fontSize, chordColor } = resolveChartFormatting(song.formatting);
+/** The cover's paper, in inches: US Letter on its side. */
+export const SONG_BOOK_COVER_PAGE = { widthIn: 11, heightIn: 8.5 } as const;
 
-  return `<div class="chart-source" data-columns="${columns}" data-font="${escapeHtml(fontFamily)}" data-font-size="${fontSize}" data-chord-color="${escapeHtml(chordColor)}">
-      <template class="chart-cont-header">${markup.continuationHeader}</template>
-      <template class="chart-page-footer">${markup.footer}</template>
-      ${markup.header}
-      ${body}
-    </div>`;
-};
-
-const styles = (): string => `
-    @page { margin: 0; }
-    @page cover { size: 11in 8.5in; }
-    @page chart { size: 8.5in 11in; }
+/**
+ * Cover styles. The PDF is read back from filled boxes and text, never from
+ * borders, so every rule line here is a 1px gap showing a darker background.
+ */
+const coverStyles = (): string => `
+    @page { size: ${SONG_BOOK_COVER_PAGE.widthIn}in ${SONG_BOOK_COVER_PAGE.heightIn}in; margin: 0; }
 
     * { box-sizing: border-box; }
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: #525252;
-      color: #111111;
-    }
-
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      display: flex;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .book-stage { flex: none; }
-    .book-pages {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 16px;
-      width: max-content;
-      transform: scale(var(--preview-scale, 1));
-      transform-origin: top left;
-    }
+    html, body { margin: 0; padding: 0; background: #ffffff; color: #111111; }
+    body { font-family: Arial, Helvetica, sans-serif; }
 
     .cover-page {
       position: relative;
-      flex: none;
       overflow: hidden;
-      background: #ffffff;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
-    }
-
-    .cover-page {
-      page: cover;
-      width: 11in;
-      height: 8.5in;
+      width: ${SONG_BOOK_COVER_PAGE.widthIn}in;
+      height: ${SONG_BOOK_COVER_PAGE.heightIn}in;
       padding: 0.45in;
+      background: #ffffff;
       break-after: page;
-      page-break-after: always;
     }
 
-    .cover-header h1 {
-      margin: 0;
-      font-size: 26pt;
-      font-weight: 500;
-      line-height: 1.12;
-      letter-spacing: 0.01em;
-    }
-
-    .cover-header h2 {
-      margin: 0.04in 0 0;
-      font-size: 17pt;
-      font-weight: 700;
-      line-height: 1.15;
-    }
-
-    .cover-header p {
-      margin: 0.03in 0 0;
-      font-size: 10.5pt;
-      line-height: 1.25;
-    }
+    .cover-header h1 { margin: 0; font-size: 26pt; font-weight: 500; line-height: 1.12; letter-spacing: 0.01em; }
+    .cover-header h2 { margin: 0.04in 0 0; font-size: 17pt; font-weight: 700; line-height: 1.15; }
+    .cover-header p { margin: 0.03in 0 0; font-size: 10.5pt; line-height: 1.25; }
 
     .cover-order {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
       margin: 0.34in 0 0;
-      padding: 0;
+      padding: 1px;
       list-style: none;
-      border: 1px solid #d9d9d9;
-      background: #fafafa;
+      background: #d9d9d9;
     }
 
     .cover-row {
       min-height: 0.67in;
       display: grid;
       grid-template-columns: 0.78in 1fr;
-      break-inside: avoid;
-      page-break-inside: avoid;
+      gap: 1px;
+      background: #dedede;
     }
-
-    .cover-row + .cover-row { border-top: 1px solid #dedede; }
 
     .cover-duration {
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 0.12in 0.08in;
-      border-right: 1px solid #dedede;
+      background: #fafafa;
       color: #30343b;
       font-size: 10.5pt;
       font-variant-numeric: tabular-nums;
     }
 
-    .cover-song { padding: 0.11in 0.12in 0.1in; min-width: 0; }
+    .cover-song { padding: 0.11in 0.12in 0.1in; min-width: 0; background: #fafafa; }
 
     .cover-song-heading {
       display: flex;
@@ -313,8 +239,6 @@ const styles = (): string => `
       min-width: 0.27in;
       height: 0.27in;
       padding: 0 0.06in;
-      border: 1px solid #c7c7c7;
-      border-radius: 0.04in;
       background: #eeeeee;
       font-size: 10.5pt;
       line-height: 1;
@@ -322,11 +246,7 @@ const styles = (): string => `
 
     .cover-meta,
     .cover-sequence,
-    .cover-description {
-      margin-top: 0.035in;
-      color: #30343b;
-      line-height: 1.2;
-    }
+    .cover-description { margin-top: 0.035in; color: #30343b; line-height: 1.2; }
 
     .cover-meta { font-size: 10.5pt; }
     .cover-sequence, .cover-description { font-size: 9.5pt; }
@@ -334,239 +254,136 @@ const styles = (): string => `
     .cover-empty {
       margin-top: 0.34in;
       padding: 0.35in;
-      border: 1px solid #d9d9d9;
       background: #fafafa;
       color: #666666;
       font-size: 11pt;
       text-align: center;
     }
-
-    ${chartPageStyles()}
-
-    .chart-page {
-      page: chart;
-      break-after: page;
-      page-break-after: always;
-    }
-
-    .chart-page:last-child { break-after: auto; page-break-after: auto; }
-
-    .chart-empty {
-      display: grid;
-      min-height: 2in;
-      place-items: center;
-      color: #666666;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 11pt;
-    }
-
-    @media print {
-      html, body { background: #ffffff; }
-      body { display: block; padding: 0; }
-      .book-stage { width: auto !important; height: auto !important; }
-      .book-pages { display: block; gap: 0; transform: none; }
-      .cover-page, .chart-page { box-shadow: none; }
-    }
   `;
 
 /**
- * Paginates every chart in the book. A constant, so the Content-Security-Policy
- * can allow it by hash: any edit to it (or to the defaults it embeds) changes
- * that hash, so update `SONG_BOOK_PAGINATION_SCRIPT_SHA256` (the
- * service-song-book test prints the new value).
+ * Renders the service-order cover — seven songs to a page — as a standalone
+ * document of `.page` elements at true paper size, ready to be measured.
  */
-const PAGINATION_SCRIPT = `
-(function () {
-  var stage = document.querySelector('.book-stage');
-  var pages = document.getElementById('book-pages');
-  var sources = [].slice.call(document.querySelectorAll('.chart-source'));
-  if (!stage || !pages) return;
-
-  var pageNumber = pages.querySelectorAll('.cover-page').length;
-
-  function paginate(source) {
-    var columns = Number(source.getAttribute('data-columns')) || 1;
-    var fontSize = Number(source.getAttribute('data-font-size')) || ${DEFAULT_CHART_FONT_SIZE};
-    var firstHeader = source.querySelector('header.chart-header');
-    var contTemplate = source.querySelector('template.chart-cont-header');
-    var footerTemplate = source.querySelector('template.chart-page-footer');
-    if (!firstHeader || !footerTemplate) return;
-
-    var blocks = [].slice.call(source.children).filter(function (child) {
-      return child !== firstHeader && child.tagName !== 'TEMPLATE';
-    });
-    source.parentNode.removeChild(source);
-
-    var pagesForSong = 0;
-    var columnsOnPage = [];
-    var columnIndex = 0;
-    var limit = 0;
-
-    function addPage() {
-      pagesForSong += 1;
-      pageNumber += 1;
-      var page = document.createElement('article');
-      page.className = 'chart-page';
-      page.style.setProperty('--chart-font', source.getAttribute('data-font') || ${JSON.stringify(DEFAULT_CHART_FONT)});
-      page.style.setProperty('--chart-font-size', fontSize + 'pt');
-      page.style.setProperty('--chart-chord-color', source.getAttribute('data-chord-color') || '${DEFAULT_CHART_CHORD_COLOR}');
-      page.style.setProperty('--chart-title-size', Math.round(fontSize * 2) + 'pt');
-      page.style.setProperty('--chart-cont-title-size', Math.round(fontSize * 1.1) + 'pt');
-      page.style.setProperty('--chart-byline-size', Math.round(fontSize * 0.95) + 'pt');
-      page.style.setProperty('--chart-sequence-size', Math.round(fontSize * 1.35) + 'pt');
-      page.style.setProperty('--chart-section-size', Math.round(fontSize * 0.85) + 'pt');
-      page.style.setProperty('--chart-footer-size', Math.round(fontSize * 0.72) + 'pt');
-
-      var header = pagesForSong === 1
-        ? firstHeader
-        : (contTemplate ? contTemplate.content.firstElementChild.cloneNode(true) : null);
-      if (header) page.appendChild(header);
-
-      var body = document.createElement('div');
-      body.className = 'chart-body';
-      for (var i = 0; i < columns; i += 1) {
-        var column = document.createElement('div');
-        column.className = 'chart-column';
-        body.appendChild(column);
-      }
-      page.appendChild(body);
-
-      var footer = footerTemplate.content.firstElementChild.cloneNode(true);
-      var number = footer.querySelector('.page-number');
-      if (number) number.textContent = String(pageNumber);
-      page.appendChild(footer);
-
-      pages.appendChild(page);
-      columnsOnPage = [].slice.call(body.querySelectorAll('.chart-column'));
-      columnIndex = 0;
-      limit = body.clientHeight;
-    }
-
-    function advance() {
-      if (columnIndex + 1 < columnsOnPage.length) columnIndex += 1;
-      else addPage();
-    }
-
-    function overflows(column) {
-      return column.scrollHeight > limit;
-    }
-
-    function splitSection(section) {
-      var parts = [].slice.call(section.childNodes);
-      var shell = section.cloneNode(false);
-      columnsOnPage[columnIndex].appendChild(shell);
-
-      for (var i = 0; i < parts.length; i += 1) {
-        shell.appendChild(parts[i]);
-        if (!overflows(columnsOnPage[columnIndex])) continue;
-        shell.removeChild(parts[i]);
-
-        if (!shell.firstChild) {
-          shell.appendChild(parts[i]);
-          continue;
-        }
-
-        var orphan = null;
-        if (shell.childNodes.length === 1 && shell.firstChild.nodeName === 'H2') {
-          orphan = shell.firstChild;
-          shell.parentNode.removeChild(shell);
-        }
-
-        advance();
-        shell = section.cloneNode(false);
-        columnsOnPage[columnIndex].appendChild(shell);
-        if (orphan) shell.appendChild(orphan);
-        shell.appendChild(parts[i]);
-      }
-    }
-
-    function pageIsEmpty() {
-      for (var i = 0; i < columnsOnPage.length; i += 1) {
-        if (columnsOnPage[i].firstChild) return false;
-      }
-      return true;
-    }
-
-    function breakAt(block) {
-      if (block.getAttribute('data-break') === 'page') {
-        if (!pageIsEmpty()) addPage();
-      } else if (columns > 1 && columnsOnPage[columnIndex].firstChild) {
-        advance();
-      }
-    }
-
-    function place(block) {
-      if (block.className === 'chart-break') {
-        breakAt(block);
-        return;
-      }
-      for (;;) {
-        var column = columnsOnPage[columnIndex];
-        column.appendChild(block);
-        if (!overflows(column)) return;
-        column.removeChild(block);
-        if (!column.firstChild) {
-          splitSection(block);
-          return;
-        }
-        advance();
-      }
-    }
-
-    addPage();
-    for (var blockIndex = 0; blockIndex < blocks.length; blockIndex += 1) {
-      place(blocks[blockIndex]);
-    }
-  }
-
-  for (var sourceIndex = 0; sourceIndex < sources.length; sourceIndex += 1) {
-    paginate(sources[sourceIndex]);
-  }
-
-  function rescale() {
-    var page = pages.firstElementChild;
-    if (!page) return;
-    var width = page.offsetWidth;
-    var height = pages.scrollHeight;
-    if (!width) return;
-    var room = document.documentElement.clientWidth - 32;
-    if (room <= 0) return;
-    var factor = Math.min(1, room / width);
-    document.documentElement.style.setProperty('--preview-scale', String(factor));
-    stage.style.width = width * factor + 'px';
-    stage.style.height = height * factor + 'px';
-  }
-
-  rescale();
-  window.addEventListener('resize', rescale);
-})();
-`;
-
-/** Base64 SHA-256 of `PAGINATION_SCRIPT`, for the document's CSP. */
-export const SONG_BOOK_PAGINATION_SCRIPT_SHA256 = '1LzqBzYZhNqvfQW6h5PrD5dFEmf2cuOxlFzviGvEmDM=';
-
-/** Renders the cover and all charts as one standalone printable document. */
-export const renderServiceSongBookHtml = (doc: ServiceSongBookDocument): string => {
+export const renderServiceSongBookCoverHtml = (doc: ServiceSongBookDocument): string => {
   const t = translatorFor(doc.locale, 'songs');
   const coverPages = chunks(doc.songs, SONGS_PER_COVER_PAGE)
     .map((songs, index) => renderCoverPage(doc, songs, index, t))
     .join('\n');
-  const chartSources = doc.songs.map((song) => renderChartSource(song, doc.locale, t)).join('\n');
 
   return `<!doctype html>
 <html lang="${doc.locale}">
   <head>
     <meta charset="utf-8" />
-    ${chartDocumentCspMeta(SONG_BOOK_PAGINATION_SCRIPT_SHA256)}
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escapeHtml(t('songBook.documentTitle', { title: doc.title }))}</title>
-    <style>${styles()}</style>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+    <title>${escapeHtml(serviceSongBookTitle(doc))}</title>
+    <style>${coverStyles()}</style>
   </head>
   <body>
-    <div class="book-stage"><main id="book-pages" class="book-pages">${coverPages}</main></div>
-    ${chartSources}
-    <script>${PAGINATION_SCRIPT}</script>
+    ${coverPages}
   </body>
 </html>
 `;
+};
+
+/** `Sunday Service - Song Book`: the PDF's title and the basis of its filename. */
+export const serviceSongBookTitle = (doc: Pick<ServiceSongBookDocument, 'locale' | 'title'>): string =>
+  translatorFor(doc.locale, 'songs')('songBook.documentTitle', { title: doc.title });
+
+/**
+ * The chart a song contributes to the book: the same `ChartDocument` the
+ * song's own page downloads, so its pages come out identical. A song with no
+ * printable chart gets a page saying why, in the same chart format.
+ */
+export const serviceSongBookChartDocument = (song: ServiceSongBookSong, locale: SupportedLocale): ChartDocument => {
+  const t = translatorFor(locale, 'songs');
+  // One line, so the reason cannot be read as further ChordPro directives.
+  const reason = (song.unavailableMessage ?? t('songBook.noChart')).replace(/[{}\r\n]+/g, ' ').trim();
+  return {
+    title: song.title,
+    key: song.key,
+    arrangementName: song.arrangementName,
+    author: song.author,
+    sequence: song.sequence,
+    copyright: song.copyright,
+    chordpro: song.hasChart ? song.chordpro : `{comment: ${reason}}`,
+    formatting: song.formatting,
+    locale,
+  };
+};
+
+/** Files attached to the song itself — the item, its song or its arrangement — not the whole plan. */
+const SONG_FILE_SOURCES: ReadonlySet<RehearsalMaterialSource> = new Set(['item', 'song', 'arrangement']);
+
+/**
+ * How an attached file goes into the book:
+ * - `pdf`: its pages are copied in;
+ * - `image`: one image to a page;
+ * - `text`: a plain-text or Markdown upload, set as text pages;
+ * - `document`: a text document written in the app (fetched as text);
+ * - `docx`: a Word document, its text set as text pages;
+ * - `unsupported`: a printable kind of file the browser cannot convert, so
+ *   the book says it was left out rather than dropping it silently.
+ */
+export type SongBookAttachmentFormat = 'pdf' | 'image' | 'text' | 'document' | 'docx' | 'unsupported';
+
+export interface SongBookAttachment {
+  material: RehearsalMaterial;
+  format: SongBookAttachmentFormat;
+}
+
+const EXTENSION_MIME_TYPES: Readonly<Record<string, string>> = {
+  pdf: 'application/pdf',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+  gif: 'image/gif',
+  heic: 'image/heic',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  musicxml: 'application/vnd.recordare.musicxml+xml',
+};
+
+const mimeTypeOf = (material: RehearsalMaterial): string => {
+  if (material.mime_type) return material.mime_type.toLowerCase();
+  const extension = material.filename?.toLowerCase().split('.').pop() ?? '';
+  return EXTENSION_MIME_TYPES[extension] ?? '';
+};
+
+/** The images a browser can decode and the book can place on a page. */
+const BOOK_IMAGE_TYPES: ReadonlySet<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+/** Null for a file that is not printed matter at all (audio, video, links). */
+export const songBookAttachmentFormat = (material: RehearsalMaterial): SongBookAttachmentFormat | null => {
+  if (material.kind === 'link') return null;
+  if (material.kind === 'document') return 'document';
+  if (!material.version_id) return null;
+
+  const mimeType = mimeTypeOf(material);
+  if (mimeType === 'application/pdf') return 'pdf';
+  if (BOOK_IMAGE_TYPES.has(mimeType)) return 'image';
+  if (mimeType === 'text/plain' || mimeType === 'text/markdown') return 'text';
+  if (mimeType === EXTENSION_MIME_TYPES.docx) return 'docx';
+  if (mimeType.startsWith('audio/') || mimeType.startsWith('video/') || !mimeType) return null;
+  return 'unsupported';
+};
+
+/**
+ * The printable files attached to a scheduled song, in the manifest's order
+ * (most specific first), each file once.
+ */
+export const songBookAttachments = (item: Pick<RehearsalManifestItem, 'materials'>): SongBookAttachment[] => {
+  const seen = new Set<string>();
+  return item.materials.flatMap((material): SongBookAttachment[] => {
+    if (!SONG_FILE_SOURCES.has(material.source) || seen.has(material.file_id)) return [];
+    const format = songBookAttachmentFormat(material);
+    if (!format) return [];
+    seen.add(material.file_id);
+    return [{ material, format }];
+  });
 };

@@ -4,9 +4,8 @@ const PRINT_FRAME_TIMEOUT_MS = 60_000;
 /**
  * Prints a self-contained HTML document through the browser's PDF pipeline.
  *
- * The service song book uses mixed landscape and portrait pages, so it cannot
- * go through the single-chart PDF writer. Loading it in an off-screen frame
- * keeps the app shell out of the output while preserving its CSS page sizes.
+ * Loading it in an off-screen frame keeps the app shell out of the output
+ * while preserving the document's own CSS page sizes.
  */
 export const printDocument = (html: string, frameTitle: string): void => {
   const frame = document.createElement('iframe');

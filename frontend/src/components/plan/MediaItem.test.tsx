@@ -107,7 +107,7 @@ it('shows a media row with its thumbnail and a way to change its media', async (
   vi.mocked(api.mediaList).mockResolvedValue(mediaList([summary(MEDIA_ID, 'Countdown video', 300)]));
   const props: OrderTabProps = {
     plan, canManage: true, schedule: computePlanSchedule({ items: plan.items, time: null }), timeZone: 'UTC', serviceTimes: [],
-    selectedTimeId: null, onSelectTime: vi.fn(), positionNames: new Map(), busy: false, onAddSongs: vi.fn(), onAddOther: vi.fn(),
+    selectedTimeId: null, onSelectTime: vi.fn(), positionNames: new Map(), busy: false, dimmed: false, onAddSongs: vi.fn(), onAddOther: vi.fn(),
     insertPoint: null, onEditItem: vi.fn(), onMoveItem: vi.fn(), onReorderItems: vi.fn(), onRemoveItem: vi.fn(), onPrint: vi.fn(), onDiscussItem: vi.fn(),
     itemNoteCounts: new Map(),
   };

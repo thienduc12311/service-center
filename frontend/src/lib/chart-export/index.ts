@@ -9,9 +9,11 @@
  * apart. See `layout.ts` for how the two are kept identical.
  */
 
-import { chartDocumentTitle, renderChartHtml, type ChartDocument } from '@service-center/shared';
+import type { jsPDF } from 'jspdf';
+import { chartDocumentTitle, chartPdfFilename, renderChartHtml, type ChartDocument } from '@service-center/shared';
 import { loadUnicodeChartFonts, unicodeChartFamilies } from './fonts';
 import { renderChartPdfDocument } from './layout';
+import type { ChartPaper } from './types';
 
 export * from './types';
 
@@ -50,20 +52,33 @@ export const prefetchChartPdfWriter = (): void => {
 };
 
 /**
+ * Measures a document of `.page` elements and writes it as a PDF.
+ *
+ * The PDF writer is imported here rather than at the top of the file so that
+ * the library it is built on stays out of the app's bundle until somebody
+ * actually asks for a PDF.
+ */
+export const writeMeasuredPdf = async (html: string, title: string, paper?: ChartPaper): Promise<jsPDF> => {
+  const measured = await renderChartPdfDocument(html, title, paper);
+  const fonts = await loadUnicodeChartFonts(unicodeChartFamilies(measured));
+  const { writeChartPdf } = await import('./pdf');
+  return writeChartPdf(measured, fonts);
+};
+
+/**
  * Builds the chart's PDF and hands it to the browser as a download.
  *
  * The filename is the chart's own heading — `Nothing Is Impossible [C].pdf` —
  * so a folder of charts reads as a set list rather than a list of `download`s.
- *
- * The PDF writer is imported here rather than at the top of the file so that
- * the library it is built on stays out of the app's bundle until somebody
- * actually asks for a download.
  */
 export const exportChartPdf = async (chart: ChartDocument): Promise<void> => {
   const title = chartDocumentTitle(chart);
-  const measured = await renderChartPdfDocument(renderChartHtml(chart), title);
-  const fonts = await loadUnicodeChartFonts(unicodeChartFamilies(measured));
-  const { chartPdfFilename, writeChartPdf } = await import('./pdf');
+  const pdf = await writeMeasuredPdf(renderChartHtml(chart), title);
+  pdf.save(chartPdfFilename(title));
+};
 
-  writeChartPdf(measured, fonts).save(chartPdfFilename(title));
+/** The chart's PDF exactly as `exportChartPdf` downloads it, as bytes. */
+export const chartPdfBytes = async (chart: ChartDocument): Promise<ArrayBuffer> => {
+  const pdf = await writeMeasuredPdf(renderChartHtml(chart), chartDocumentTitle(chart));
+  return pdf.output('arraybuffer');
 };
