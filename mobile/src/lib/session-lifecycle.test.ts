@@ -277,4 +277,20 @@ describe('NativeSessionLifecycle', () => {
     expect(queryClient.getQueryData(newKey)).toBe('organization-b-result');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(1);
   });
+
+  it('keeps queryScope referentially stable across same-user token refreshes and skips redundant org writes', async () => {
+    const storeOrganizationId = vi.fn(async () => undefined);
+    const { lifecycle } = harness({
+      loadStoredOrganizationId: async () => 'organization-a',
+      storeOrganizationId,
+    });
+
+    await lifecycle.handleSession(session('user-a', 'token-1'));
+    const before = lifecycle.queryScope();
+    expect(before).toEqual({ generation: 1, userId: 'user-a', organizationId: 'organization-a' });
+    expect(storeOrganizationId).not.toHaveBeenCalled();
+
+    await lifecycle.handleSession(session('user-a', 'token-2'));
+    expect(lifecycle.queryScope()).toBe(before);
+  });
 });

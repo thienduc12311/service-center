@@ -1,16 +1,61 @@
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TeamWithPositions } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { teamManageTarget } from '../../src/lib/directory';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { Button, EmptyState, ErrorNotice, ListRow, Loading, Screen, ScreenHeader, SectionHeader, Tag, screenPadding } from '../../src/components/ui';
 import { Icon } from '../../src/components/icons';
 import type { Theme } from '../../src/lib/theme';
 import { useTheme, useThemedStyles } from '../../src/lib/useTheme';
+
+const teamKeyExtractor = (team: TeamWithPositions): string => team.id;
+
+interface TeamRowProps {
+  item: TeamWithPositions;
+  isFirst: boolean;
+  isLast: boolean;
+  manages: boolean;
+  onOpen: (id: string) => void;
+}
+
+const TeamRow = memo(({ item, isFirst, isLast, manages, onOpen }: TeamRowProps) => {
+  const { t } = useTranslation(['teams', 'common']);
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
+  return (
+    <View style={[styles.groupRow, isFirst && styles.groupFirst, isLast && styles.groupLast]}>
+      <ListRow
+        divided={!isFirst}
+        showChevron
+        onPress={handlePress}
+        leading={
+          <View style={styles.tile}>
+            <Icon name="people" size={20} color={item.color} />
+          </View>
+        }
+      >
+        <Text style={styles.title}>{item.name}</Text>
+        {item.description ? <Text style={styles.muted} numberOfLines={2}>{item.description}</Text> : null}
+        <View style={styles.metaRow}>
+          <Icon name="person" size={14} color={theme.color.inkFaint} />
+          <Text style={styles.muted}>{t('common:count.people', { count: item.members.length })}</Text>
+        </View>
+        {manages ? (
+          <View style={styles.tags}>
+            <Tag label={t('mobileTeams.youManage')} accent={theme.accent.blue} />
+          </View>
+        ) : null}
+      </ListRow>
+    </View>
+  );
+});
 
 /**
  * MOB-031: the website's Teams page on `listTeams`. Team leaders and
@@ -32,41 +77,30 @@ export default function TeamsScreen() {
   });
 
   const count = teams.data?.length ?? 0;
-  const renderRow = ({ item, index }: { item: TeamWithPositions; index: number }) => (
-    <View style={[styles.groupRow, index === 0 && styles.groupFirst, index === count - 1 && styles.groupLast]}>
-      <ListRow
-        divided={index > 0}
-        showChevron
-        onPress={() => router.push({ pathname: '/teams/[id]', params: { id: item.id } })}
-        leading={
-          <View style={styles.tile}>
-            <Icon name="people" size={20} color={item.color} />
-          </View>
-        }
-      >
-        <Text style={styles.title}>{item.name}</Text>
-        {item.description ? <Text style={styles.muted} numberOfLines={2}>{item.description}</Text> : null}
-        <View style={styles.metaRow}>
-          <Icon name="person" size={14} color={theme.color.inkFaint} />
-          <Text style={styles.muted}>{t('common:count.people', { count: item.members.length })}</Text>
-        </View>
-        {canEditRoster(teamManageTarget(item)) ? (
-          <View style={styles.tags}>
-            <Tag label={t('mobileTeams.youManage')} accent={theme.accent.blue} />
-          </View>
-        ) : null}
-      </ListRow>
-    </View>
+  const openTeam = useCallback((id: string) => router.push({ pathname: '/teams/[id]', params: { id } }), [router]);
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const renderRow = useCallback(
+    ({ item, index }: ListRenderItemInfo<TeamWithPositions>) => (
+      <TeamRow
+        item={item}
+        isFirst={index === 0}
+        isLast={index === count - 1}
+        manages={canEditRoster(teamManageTarget(item))}
+        onOpen={openTeam}
+      />
+    ),
+    [canEditRoster, count, openTeam],
   );
 
   return (
     <Screen>
       <Stack.Screen options={{ title: t('teamsPage.title') }} />
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={teams.data ?? []}
-        keyExtractor={(team) => team.id}
+        keyExtractor={teamKeyExtractor}
         renderItem={renderRow}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        contentContainerStyle={contentContainerStyle}
         refreshControl={<RefreshControl refreshing={teams.isRefetching} onRefresh={() => void teams.refetch()} />}
         ListHeaderComponent={
           <View style={styles.header}>

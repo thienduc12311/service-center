@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, TextInput, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, TextInput, View, type ListRenderItemInfo } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { useAuth } from '../../src/providers/AuthProvider';
 import {
   Button,
@@ -181,20 +182,40 @@ export default function SongsScreen() {
     ? t(showFilters ? 'songsPage.hideFiltersCount' : 'songsPage.filtersCount', { count: activeFilterCount })
     : t(showFilters ? 'songsPage.hideFilters' : 'songsPage.filters.toggle');
 
+  const openSong = useCallback((id: string) => router.push({ pathname: '/song/[id]', params: { id } }), [router]);
+  const keyExtractor = useCallback((song: SongListItem) => song.id, []);
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError) {
+      void library.fetchNextPage();
+    }
+  }, [library]);
+  const rowCount = rows.length;
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<SongListItem>) => (
+      <Reveal index={Math.min(index, 8)}>
+        <SongRow
+          song={item}
+          first={index === 0}
+          last={index === rowCount - 1}
+          onPress={openSong}
+        />
+      </Reveal>
+    ),
+    [openSong, rowCount],
+  );
+
   return (
     <Screen safeTop>
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={rows}
-        keyExtractor={(song) => song.id}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.color.inkFaint} />}
         onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError) {
-            void library.fetchNextPage();
-          }
-        }}
+        onEndReached={handleEndReached}
         ListHeaderComponent={
           <View style={styles.head}>
             <ScreenHeader
@@ -335,15 +356,7 @@ export default function SongsScreen() {
             <Text style={[styles.muted, styles.footer]}>{t('mobileLibrary.allShown', { count: total })}</Text>
           ) : null
         }
-        renderItem={({ item, index }) => (
-          <Reveal index={Math.min(index, 8)}>
-            <SongRow
-              song={item}
-              first={index === 0}
-              last={index === rows.length - 1}
-              onPress={() => router.push({ pathname: '/song/[id]', params: { id: item.id } })} />
-          </Reveal>
-        )}
+        renderItem={renderItem}
       />
     </Screen>
   );
@@ -354,11 +367,11 @@ interface SongRowProps {
   first: boolean;
   /** The last loaded row closes the grouped list's rounded surface. */
   last: boolean;
-  onPress: () => void;
+  onPress: (id: string) => void;
 }
 
 /** One library row: title, archive state, author and tempo, the keys it is played in, last use. */
-const SongRow = ({ song, first, last, onPress }: SongRowProps) => {
+const SongRow = memo(({ song, first, last, onPress }: SongRowProps) => {
   const { t } = useTranslation('songs');
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -366,11 +379,12 @@ const SongRow = ({ song, first, last, onPress }: SongRowProps) => {
   const bpm = songLibraryBpm(song);
   const keys = songLibraryKeys(song);
   const detail = [song.author, bpm ? t('arrangement.bpmValue', { bpm }) : null].filter(Boolean).join(' · ');
+  const handlePress = useCallback(() => onPress(song.id), [onPress, song.id]);
 
   return (
     <View style={[styles.groupRow, first && styles.groupFirst, last && styles.groupLast]}>
       <ListRow
-        onPress={onPress}
+        onPress={handlePress}
         showChevron
         divided={!first}
         leading={<IconWell name="music" accent={song.archived_at ? theme.accent.neutral : theme.accent.blue} size={36} />}
@@ -393,7 +407,7 @@ const SongRow = ({ song, first, last, onPress }: SongRowProps) => {
       </ListRow>
     </View>
   );
-};
+});
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({

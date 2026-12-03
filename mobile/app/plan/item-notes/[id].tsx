@@ -391,8 +391,6 @@ function CommentComposer({ itemId, candidates, recentAuthorIds: recentIds, onPos
       <TextInput
         {...mention.inputProps}
         ref={mention.inputRef}
-        // NativeWind's interop drops this TextInput's ref; it is styled with StyleSheet anyway.
-        cssInterop={false}
         accessibilityLabel={t('itemDiscussion.placeholder')}
         placeholder={t('itemDiscussion.placeholder')}
         placeholderTextColor={theme.color.inkFaint}

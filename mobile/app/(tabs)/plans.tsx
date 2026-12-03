@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { keepScopedData, queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { useAuth } from '../../src/providers/AuthProvider';
 import {
   Button,
@@ -117,24 +118,38 @@ export default function PlansScreen() {
 
   // A failed first page shows the error with a retry; a failed later page keeps what loaded.
   const firstPageFailed = Boolean(plans.error && !plans.data);
+  const isHistory = planWindow === 'history';
+  const openPlan = useCallback((id: string) => router.push({ pathname: '/plan/[id]', params: { id } }), [router]);
+  const keyExtractor = useCallback((plan: PlanSummary) => plan.id, []);
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (plans.hasNextPage && !plans.isFetchingNextPage && !plans.isFetchNextPageError) {
+      void plans.fetchNextPage();
+    }
+  }, [plans]);
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<PlanSummary>) => (
+      <Reveal index={Math.min(index, 8)}>
+        <PlanSummaryCard plan={item} past={isHistory} onOpen={openPlan} />
+      </Reveal>
+    ),
+    [isHistory, openPlan],
+  );
 
   return (
     <Screen safeTop>
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={items}
-        keyExtractor={(plan) => plan.id}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.color.inkFaint} />
         }
         onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (plans.hasNextPage && !plans.isFetchingNextPage && !plans.isFetchNextPageError) {
-            void plans.fetchNextPage();
-          }
-        }}
+        onEndReached={handleEndReached}
         ListHeaderComponent={
           <View style={styles.header}>
             <ScreenHeader
@@ -238,11 +253,7 @@ export default function PlansScreen() {
             </View>
           ) : null
         }
-        renderItem={({ item, index }) => (
-          <Reveal index={Math.min(index, 8)}>
-            <PlanSummaryCard plan={item} past={planWindow === 'history'} onOpen={() => router.push({ pathname: '/plan/[id]', params: { id: item.id } })} />
-          </Reveal>
-        )}
+        renderItem={renderItem}
       />
     </Screen>
   );
@@ -252,19 +263,20 @@ interface PlanSummaryCardProps {
   plan: PlanSummary;
   /** Past plans draw a muted date. */
   past: boolean;
-  onOpen: () => void;
+  onOpen: (id: string) => void;
 }
 
 /** One plan as the website's Plans list shows it: status, service type, when/where and answers. */
-const PlanSummaryCard = ({ plan, past, onOpen }: PlanSummaryCardProps) => {
+const PlanSummaryCard = memo(({ plan, past, onOpen }: PlanSummaryCardProps) => {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t } = useTranslation(['plans', 'common']);
   const format = useFormatters();
+  const handleOpen = useCallback(() => onOpen(plan.id), [onOpen, plan.id]);
 
   return (
     <PressableScale
-      onPress={onOpen}
+      onPress={handleOpen}
       pressedOpacity={0.65}
       accessibilityRole="button"
       accessibilityLabel={plan.title}
@@ -312,7 +324,7 @@ const PlanSummaryCard = ({ plan, past, onOpen }: PlanSummaryCardProps) => {
       </Card>
     </PressableScale>
   );
-};
+});
 
 interface MetaItemProps {
   icon: IconName;

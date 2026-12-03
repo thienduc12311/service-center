@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, ScrollView, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { useAuth } from '../../src/providers/AuthProvider';
 import {
   Card,
@@ -99,12 +100,15 @@ export default function MyScheduleScreen() {
     [queryScope?.organizationId, schedule.data, scheduleWindow],
   );
   const visible = useMemo(() => filterScheduleGroups(groups, filter), [filter, groups]);
-  const awaiting = groups.reduce((total, group) => total + group.pendingCount, 0);
+  const awaiting = useMemo(() => groups.reduce((total, group) => total + group.pendingCount, 0), [groups]);
 
   // The decline/withdraw review grows the card; bring its confirm button into view
   // (above the tab bar) instead of leaving it for the person to scroll to.
   const listRef = useRef<FlatList<SchedulePlanGroup>>(null);
-  const reviewIndex = groupIndexInReview(visible, (assignmentId) => responses.draft(assignmentId).mode);
+  const reviewIndex = useMemo(
+    () => groupIndexInReview(visible, (assignmentId) => responses.draft(assignmentId).mode),
+    [responses, visible],
+  );
   useEffect(() => {
     if (reviewIndex < 0) return;
     const timer = setTimeout(() => {
@@ -116,6 +120,27 @@ export default function MyScheduleScreen() {
   const pendingPlans = useMemo(() => filterScheduleGroups(groups, 'pending').length, [groups]);
   const confirmedPlans = useMemo(() => filterScheduleGroups(groups, 'confirmed').length, [groups]);
   const showStats = scheduleWindow === 'upcoming' && groups.length > 0;
+  const canRespond = scheduleWindow === 'upcoming';
+
+  const openPlan = useCallback((planId: string) => router.push(`/plan/${planId}`), [router]);
+  const keyExtractor = useCallback((group: SchedulePlanGroup) => group.key, []);
+  const contentContainerStyle = useMemo(
+    () => [screenPadding(theme), { paddingBottom: theme.space.hero + insets.bottom }, styles.list],
+    [insets.bottom, styles.list, theme],
+  );
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<SchedulePlanGroup>) => (
+      <Reveal index={index}>
+        <PlanGroupCard
+          group={item}
+          responses={responses}
+          canRespond={canRespond}
+          onOpen={openPlan}
+        />
+      </Reveal>
+    ),
+    [canRespond, openPlan, responses],
+  );
 
   const summary =
     scheduleWindow === 'upcoming' && groups.length
@@ -127,14 +152,15 @@ export default function MyScheduleScreen() {
   return (
     <Screen safeTop>
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         ref={listRef}
         data={visible}
-        keyExtractor={(group) => group.key}
+        keyExtractor={keyExtractor}
         onScrollToIndexFailed={({ index }) => {
           listRef.current?.scrollToOffset({ offset: Math.max(0, index) * SCROLL_FALLBACK_ROW_HEIGHT, animated: true });
         }}
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[screenPadding(theme), { paddingBottom: theme.space.hero + insets.bottom }, styles.list]}
+        contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -245,16 +271,7 @@ export default function MyScheduleScreen() {
             />
           )
         }
-        renderItem={({ item, index }) => (
-          <Reveal index={index}>
-            <PlanGroupCard
-              group={item}
-              responses={responses}
-              canRespond={scheduleWindow === 'upcoming'}
-              onOpen={() => router.push(`/plan/${item.plan.id}`)}
-            />
-          </Reveal>
-        )}
+        renderItem={renderItem}
       />
     </Screen>
   );
@@ -289,20 +306,21 @@ interface PlanGroupCardProps {
   group: SchedulePlanGroup;
   responses: AssignmentResponses;
   canRespond: boolean;
-  onOpen: () => void;
+  onOpen: (planId: string) => void;
 }
 
-const PlanGroupCard = ({ group, responses, canRespond, onOpen }: PlanGroupCardProps) => {
+const PlanGroupCard = memo(({ group, responses, canRespond, onOpen }: PlanGroupCardProps) => {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const count = group.responsibilities.length;
   const { t } = useTranslation('scheduling');
   const f = useFormatters();
+  const handleOpen = useCallback(() => onOpen(group.plan.id), [group.plan.id, onOpen]);
 
   return (
     <Card>
       <PressableScale
-        onPress={onOpen}
+        onPress={handleOpen}
         pressedOpacity={0.65}
         accessibilityRole="button"
         accessibilityLabel={t('mySchedule.openPlan', { title: group.plan.title })}
@@ -335,7 +353,7 @@ const PlanGroupCard = ({ group, responses, canRespond, onOpen }: PlanGroupCardPr
       />
     </Card>
   );
-};
+});
 
 interface MetaItemProps {
   icon: IconName;

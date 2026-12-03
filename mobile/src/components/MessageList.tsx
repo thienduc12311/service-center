@@ -1,11 +1,12 @@
-import { useState, type ReactElement } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState, type ReactElement } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { router } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { OperationalMessageSummary } from '@service-center/shared';
 import { api } from '../lib/api';
 import { queryKeys } from '../lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../lib/list-performance';
 import { MESSAGE_PAGE_SIZE, flattenMessagePages, nextMessagesCursor } from '../lib/message-paging';
 import { useAuth } from '../providers/AuthProvider';
 import { Button, EmptyState, ErrorNotice, IconWell, ListRow, Loading, SectionHeader, SegmentedControl, screenPadding } from './ui';
@@ -14,6 +15,44 @@ import { type Theme } from '../lib/theme';
 import { useTheme, useThemedStyles } from '../lib/useTheme';
 
 type MessageBox = 'sent' | 'received';
+
+const keyExtractor = (message: OperationalMessageSummary): string => message.id;
+
+interface MessageRowProps {
+  item: OperationalMessageSummary;
+  isFirst: boolean;
+  isLast: boolean;
+  onOpen: (id: string) => void;
+}
+
+const MessageRow = memo(({ item, isFirst, isLast, onOpen }: MessageRowProps) => {
+  const { t } = useTranslation(['messages', 'common']);
+  const format = useFormatters();
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
+  const metaText = t('messagesPage.listMeta', {
+    summary: item.sent_by_me && item.recipient_count !== undefined
+      ? t('messagesPage.recipients', { count: item.recipient_count })
+      : item.sender_name
+        ? t('messagesPage.from', { name: item.sender_name })
+        : t('messagesPage.fromUnknown'),
+    date: format.dateTime(item.created_at),
+  });
+  return (
+    <View style={[styles.groupRow, isFirst && styles.groupFirst, isLast && styles.groupLast]}>
+      <ListRow
+        divided={!isFirst}
+        showChevron
+        onPress={handlePress}
+        leading={<IconWell name="mail" accent={item.sent_by_me ? theme.accent.neutral : theme.accent.blue} size={40} />}
+      >
+        <Text style={styles.subject} numberOfLines={2}>{item.subject}</Text>
+        <Text style={styles.muted}>{metaText}</Text>
+      </ListRow>
+    </View>
+  );
+});
 
 export interface MessageListProps {
   /** Shown above the list's own header, e.g. the Messages tab's title and switch. */
@@ -26,7 +65,6 @@ export interface MessageListProps {
  */
 export function MessageList({ header }: MessageListProps) {
   const { t } = useTranslation(['messages', 'common']);
-  const format = useFormatters();
   const { canAnywhere, queryScope } = useAuth();
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -42,25 +80,35 @@ export function MessageList({ header }: MessageListProps) {
     getNextPageParam: (last) => nextMessagesCursor(last, MESSAGE_PAGE_SIZE),
     enabled: Boolean(queryScope),
   });
-  const rows = messages.data ? flattenMessagePages(messages.data.pages) : [];
+  const rows = useMemo(
+    () => (messages.data ? flattenMessagePages(messages.data.pages) : []),
+    [messages.data],
+  );
   // A failed first page shows the error alone; a failed later page keeps what loaded.
   const firstPageFailed = Boolean(messages.error && !messages.data);
 
-  const meta = (message: OperationalMessageSummary): string =>
-    t('messagesPage.listMeta', {
-      summary: message.sent_by_me && message.recipient_count !== undefined
-        ? t('messagesPage.recipients', { count: message.recipient_count })
-        : message.sender_name
-          ? t('messagesPage.from', { name: message.sender_name })
-          : t('messagesPage.fromUnknown'),
-      date: format.dateTime(message.created_at),
-    });
+  const openMessage = useCallback(
+    (id: string) => router.push({ pathname: '/messages/[id]', params: { id } }),
+    [],
+  );
+  const rowCount = rows.length;
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<OperationalMessageSummary>) => (
+      <MessageRow item={item} isFirst={index === 0} isLast={index === rowCount - 1} onOpen={openMessage} />
+    ),
+    [openMessage, rowCount],
+  );
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (messages.hasNextPage && !messages.isFetching) void messages.fetchNextPage();
+  }, [messages]);
 
   return (
     <FlatList
+      {...VIRTUALIZED_LIST_PROPS}
       data={rows}
-      keyExtractor={(message) => message.id}
-      contentContainerStyle={[screenPadding(theme), styles.list]}
+      keyExtractor={keyExtractor}
+      contentContainerStyle={contentContainerStyle}
       refreshControl={<RefreshControl refreshing={messages.isRefetching} onRefresh={() => void messages.refetch()} />}
       ListHeaderComponent={
         <View style={styles.header}>
@@ -99,9 +147,7 @@ export function MessageList({ header }: MessageListProps) {
           />
         )
       }
-      onEndReached={() => {
-        if (messages.hasNextPage && !messages.isFetching) void messages.fetchNextPage();
-      }}
+      onEndReached={handleEndReached}
       onEndReachedThreshold={0.5}
       ListFooterComponent={
         messages.hasNextPage ? (
@@ -115,25 +161,7 @@ export function MessageList({ header }: MessageListProps) {
           <Text style={[styles.muted, styles.end]}>{t('mobileMessages.allLoaded')}</Text>
         ) : null
       }
-      renderItem={({ item, index }) => (
-        <View
-          style={[
-            styles.groupRow,
-            index === 0 && styles.groupFirst,
-            index === rows.length - 1 && styles.groupLast,
-          ]}
-        >
-          <ListRow
-            divided={index > 0}
-            showChevron
-            onPress={() => router.push({ pathname: '/messages/[id]', params: { id: item.id } })}
-            leading={<IconWell name="mail" accent={item.sent_by_me ? theme.accent.neutral : theme.accent.blue} size={40} />}
-          >
-            <Text style={styles.subject} numberOfLines={2}>{item.subject}</Text>
-            <Text style={styles.muted}>{meta(item)}</Text>
-          </ListRow>
-        </View>
-      )}
+      renderItem={renderItem}
     />
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActionSheetIOS,
   Alert,
@@ -230,7 +230,17 @@ function ConversationThread({ conversationId }: ConversationThreadProps) {
 
   // ---------------------------------------------------------------- search --
   const [search, setSearch] = useState('');
-  const term = search.trim();
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed.length < CONVERSATION_SEARCH_MIN) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedSearch(trimmed), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+  const term = debouncedSearch;
   const searching = term.length >= CONVERSATION_SEARCH_MIN;
   const results = useQuery({
     queryKey: queryKeys.conversationSearch(queryScope, conversationId, term),
@@ -412,6 +422,38 @@ function ConversationThread({ conversationId }: ConversationThreadProps) {
     return true;
   };
 
+  const recentAuthors = useMemo(() => recentAuthorIds(known), [known]);
+  const confirmBlockRef = useRef(confirmBlock);
+  confirmBlockRef.current = confirmBlock;
+  const confirmDeleteRef = useRef(confirmDelete);
+  confirmDeleteRef.current = confirmDelete;
+  const restoreMutateRef = useRef(restore.mutate);
+  restoreMutateRef.current = restore.mutate;
+  const mergeOneRef = useRef(mergeOne);
+  mergeOneRef.current = mergeOne;
+
+  const handleReplyMessage = useCallback((messageId: string) => {
+    setDraft((current) => ({ ...current, replyToId: messageId }));
+  }, []);
+  const handleReportMessage = useCallback((messageId: string) => {
+    setReportingId((current) => (current === messageId ? null : messageId));
+  }, []);
+  const handleBlockMessage = useCallback((message: ConversationMessage) => {
+    confirmBlockRef.current(message);
+  }, []);
+  const handleDeleteMessage = useCallback((message: ConversationMessage) => {
+    confirmDeleteRef.current(message);
+  }, []);
+  const handleRestoreMessage = useCallback((message: ConversationMessage) => {
+    restoreMutateRef.current(message);
+  }, []);
+  const handleEditedMessage = useCallback((message: ConversationMessage) => {
+    mergeOneRef.current(message);
+  }, []);
+  const handleReportClosed = useCallback(() => {
+    setReportingId(null);
+  }, []);
+
   if (detail.isLoading && access !== 'unavailable') {
     return (
       <Screen>
@@ -456,9 +498,7 @@ function ConversationThread({ conversationId }: ConversationThreadProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 44 : 0}
       >
-        {/* No className here; opting out of NativeWind's wrapper keeps the ref (scrollTo) working. */}
         <ScrollView
-          cssInterop={false}
           ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={styles.thread}
@@ -585,14 +625,13 @@ function ConversationThread({ conversationId }: ConversationThreadProps) {
               message={message}
               parent={message.reply_to_id ? byId.get(message.reply_to_id) ?? null : null}
               reporting={reportingId === message.id}
-              onReply={() => setDraft((current) => ({ ...current, replyToId: message.id }))}
-              onReport={() => setReportingId((current) => (current === message.id ? null : message.id))}
-              onBlock={() => confirmBlock(message)}
-              onDelete={() => confirmDelete(message)}
-              onRestore={() => restore.mutate(message)}
-              onEdited={mergeOne}
-              onReportClosed={() => setReportingId(null)}
-              onBlockAfterReport={() => confirmBlock(message)}
+              onReply={handleReplyMessage}
+              onReport={handleReportMessage}
+              onBlock={handleBlockMessage}
+              onDelete={handleDeleteMessage}
+              onRestore={handleRestoreMessage}
+              onEdited={handleEditedMessage}
+              onReportClosed={handleReportClosed}
             />
           ))}
           {!searching && send.outgoing.map(({ sent, status, error }) => (
@@ -611,7 +650,7 @@ function ConversationThread({ conversationId }: ConversationThreadProps) {
         <Composer
           conversation={conversation}
           candidates={candidates.data ?? []}
-          recentAuthorIds={recentAuthorIds(known)}
+          recentAuthorIds={recentAuthors}
           draft={draft}
           setDraft={setDraft}
           replyTo={replyTo}
@@ -661,20 +700,18 @@ interface MessageEntryProps {
   message: ConversationMessage;
   parent: ConversationMessage | null;
   reporting: boolean;
-  onReply: () => void;
-  onReport: () => void;
+  onReply: (messageId: string) => void;
+  onReport: (messageId: string) => void;
   /** Asks first, then hides everything this author writes from the caller. */
-  onBlock: () => void;
-  onDelete: () => void;
-  onRestore: () => void;
+  onBlock: (message: ConversationMessage) => void;
+  onDelete: (message: ConversationMessage) => void;
+  onRestore: (message: ConversationMessage) => void;
   onEdited: (message: ConversationMessage) => void;
   onReportClosed: () => void;
-  /** Offered once a report is sent. */
-  onBlockAfterReport: () => void;
 }
 
 /** One message: author, time, quote, text (or why it is gone), mention outcomes for its author, actions. */
-function MessageEntry({
+const MessageEntry = memo(function MessageEntry({
   conversationId,
   conversation,
   message,
@@ -687,7 +724,6 @@ function MessageEntry({
   onRestore,
   onEdited,
   onReportClosed,
-  onBlockAfterReport,
 }: MessageEntryProps) {
   const { t } = useTranslation(['messages', 'common']);
   const format = useFormatters();
@@ -729,8 +765,8 @@ function MessageEntry({
    */
   const openAuthorMenu = (): void => {
     const options: { label: string; run: () => void; destructive?: boolean }[] = [
-      ...(allowed.report ? [{ label: t('authorMenu.report'), run: onReport }] : []),
-      ...(allowed.block ? [{ label: t('authorMenu.block', { name: author }), run: onBlock, destructive: true }] : []),
+      ...(allowed.report ? [{ label: t('authorMenu.report'), run: () => onReport(message.id) }] : []),
+      ...(allowed.block ? [{ label: t('authorMenu.block', { name: author }), run: () => onBlock(message), destructive: true }] : []),
     ];
     const cancel = t('common:actions.cancel');
     if (Platform.OS === 'ios') {
@@ -831,7 +867,7 @@ function MessageEntry({
         ) : null}
         {hasActions ? (
           <View style={[styles.actions, mine && styles.actionsMine]}>
-            {allowed.reply ? <TextAction label={t('conversation.reply')} onPress={onReply} /> : null}
+            {allowed.reply ? <TextAction label={t('conversation.reply')} onPress={() => onReply(message.id)} /> : null}
             {allowed.edit ? (
               <TextAction
                 label={t('common:actions.edit')}
@@ -841,19 +877,19 @@ function MessageEntry({
                 }}
               />
             ) : null}
-            {allowed.delete ? <TextAction label={t('common:actions.delete')} danger onPress={onDelete} /> : null}
-            {allowed.restore ? <TextAction label={t('common:actions.restore')} onPress={onRestore} /> : null}
+            {allowed.delete ? <TextAction label={t('common:actions.delete')} danger onPress={() => onDelete(message)} /> : null}
+            {allowed.restore ? <TextAction label={t('common:actions.restore')} onPress={() => onRestore(message)} /> : null}
           </View>
         ) : null}
         {reporting ? (
           <View style={styles.reportWrap}>
-            <ReportPanel conversationId={conversationId} message={message} onClose={onReportClosed} onBlock={onBlockAfterReport} />
+            <ReportPanel conversationId={conversationId} message={message} onClose={onReportClosed} onBlock={() => onBlock(message)} />
           </View>
         ) : null}
       </View>
     </View>
   );
-}
+});
 
 interface TextActionProps {
   label: string;
@@ -1035,8 +1071,6 @@ function Composer({ conversation, candidates, recentAuthorIds: recentIds, draft,
         <TextInput
           {...mention.inputProps}
           ref={mention.inputRef}
-          // NativeWind's interop drops this TextInput's ref; it is styled with StyleSheet anyway.
-          cssInterop={false}
           accessibilityLabel={t('conversation.composerPlaceholder', { name: conversation.title })}
           placeholder={t('conversation.composerPlaceholder', { name: conversation.title })}
           placeholderTextColor={theme.color.inkFaint}

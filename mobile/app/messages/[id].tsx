@@ -1,4 +1,5 @@
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -10,12 +11,15 @@ import {
   type MessageRecipientOutcome,
 } from '@service-center/shared';
 import { api } from '../../src/lib/api';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { queryKeys } from '../../src/lib/query-keys';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { Avatar, Button, Card, Divider, EmptyState, ErrorNotice, Loading, Screen, SectionHeader, Tag, screenPadding } from '../../src/components/ui';
 import { useFormatters } from '../../src/i18n';
 import { type Accent, type Theme } from '../../src/lib/theme';
 import { useTheme, useThemedStyles } from '../../src/lib/useTheme';
+
+const outcomeKeyExtractor = (outcome: MessageRecipientOutcome): string => outcome.person_id;
 
 /** Website badge tones (`MessagesPage`): only provider acceptance/delivery reads as good. */
 const channelAccent = (theme: Theme, status: DeliveryStatus): Accent =>
@@ -58,6 +62,23 @@ export default function MessageDetailScreen() {
         : undefined,
   });
 
+  const data = message.data;
+  const visibleOutcomes = useMemo(
+    () => (data && data.outcomes && 'recipient_count' in data.message ? data.outcomes : []),
+    [data],
+  );
+  const outcomeCount = visibleOutcomes.length;
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const renderOutcome = useCallback(
+    ({ item, index }: ListRenderItemInfo<MessageRecipientOutcome>) => (
+      <View style={[styles.outcomeRow, index === outcomeCount - 1 && styles.outcomeLast]}>
+        {index > 0 ? <Divider /> : null}
+        <OutcomeRow outcome={item} />
+      </View>
+    ),
+    [outcomeCount, styles.outcomeLast, styles.outcomeRow],
+  );
+
   const title = t('mobileMessages.detailTitle');
   if (!id) return null;
   if (message.isLoading) {
@@ -68,7 +89,7 @@ export default function MessageDetailScreen() {
       </Screen>
     );
   }
-  if (!message.data) {
+  if (!data) {
     return (
       <Screen>
         <Stack.Screen options={{ title }} />
@@ -82,74 +103,74 @@ export default function MessageDetailScreen() {
     );
   }
 
-  const { message: row, sender_name, outcomes, can_retry, rendered_for_me } = message.data;
+  const { message: row, sender_name, outcomes, can_retry, rendered_for_me } = data;
   const failed = (outcomes ?? []).filter((outcome) => outcome.retryable).length;
   const retryUncertain = retry.isError && messageSendOutcome(retry.error) === 'uncertain';
+  const showRecipients = Boolean(outcomes && 'recipient_count' in row);
 
   return (
     <Screen>
       <Stack.Screen options={{ title }} />
-      <ScrollView
-        contentContainerStyle={[screenPadding(theme), styles.stack]}
+      <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
+        data={visibleOutcomes}
+        keyExtractor={outcomeKeyExtractor}
+        contentContainerStyle={contentContainerStyle}
         refreshControl={<RefreshControl refreshing={message.isRefetching} onRefresh={() => void message.refetch()} />}
-      >
-        <Card>
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={styles.title}>{rendered_for_me?.subject ?? row.subject}</Text>
-            <View style={styles.sender}>
-              <Avatar name={sender_name} size={32} />
-              <Text style={[styles.muted, styles.flex]}>
-                {sender_name
-                  ? t('messageDetail.fromLine', { name: sender_name, date: format.dateTime(row.created_at) })
-                  : t('messageDetail.fromLineUnknown', { date: format.dateTime(row.created_at) })}
-              </Text>
-            </View>
-          </View>
-          <Divider bleed={theme.space.lg} />
-          <Text style={styles.body} selectable>{rendered_for_me?.body ?? row.body}</Text>
-        </Card>
-        {!rendered_for_me && /\{\{/.test(`${row.subject}${row.body}`) ? (
-          <Text style={styles.muted}>{t('messageDetail.variablesNote')}</Text>
-        ) : null}
-        {message.error ? <ErrorNotice error={message.error} /> : null}
-
-        {outcomes && 'recipient_count' in row ? (
-          <View style={styles.section}>
-            <SectionHeader
-              title={row.excluded_count
-                ? t('messageDetail.recipientsHeadingWithExcluded', { included: row.recipient_count, excluded: row.excluded_count })
-                : t('messageDetail.recipientsHeading', { included: row.recipient_count })}
-            />
+        ListHeaderComponent={
+          <View style={styles.stack}>
             <Card>
-              {can_retry ? (
-                <Button
-                  title={t('messageDetail.retry', { count: failed })}
-                  variant="secondary"
-                  loading={retry.isPending}
-                  onPress={() => retry.mutate()}
-                />
-              ) : null}
-              {retry.isSuccess ? (
-                <Text accessibilityRole="alert" style={styles.body}>{t('messageDetail.requeued', { count: retry.data.requeued })}</Text>
-              ) : null}
-              {retryUncertain ? (
-                <Text accessibilityRole="alert" style={styles.warning}>{t('mobileMessages.retryUncertain')}</Text>
-              ) : retry.isError ? (
-                <ErrorNotice error={retry.error} />
-              ) : null}
-              <Text style={styles.muted}>{t('messageDetail.simulatedNote')}</Text>
-              <View>
-                {outcomes.map((outcome, index) => (
-                  <View key={outcome.person_id}>
-                    {index > 0 ? <Divider /> : null}
-                    <OutcomeRow outcome={outcome} />
-                  </View>
-                ))}
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={styles.title}>{rendered_for_me?.subject ?? row.subject}</Text>
+                <View style={styles.sender}>
+                  <Avatar name={sender_name} size={32} />
+                  <Text style={[styles.muted, styles.flex]}>
+                    {sender_name
+                      ? t('messageDetail.fromLine', { name: sender_name, date: format.dateTime(row.created_at) })
+                      : t('messageDetail.fromLineUnknown', { date: format.dateTime(row.created_at) })}
+                  </Text>
+                </View>
               </View>
+              <Divider bleed={theme.space.lg} />
+              <Text style={styles.body} selectable>{rendered_for_me?.body ?? row.body}</Text>
             </Card>
+            {!rendered_for_me && /\{\{/.test(`${row.subject}${row.body}`) ? (
+              <Text style={styles.muted}>{t('messageDetail.variablesNote')}</Text>
+            ) : null}
+            {message.error ? <ErrorNotice error={message.error} /> : null}
+
+            {showRecipients && 'recipient_count' in row ? (
+              <View style={styles.section}>
+                <SectionHeader
+                  title={row.excluded_count
+                    ? t('messageDetail.recipientsHeadingWithExcluded', { included: row.recipient_count, excluded: row.excluded_count })
+                    : t('messageDetail.recipientsHeading', { included: row.recipient_count })}
+                />
+                <View style={[styles.outcomeCardTop, outcomeCount === 0 && styles.outcomeLast]}>
+                  {can_retry ? (
+                    <Button
+                      title={t('messageDetail.retry', { count: failed })}
+                      variant="secondary"
+                      loading={retry.isPending}
+                      onPress={() => retry.mutate()}
+                    />
+                  ) : null}
+                  {retry.isSuccess ? (
+                    <Text accessibilityRole="alert" style={styles.body}>{t('messageDetail.requeued', { count: retry.data.requeued })}</Text>
+                  ) : null}
+                  {retryUncertain ? (
+                    <Text accessibilityRole="alert" style={styles.warning}>{t('mobileMessages.retryUncertain')}</Text>
+                  ) : retry.isError ? (
+                    <ErrorNotice error={retry.error} />
+                  ) : null}
+                  <Text style={styles.muted}>{t('messageDetail.simulatedNote')}</Text>
+                </View>
+              </View>
+            ) : null}
           </View>
-        ) : null}
-      </ScrollView>
+        }
+        renderItem={renderOutcome}
+      />
     </Screen>
   );
 }
@@ -158,7 +179,7 @@ interface OutcomeRowProps {
   outcome: MessageRecipientOutcome;
 }
 
-function OutcomeRow({ outcome }: OutcomeRowProps) {
+const OutcomeRow = memo(function OutcomeRow({ outcome }: OutcomeRowProps) {
   const { t } = useTranslation('messages');
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -191,13 +212,38 @@ function OutcomeRow({ outcome }: OutcomeRowProps) {
       })}
     </View>
   );
-}
+});
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     flex: { flex: 1 },
+    list: { gap: 0 },
     stack: { gap: theme.space.xl },
     section: { gap: theme.space.sm },
+    outcomeCardTop: {
+      backgroundColor: theme.color.surface,
+      borderWidth: 1,
+      borderBottomWidth: 0,
+      borderColor: theme.color.border,
+      borderTopLeftRadius: theme.radius.lg + 2,
+      borderTopRightRadius: theme.radius.lg + 2,
+      padding: theme.space.lg,
+      paddingBottom: theme.space.sm,
+      gap: theme.space.md,
+    },
+    outcomeRow: {
+      backgroundColor: theme.color.surface,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: theme.color.border,
+      paddingHorizontal: theme.space.lg,
+    },
+    outcomeLast: {
+      borderBottomWidth: 1,
+      borderBottomLeftRadius: theme.radius.lg + 2,
+      borderBottomRightRadius: theme.radius.lg + 2,
+      paddingBottom: theme.space.md,
+    },
     header: { gap: theme.space.md },
     sender: { flexDirection: 'row', alignItems: 'center', gap: theme.space.sm },
     title: { ...theme.type.title, color: theme.color.ink },

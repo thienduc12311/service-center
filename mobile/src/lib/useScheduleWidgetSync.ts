@@ -62,25 +62,29 @@ export const useScheduleWidgetSync = (): void => {
     () => groupSchedule(schedule.data ?? [], organizationId ?? '', 'upcoming'),
     [schedule.data, organizationId],
   );
-  const now = Date.now();
-  const nextPlanId =
-    groups
-      .filter((group) => groupEndsAt(group) > now)
-      .filter((group) => group.responsibilities.some((r) => r.status === 'confirmed' || r.status === 'unconfirmed'))
-      .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]?.plan.id ?? null;
+  const nextPlanId = useMemo(() => {
+    const now = Date.now();
+    return (
+      groups
+        .filter((group) => groupEndsAt(group) > now)
+        .filter((group) => group.responsibilities.some((r) => r.status === 'confirmed' || r.status === 'unconfirmed'))
+        .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]?.plan.id ?? null
+    );
+  }, [groups]);
   const manifest = useQuery({
     queryKey: queryKeys.rehearsal(queryScope, nextPlanId),
     queryFn: () => api.rehearsalManifest(nextPlanId ?? ''),
     enabled: active && Boolean(nextPlanId),
   });
 
+  const refetchSchedule = schedule.refetch;
   useEffect(() => {
     if (!active) return;
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void schedule.refetch();
+      if (state === 'active') void refetchSchedule();
     });
     return () => subscription.remove();
-  }, [active, schedule]);
+  }, [active, refetchSchedule]);
 
   const organizationName = user?.memberships.find((m) => m.organization.id === organizationId)?.organization.name ?? '';
   useEffect(() => {

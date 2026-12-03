@@ -1,17 +1,75 @@
-import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Switch, Text, TextInput, View, type ListRenderItemInfo } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { flattenPeoplePages, PEOPLE_PAGE_SIZE, type RosterPerson } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { canOpenPeopleDetails, canOpenPerson, directoryBadges, directoryName, directorySearchPlaceholderKey, ownPersonId } from '../../src/lib/directory';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { Avatar, Button, Card, EmptyState, ErrorNotice, ListRow, Loading, Screen, ScreenHeader, SectionHeader, Tag, screenPadding } from '../../src/components/ui';
 import { Icon } from '../../src/components/icons';
 import type { Theme } from '../../src/lib/theme';
 import { useTheme, useThemedStyles } from '../../src/lib/useTheme';
+
+const keyExtractor = (row: RosterPerson): string => row.id;
+
+interface PersonRowProps {
+  item: RosterPerson;
+  isFirst: boolean;
+  isLast: boolean;
+  isMe: boolean;
+  canOpen: boolean;
+  onOpen: (personId: string) => void;
+}
+
+const PersonRow = memo(({ item, isFirst, isLast, isMe, canOpen, onOpen }: PersonRowProps) => {
+  const { t } = useTranslation(['people', 'common']);
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const name = directoryName(item) ?? t('common:fallback.unnamed');
+  const handlePress = useCallback(() => {
+    if (item.person_id) onOpen(item.person_id);
+  }, [item.person_id, onOpen]);
+  const badgeLabel = useMemo(
+    () => ({ archived: t('list.archived'), inviteSent: t('list.inviteSent'), noLogin: t('list.noLogin') }) as const,
+    [t],
+  );
+  const body = (
+    <View style={styles.row}>
+      <Avatar name={name} url={item.avatar_url} size={40} />
+      <View style={styles.flex}>
+        <Text style={styles.title}>
+          {name}
+          {isMe ? ` · ${t('mobileDirectory.you')}` : ''}
+        </Text>
+        {/* Contact only when the server returned it for this caller. */}
+        {item.email && item.email !== name ? <Text style={styles.muted}>{item.email}</Text> : null}
+        {item.phone ? <Text style={styles.muted}>{item.phone}</Text> : null}
+        {item.campus ? <Text style={styles.muted}>{item.campus}</Text> : null}
+        <View style={styles.tags}>
+          {item.role ? <Tag label={t(`common:roles.${item.role}`)} accent={theme.accent.blue} /> : null}
+          {directoryBadges(item).map((badge) => (
+            <Tag key={badge} label={badgeLabel[badge]} accent={badge === 'archived' ? theme.accent.yellow : theme.accent.neutral} />
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+  return (
+    <View style={[styles.groupRow, isFirst && styles.groupFirst, isLast && styles.groupLast]}>
+      {canOpen ? (
+        <ListRow divided={!isFirst} showChevron onPress={handlePress}>
+          {body}
+        </ListRow>
+      ) : (
+        <ListRow divided={!isFirst}>{body}</ListRow>
+      )}
+    </View>
+  );
+});
 
 /**
  * MOB-031: the website's People list on `listPeople`. Only the owner gets
@@ -49,62 +107,49 @@ export default function DirectoryScreen() {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: Boolean(queryScope),
   });
-  const rows = people.data ? flattenPeoplePages(people.data.pages) : [];
+  const rows = useMemo(
+    () => (people.data ? flattenPeoplePages(people.data.pages) : []),
+    [people.data],
+  );
   // A failed first page shows the error with a retry; a failed later page keeps what loaded.
   const firstPageFailed = Boolean(people.error && !people.data);
-  const myPersonId = ownPersonId(rows, user?.profile.id);
+  const myPersonId = useMemo(() => ownPersonId(rows, user?.profile.id), [rows, user?.profile.id]);
 
-  const badgeLabel = { archived: t('list.archived'), inviteSent: t('list.inviteSent'), noLogin: t('list.noLogin') } as const;
-
-  const renderRow = ({ item, index }: { item: RosterPerson; index: number }) => {
-    const name = directoryName(item) ?? t('common:fallback.unnamed');
-    const body = (
-      <View style={styles.row}>
-        <Avatar name={name} url={item.avatar_url} size={40} />
-        <View style={styles.flex}>
-          <Text style={styles.title}>
-            {name}
-            {item.person_id && item.person_id === myPersonId ? ` · ${t('mobileDirectory.you')}` : ''}
-          </Text>
-          {/* Contact only when the server returned it for this caller. */}
-          {item.email && item.email !== name ? <Text style={styles.muted}>{item.email}</Text> : null}
-          {item.phone ? <Text style={styles.muted}>{item.phone}</Text> : null}
-          {item.campus ? <Text style={styles.muted}>{item.campus}</Text> : null}
-          <View style={styles.tags}>
-            {item.role ? <Tag label={t(`common:roles.${item.role}`)} accent={theme.accent.blue} /> : null}
-            {directoryBadges(item).map((badge) => (
-              <Tag key={badge} label={badgeLabel[badge]} accent={badge === 'archived' ? theme.accent.yellow : theme.accent.neutral} />
-            ))}
-          </View>
-        </View>
-      </View>
-    );
-    return (
-      <View style={[styles.groupRow, index === 0 && styles.groupFirst, index === rows.length - 1 && styles.groupLast]}>
-        {owner && canOpenPerson(item) ? (
-          <ListRow divided={index > 0} showChevron onPress={() => router.push({ pathname: '/people/[id]', params: { id: item.person_id } })}>
-            {body}
-          </ListRow>
-        ) : (
-          <ListRow divided={index > 0}>{body}</ListRow>
-        )}
-      </View>
-    );
-  };
+  const openPerson = useCallback(
+    (personId: string) => router.push({ pathname: '/people/[id]', params: { id: personId } }),
+    [router],
+  );
+  const rowCount = rows.length;
+  const renderRow = useCallback(
+    ({ item, index }: ListRenderItemInfo<RosterPerson>) => (
+      <PersonRow
+        item={item}
+        isFirst={index === 0}
+        isLast={index === rowCount - 1}
+        isMe={Boolean(item.person_id && item.person_id === myPersonId)}
+        canOpen={owner && canOpenPerson(item)}
+        onOpen={openPerson}
+      />
+    ),
+    [myPersonId, openPerson, owner, rowCount],
+  );
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (people.hasNextPage && !people.isFetching) void people.fetchNextPage();
+  }, [people]);
 
   return (
     <Screen>
       <Stack.Screen options={{ title: t('list.title') }} />
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={rows}
-        keyExtractor={(row) => row.id}
+        keyExtractor={keyExtractor}
         renderItem={renderRow}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        contentContainerStyle={contentContainerStyle}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        onEndReached={() => {
-          if (people.hasNextPage && !people.isFetching) void people.fetchNextPage();
-        }}
+        onEndReached={handleEndReached}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
           people.hasNextPage ? (
