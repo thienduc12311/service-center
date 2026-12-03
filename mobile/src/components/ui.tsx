@@ -1,5 +1,5 @@
 import { useErrorText } from '../i18n/useErrorText';
-import { forwardRef, useState, type ReactNode } from 'react';
+import { forwardRef, memo, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { serviceCenterDesignTokens } from '@service-center/shared';
 import {
@@ -49,13 +49,21 @@ export const Screen = ({ children, safeTop = false, style }: ScreenProps) => {
   );
 };
 
+const screenPaddingCache = new WeakMap<Theme, ViewStyle>();
+
 /** Native screen insets keep operational lists compact and readable. */
-export const screenPadding = (theme: Theme): ViewStyle => ({
-  paddingHorizontal: theme.space.lg,
-  paddingTop: theme.space.lg,
-  paddingBottom: theme.space.hero,
-  gap: theme.space.lg,
-});
+export const screenPadding = (theme: Theme): ViewStyle => {
+  const cached = screenPaddingCache.get(theme);
+  if (cached) return cached;
+  const style: ViewStyle = {
+    paddingHorizontal: theme.space.lg,
+    paddingTop: theme.space.lg,
+    paddingBottom: theme.space.hero,
+    gap: theme.space.lg,
+  };
+  screenPaddingCache.set(theme, style);
+  return style;
+};
 
 export interface ScreenHeaderProps {
   /** Optional supporting context above the title. */
@@ -177,7 +185,7 @@ export interface ButtonProps {
   accessibilityLabel?: string;
 }
 
-export const Button = ({
+export const Button = memo(({
   title,
   onPress,
   variant = 'primary',
@@ -191,18 +199,27 @@ export const Button = ({
   const styles = useThemedStyles(makeStyles);
   const isDisabled = disabled || loading;
 
-  const surface: Record<ButtonVariant, ViewStyle> = {
-    primary: { backgroundColor: theme.color.brand },
-    secondary: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.borderStrong },
-    quiet: { backgroundColor: 'transparent' },
-    danger: { backgroundColor: theme.color.danger },
-  };
-  const label: Record<ButtonVariant, string> = {
-    primary: theme.color.onBrand,
-    secondary: theme.color.ink,
-    quiet: theme.color.inkMuted,
-    danger: theme.color.onBrand,
-  };
+  const surfaceStyle =
+    variant === 'primary'
+      ? styles.buttonPrimary
+      : variant === 'secondary'
+        ? styles.buttonSecondary
+        : variant === 'quiet'
+          ? styles.buttonQuiet
+          : styles.buttonDanger;
+  const labelColor =
+    variant === 'primary' || variant === 'danger'
+      ? theme.color.onBrand
+      : variant === 'secondary'
+        ? theme.color.ink
+        : theme.color.inkMuted;
+  const labelStyle =
+    variant === 'primary' || variant === 'danger'
+      ? styles.buttonLabelOnBrand
+      : variant === 'secondary'
+        ? styles.buttonLabelSecondary
+        : styles.buttonLabelQuiet;
+  const accessibilityState = useMemo(() => ({ busy: loading }), [loading]);
 
   return (
     <PressableScale
@@ -210,18 +227,18 @@ export const Button = ({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={{ busy: loading }}
-      style={[styles.button, surface[variant], isDisabled && styles.buttonDisabled, style]}
+      accessibilityState={accessibilityState}
+      style={[styles.button, surfaceStyle, isDisabled && styles.buttonDisabled, style]}
     >
       {loading ? (
-        <ActivityIndicator size="small" color={label[variant]} />
+        <ActivityIndicator size="small" color={labelColor} />
       ) : icon ? (
-        <Icon name={icon} size={17} color={label[variant]} />
+        <Icon name={icon} size={17} color={labelColor} />
       ) : null}
-      <Text style={[styles.buttonLabel, { color: label[variant] }]}>{title}</Text>
+      <Text style={[styles.buttonLabel, labelStyle]}>{title}</Text>
     </PressableScale>
   );
-};
+});
 
 export interface IconButtonProps {
   name: IconName;
@@ -326,14 +343,14 @@ export interface TagProps {
 }
 
 /** Compact status badge, consistent with website badges. */
-export const Tag = ({ label, accent }: TagProps) => {
+export const Tag = memo(({ label, accent }: TagProps) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.tag, { backgroundColor: accent.bg }]}>
       <Text style={[styles.tagLabel, { color: accent.fg }]}>{label}</Text>
     </View>
   );
-};
+});
 
 export interface IconWellProps {
   name: IconName;
@@ -342,7 +359,7 @@ export interface IconWellProps {
 }
 
 /** Semantic icon surface. */
-export const IconWell = ({ name, accent, size = 40 }: IconWellProps) => {
+export const IconWell = memo(({ name, accent, size = 40 }: IconWellProps) => {
   const theme = useTheme();
   return (
     <View
@@ -358,7 +375,7 @@ export const IconWell = ({ name, accent, size = 40 }: IconWellProps) => {
       <Icon name={name} size={size * 0.5} color={accent.fg} />
     </View>
   );
-};
+});
 
 export interface DateBadgeProps {
   /** ISO instant or date. */
@@ -367,14 +384,39 @@ export interface DateBadgeProps {
   muted?: boolean;
 }
 
+interface DateBadgeFormatters {
+  month: Intl.DateTimeFormat;
+  day: Intl.DateTimeFormat;
+  weekday: Intl.DateTimeFormat;
+}
+
+const dateBadgeFormatterCache = new Map<string, DateBadgeFormatters>();
+
+const getDateBadgeFormatters = (language: string): DateBadgeFormatters => {
+  const cached = dateBadgeFormatterCache.get(language);
+  if (cached) return cached;
+  const formatters: DateBadgeFormatters = {
+    month: new Intl.DateTimeFormat(language, { month: 'short' }),
+    day: new Intl.DateTimeFormat(language, { day: 'numeric' }),
+    weekday: new Intl.DateTimeFormat(language, { weekday: 'short' }),
+  };
+  dateBadgeFormatterCache.set(language, formatters);
+  return formatters;
+};
+
 /** A calendar-page tile (month over day) that anchors a dated card or row. */
-export const DateBadge = ({ date, muted = false }: DateBadgeProps) => {
+export const DateBadge = memo(({ date, muted = false }: DateBadgeProps) => {
   const styles = useThemedStyles(makeStyles);
   const { i18n } = useTranslation();
-  const value = new Date(date);
-  const month = new Intl.DateTimeFormat(i18n.language, { month: 'short' }).format(value);
-  const day = new Intl.DateTimeFormat(i18n.language, { day: 'numeric' }).format(value);
-  const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short' }).format(value);
+  const { month, day, weekday } = useMemo(() => {
+    const value = new Date(date);
+    const formatters = getDateBadgeFormatters(i18n.language);
+    return {
+      month: formatters.month.format(value),
+      day: formatters.day.format(value),
+      weekday: formatters.weekday.format(value),
+    };
+  }, [date, i18n.language]);
   return (
     <View
       accessibilityElementsHidden
@@ -390,7 +432,7 @@ export const DateBadge = ({ date, muted = false }: DateBadgeProps) => {
       <Text maxFontSizeMultiplier={1.2} style={styles.dateBadgeWeekday}>{weekday}</Text>
     </View>
   );
-};
+});
 
 export interface StatTileProps {
   label: string;
@@ -425,24 +467,31 @@ export interface AvatarProps {
   size?: number;
 }
 
-export const Avatar = ({ name, url, size = 36 }: AvatarProps) => {
+export const Avatar = memo(({ name, url, size = 36 }: AvatarProps) => {
   const theme = useTheme();
-  if (url) {
+  const imageSource = useMemo(() => (url ? { uri: url } : null), [url]);
+  const letters = useMemo(
+    () =>
+      url
+        ? ''
+        : (name ?? '')
+            .trim()
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part[0] ?? '')
+            .join('')
+            .toUpperCase(),
+    [name, url],
+  );
+  if (imageSource) {
     return (
       <Image
-        source={{ uri: url }}
+        source={imageSource}
         accessibilityLabel={name ?? undefined}
         style={{ width: size, height: size, borderRadius: theme.radius.pill, backgroundColor: theme.color.surfaceInset }}
       />
     );
   }
-  const letters = (name ?? '')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0] ?? '')
-    .join('')
-    .toUpperCase();
 
   return (
     <View
@@ -470,7 +519,7 @@ export const Avatar = ({ name, url, size = 36 }: AvatarProps) => {
       </Text>
     </View>
   );
-};
+});
 
 export interface KeyCapProps {
   children: string;
@@ -691,8 +740,15 @@ const makeStyles = (theme: Theme) =>
       paddingHorizontal: theme.space.lg + 2,
       minHeight: 48,
     },
+    buttonPrimary: { backgroundColor: theme.color.brand },
+    buttonSecondary: { backgroundColor: theme.color.surface, borderWidth: 1, borderColor: theme.color.borderStrong },
+    buttonQuiet: { backgroundColor: 'transparent' },
+    buttonDanger: { backgroundColor: theme.color.danger },
     buttonDisabled: { opacity: 0.5 },
     buttonLabel: { fontFamily: fonts.sansSemiBold, fontWeight: '600', fontSize: 15, letterSpacing: -0.1 },
+    buttonLabelOnBrand: { color: theme.color.onBrand },
+    buttonLabelSecondary: { color: theme.color.ink },
+    buttonLabelQuiet: { color: theme.color.inkMuted },
 
     iconButton: {
       width: 44,

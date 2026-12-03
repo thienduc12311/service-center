@@ -226,6 +226,11 @@ export const NotificationsProvider = ({ children }: { children: ReactNode }) => 
     if (userId) await registration.activate(userId, true);
   }, [registration, userId]);
 
+  const refetchUnread = unreadQuery.refetch;
+  const refresh = useCallback(async (): Promise<void> => {
+    await refetchUnread();
+  }, [refetchUnread]);
+
   const value = useMemo<NotificationsContextValue>(
     () => ({
       unread,
@@ -240,11 +245,9 @@ export const NotificationsProvider = ({ children }: { children: ReactNode }) => 
       enablePush,
       retryRegistration,
       openDeviceSettings: openDeviceNotificationSettings,
-      refresh: async () => {
-        await unreadQuery.refetch();
-      },
+      refresh,
     }),
-    [accountUnread, badgePreference, enablePush, permission, registrationState, retryRegistration, setBadgePreference, unread, unreadQuery],
+    [accountUnread, badgePreference, enablePush, permission, refresh, registrationState, retryRegistration, setBadgePreference, unread],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

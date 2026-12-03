@@ -1,11 +1,12 @@
-import { useMemo, useState, type ReactElement } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState, type ReactElement } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { chatStartableTeams } from '@service-center/shared';
+import { chatStartableTeams, type ConversationSummary } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useConversations } from '../lib/useConversations';
+import { VIRTUALIZED_LIST_PROPS } from '../lib/list-performance';
 import { queryKeys } from '../lib/query-keys';
 import { useAuth } from '../providers/AuthProvider';
 import { Button, Card, EmptyState, ErrorNotice, IconWell, ListRow, Loading, SectionHeader, Tag, screenPadding } from './ui';
@@ -14,6 +15,63 @@ import { conversationTitle } from '../lib/conversation-labels';
 import { type Theme } from '../lib/theme';
 import { useTheme, useThemedStyles } from '../lib/useTheme';
 import { SearchableOptionPicker } from './SearchableOptionSheet';
+
+const keyExtractor = (conversation: ConversationSummary): string => conversation.id;
+
+interface ChatRowProps {
+  item: ConversationSummary;
+  isFirst: boolean;
+  isLast: boolean;
+  onOpen: (id: string) => void;
+}
+
+const ChatRow = memo(({ item, isFirst, isLast, onOpen }: ChatRowProps) => {
+  const { t } = useTranslation(['messages', 'common']);
+  const format = useFormatters();
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const unread = item.unread_count > 0;
+  const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
+  return (
+    <View style={[styles.groupRow, isFirst && styles.groupFirst, isLast && styles.groupLast]}>
+      <ListRow
+        divided={!isFirst}
+        showChevron
+        onPress={handlePress}
+        leading={
+          <IconWell
+            name={item.kind === 'plan' ? 'plans' : 'people'}
+            accent={unread ? theme.accent.blue : theme.accent.neutral}
+            size={40}
+          />
+        }
+      >
+        <View style={styles.row}>
+          <Text style={[styles.title, unread && styles.unread]} numberOfLines={2}>
+            {conversationTitle(item, t, format)}
+          </Text>
+          {unread ? (
+            <View
+              style={styles.badge}
+              accessible
+              accessibilityLabel={t('chatPage.unread', { count: item.unread_count })}
+            >
+              <Text style={styles.badgeText} maxFontSizeMultiplier={1.4}>{item.unread_count}</Text>
+            </View>
+          ) : null}
+        </View>
+        {item.last_message_at ? (
+          <Text style={[styles.time, unread && styles.timeUnread]}>{format.dateTime(item.last_message_at)}</Text>
+        ) : null}
+        <View style={styles.tags}>
+          <Tag label={t(`conversation.kinds.${item.kind}`)} accent={theme.accent.neutral} />
+          {item.muted ? <Tag label={t('chatPage.muted')} accent={theme.accent.neutral} /> : null}
+          {item.open_reports > 0 ? <Tag label={t('chatPage.reports', { count: item.open_reports })} accent={theme.accent.yellow} /> : null}
+        </View>
+      </ListRow>
+    </View>
+  );
+});
 
 export interface ChatListProps {
   /** Shown above the list's own header, e.g. the Messages tab's title and switch. */
@@ -28,7 +86,6 @@ export interface ChatListProps {
  */
 export function ChatList({ header }: ChatListProps) {
   const { t } = useTranslation(['messages', 'common']);
-  const format = useFormatters();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { queryScope, user, can, generation, isCurrentGeneration } = useAuth();
@@ -52,6 +109,10 @@ export function ChatList({ header }: ChatListProps) {
         || can('teams.manage', { teamId: team.id, serviceTypeId: team.service_type_id })),
     [can, teams.data, user?.profile.id],
   );
+  const startableOptions = useMemo(
+    () => startable.map((team) => ({ value: team.id, label: team.name })),
+    [startable],
+  );
 
   const open = useMutation({
     mutationFn: (teamId: string) => api.openConversation({ kind: 'team', target_id: teamId }),
@@ -63,11 +124,28 @@ export function ChatList({ header }: ChatListProps) {
     },
   });
 
+  const openConversation = useCallback(
+    (id: string) => router.push({ pathname: '/chat/[id]', params: { id } }),
+    [router],
+  );
+  const listLength = list.length;
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<ConversationSummary>) => (
+      <ChatRow item={item} isFirst={index === 0} isLast={index === listLength - 1} onOpen={openConversation} />
+    ),
+    [listLength, openConversation],
+  );
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (conversations.hasNextPage && !conversations.isFetching) void conversations.fetchNextPage();
+  }, [conversations]);
+
   return (
     <FlatList
+      {...VIRTUALIZED_LIST_PROPS}
       data={list}
-      keyExtractor={(conversation) => conversation.id}
-      contentContainerStyle={[screenPadding(theme), styles.list]}
+      keyExtractor={keyExtractor}
+      contentContainerStyle={contentContainerStyle}
       refreshControl={
         <RefreshControl
           refreshing={pulling}
@@ -99,7 +177,7 @@ export function ChatList({ header }: ChatListProps) {
                 ) : (
                   <SearchableOptionPicker
                     title={t('mobileChat.openTeamChat')}
-                    options={startable.map((team) => ({ value: team.id, label: team.name }))}
+                    options={startableOptions}
                     selected={[]}
                     mode="single"
                     chooseLabel={t('mobileChat.chooseTeam')}
@@ -122,9 +200,7 @@ export function ChatList({ header }: ChatListProps) {
           <EmptyState icon="chat" title={t('chatPage.noConversations')} />
         )
       }
-      onEndReached={() => {
-        if (conversations.hasNextPage && !conversations.isFetching) void conversations.fetchNextPage();
-      }}
+      onEndReached={handleEndReached}
       onEndReachedThreshold={0.5}
       ListFooterComponent={
         conversations.hasNextPage ? (
@@ -136,49 +212,7 @@ export function ChatList({ header }: ChatListProps) {
           />
         ) : null
       }
-      renderItem={({ item, index }) => {
-        const unread = item.unread_count > 0;
-        const last = index === list.length - 1;
-        return (
-          <View style={[styles.groupRow, index === 0 && styles.groupFirst, last && styles.groupLast]}>
-            <ListRow
-              divided={index > 0}
-              showChevron
-              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.id } })}
-              leading={
-                <IconWell
-                  name={item.kind === 'plan' ? 'plans' : 'people'}
-                  accent={unread ? theme.accent.blue : theme.accent.neutral}
-                  size={40}
-                />
-              }
-            >
-              <View style={styles.row}>
-                <Text style={[styles.title, unread && styles.unread]} numberOfLines={2}>
-                  {conversationTitle(item, t, format)}
-                </Text>
-                {unread ? (
-                  <View
-                    style={styles.badge}
-                    accessible
-                    accessibilityLabel={t('chatPage.unread', { count: item.unread_count })}
-                  >
-                    <Text style={styles.badgeText} maxFontSizeMultiplier={1.4}>{item.unread_count}</Text>
-                  </View>
-                ) : null}
-              </View>
-              {item.last_message_at ? (
-                <Text style={[styles.time, unread && styles.timeUnread]}>{format.dateTime(item.last_message_at)}</Text>
-              ) : null}
-              <View style={styles.tags}>
-                <Tag label={t(`conversation.kinds.${item.kind}`)} accent={theme.accent.neutral} />
-                {item.muted ? <Tag label={t('chatPage.muted')} accent={theme.accent.neutral} /> : null}
-                {item.open_reports > 0 ? <Tag label={t('chatPage.reports', { count: item.open_reports })} accent={theme.accent.yellow} /> : null}
-              </View>
-            </ListRow>
-          </View>
-        );
-      }}
+      renderItem={renderItem}
     />
   );
 }

@@ -106,10 +106,26 @@ export class NativeSessionLifecycle {
     );
   };
 
+  private cachedQueryScope: ProtectedQueryScope | null = null;
+
   queryScope = (): ProtectedQueryScope | null => {
     const { phase, generation, session, organizationId } = this.state;
-    if (phase !== 'ready' || !session || !organizationId) return null;
-    return { generation, userId: session.userId, organizationId };
+    if (phase !== 'ready' || !session || !organizationId) {
+      this.cachedQueryScope = null;
+      return null;
+    }
+    const prev = this.cachedQueryScope;
+    if (
+      prev &&
+      prev.generation === generation &&
+      prev.userId === session.userId &&
+      prev.organizationId === organizationId
+    ) {
+      return prev;
+    }
+    const next: ProtectedQueryScope = { generation, userId: session.userId, organizationId };
+    this.cachedQueryScope = next;
+    return next;
   };
 
   handleSession = async (session: NativeSessionIdentity | null): Promise<void> => {
@@ -206,7 +222,9 @@ export class NativeSessionLifecycle {
       if (!this.isGenerationCurrent(generation)) return;
 
       const organizationId = authorizedOrganization(user, storedOrganizationId);
-      await this.dependencies.storeOrganizationId(session.userId, organizationId);
+      if (requestedOrganizationId || organizationId !== storedOrganizationId) {
+        await this.dependencies.storeOrganizationId(session.userId, organizationId);
+      }
       if (!this.isGenerationCurrent(generation)) return;
       const activeSession = this.state.session;
       if (!activeSession || activeSession.userId !== session.userId) return;

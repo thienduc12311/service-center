@@ -11,7 +11,7 @@ import {
   type SupportedLocale,
 } from '@service-center/shared';
 import { useAuth } from '../providers/AuthProvider';
-import { browserLanguages, i18n, languageController } from './instance';
+import { browserLanguages, ensureLocaleLoaded, i18n, languageController } from './instance';
 
 /** What screens need to show and change the language. */
 export interface LanguageContextValue {
@@ -87,10 +87,16 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [signedIn, profileId, organizationId, loading]);
 
-  // Reconcile with other devices when the tab regains focus, and follow
-  // browser language changes for Automatic.
+  // Reconcile with other devices when the tab regains focus (throttled to avoid
+  // hitting /me/language-preference on every alt-tab), and follow browser
+  // language changes for Automatic.
   useEffect(() => {
+    const FOCUS_REFRESH_MIN_INTERVAL_MS = 2 * 60_000;
+    let lastFocusRefreshAt = Date.now();
     const onFocus = () => {
+      const now = Date.now();
+      if (now - lastFocusRefreshAt < FOCUS_REFRESH_MIN_INTERVAL_MS) return;
+      lastFocusRefreshAt = now;
       void languageController.refresh();
     };
     const onLanguageChange = () => languageController.refreshDetection();
@@ -104,9 +110,17 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
 
   const locale = displayOverride ?? state.resolution.locale;
   useEffect(() => {
-    if (i18n.language !== locale) void i18n.changeLanguage(locale);
+    let cancelled = false;
     document.documentElement.lang = locale;
     document.documentElement.dir = directionFor(locale);
+    if (i18n.language !== locale) {
+      void ensureLocaleLoaded(locale).then(() => {
+        if (!cancelled && i18n.language !== locale) void i18n.changeLanguage(locale);
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [locale]);
 
   const value = useMemo<LanguageContextValue>(

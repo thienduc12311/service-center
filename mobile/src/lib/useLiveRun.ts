@@ -31,8 +31,10 @@ import {
 } from './live-run';
 import { useAuth } from '../providers/AuthProvider';
 
-/** How often the displayed timers are recomputed from the last state (memory only). */
+/** How often the displayed timers are recomputed during active runs (memory only). */
 const TICK_MS = 250;
+/** Slower freshness tick when a run is not actively counting, so connection staleness and age still advance. */
+const IDLE_FRESHNESS_TICK_MS = 1000;
 
 export interface LiveRunHandle {
   /** The last authoritative state; null before the first read or once access is lost. */
@@ -88,13 +90,6 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   const unanswered = useRef<{ input: LiveRunActionInput; command: LiveCommand } | null>(null);
   const [canRetry, setCanRetry] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return undefined;
-    setLocalNow(Date.now());
-    const tick = setInterval(() => setLocalNow(Date.now()), TICK_MS);
-    return () => clearInterval(tick);
-  }, [visible]);
-
   const query = useQuery({
     queryKey,
     enabled: Boolean(queryScope && runId && visible),
@@ -112,6 +107,16 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
     refetchInterval: (q) => visible && !isLiveAccessLoss(q.state.error) ? LIVE_FALLBACK_POLL_MS : false,
     retry: (count, error) => !isLiveAccessLoss(error) && count < 2,
   });
+
+  const runStatus = query.data?.state.run.status;
+  const activeRun = runStatus === 'live' || runStatus === 'paused';
+  const tickIntervalMs = activeRun ? TICK_MS : IDLE_FRESHNESS_TICK_MS;
+  useEffect(() => {
+    if (!visible) return undefined;
+    setLocalNow(Date.now());
+    const tick = setInterval(() => setLocalNow(Date.now()), tickIntervalMs);
+    return () => clearInterval(tick);
+  }, [tickIntervalMs, visible]);
 
   const { refetch } = query;
   const revoked = isLiveAccessLoss(query.error) || (runId !== null && revokedRunId === runId);

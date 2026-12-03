@@ -16,7 +16,7 @@ import {
   type TemplatePreviewNotice,
 } from '@service-center/shared';
 import { api } from '../lib/api';
-import { useInvalidateOrg, usePlanPages } from '../hooks/queries';
+import { roundedNowIso, useInvalidateOrg, usePlanPages } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useFormatters } from '../i18n';
 import { Button, EmptyState, ErrorNotice, PageHeader } from '../components/ui';
@@ -193,7 +193,7 @@ export const ReschedulePlansPage = () => {
   const fmt = useFormatters();
   const { canAnywhere } = useAuth();
   const invalidate = useInvalidateOrg();
-  const [openedAt] = useState(() => new Date().toISOString());
+  const [openedAt] = useState(roundedNowIso);
   // Every upcoming plan stays reachable: further pages load on demand (W2-PLANS-D10).
   const plans = usePlanPages({ from: openedAt, order: 'asc', per_page: 50 });
   const upcoming = plans.data?.pages.flatMap((page) => page.data) ?? [];

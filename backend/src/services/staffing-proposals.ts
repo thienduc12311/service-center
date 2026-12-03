@@ -112,12 +112,16 @@ const toSnapshotRotation = (rotation: TeamRotation): ProposalSnapshotRotation =>
  */
 export const captureSnapshot = async (req: Request, scope: SnapshotScope): Promise<StaffingProposalSnapshot> => {
   const timeZone = await organizationTimeZone(req);
-  const plans = ((await unwrap(raw(req.db).from('plans')
-    .select('id, title, service_date, service_type_id, staffing_revision, position_needs:plan_position_needs(needed, position:team_positions(id, team_id))')
-    .eq('organization_id', req.orgId).in('id', [...scope.plan_ids]))) ?? []) as unknown as SnapshotPlanRow[];
+  const [plansRows, teamsRows] = await Promise.all([
+    unwrap(raw(req.db).from('plans')
+      .select('id, title, service_date, service_type_id, staffing_revision, position_needs:plan_position_needs(needed, position:team_positions(id, team_id))')
+      .eq('organization_id', req.orgId).in('id', [...scope.plan_ids])),
+    unwrap(req.db.from('teams').select('id, name, service_type_id')
+      .eq('organization_id', req.orgId).in('id', [...scope.team_ids])),
+  ]);
+  const plans = (plansRows ?? []) as unknown as SnapshotPlanRow[];
   if (plans.length !== new Set(scope.plan_ids).size) throw HttpError.notFound('One of those plans is unavailable');
-  const teams = ((await unwrap(req.db.from('teams').select('id, name, service_type_id')
-    .eq('organization_id', req.orgId).in('id', [...scope.team_ids]))) ?? []) as SnapshotTeamRow[];
+  const teams = (teamsRows ?? []) as SnapshotTeamRow[];
   if (teams.length !== new Set(scope.team_ids).size) throw HttpError.notFound('One of those teams is unavailable');
   for (const plan of plans) {
     for (const team of teams) {
@@ -129,14 +133,18 @@ export const captureSnapshot = async (req: Request, scope: SnapshotScope): Promi
   const teamIds = teams.map((team) => team.id).sort();
 
   // Paged: a capped read would hide members past row 1000 and skip the MAX_CANDIDATES guard.
-  const memberships = (await fetchAllPages(async (from, to) => (await unwrap(req.db.from('team_memberships')
-    .select('person_id, team_id, position_id')
-    .in('team_id', teamIds).not('position_id', 'is', null).order('id').range(from, to))) as SnapshotMembershipRow[] | null))
-    .filter((row): row is SnapshotMembershipRow & { position_id: string } => row.position_id !== null);
-  const assignments = await fetchAllPages(async (from, to) => (await unwrap(req.db.from('assignments')
-    .select('id, plan_id, person_id, team_id, position_id, status, visibility')
-    .in('plan_id', plans.map((plan) => plan.id)).order('id').range(from, to))) as SnapshotAssignmentRow[] | null);
-  const rotations = await loadRotations(req, teamIds, scope.rotation_ids);
+  const [rawMemberships, assignments, rotations] = await Promise.all([
+    fetchAllPages(async (from, to) => (await unwrap(req.db.from('team_memberships')
+      .select('person_id, team_id, position_id')
+      .in('team_id', teamIds).not('position_id', 'is', null).order('id').range(from, to))) as SnapshotMembershipRow[] | null),
+    fetchAllPages(async (from, to) => (await unwrap(req.db.from('assignments')
+      .select('id, plan_id, person_id, team_id, position_id, status, visibility')
+      .in('plan_id', plans.map((plan) => plan.id)).order('id').range(from, to))) as SnapshotAssignmentRow[] | null),
+    loadRotations(req, teamIds, scope.rotation_ids),
+  ]);
+  const memberships = rawMemberships.filter(
+    (row): row is SnapshotMembershipRow & { position_id: string } => row.position_id !== null,
+  );
 
   const candidateIds = [...new Set(memberships.map((row) => row.person_id))].sort();
   if (candidateIds.length > MAX_CANDIDATES) {
@@ -145,23 +153,67 @@ export const captureSnapshot = async (req: Request, scope: SnapshotScope): Promi
   const nameIds = [...new Set([...candidateIds, ...assignments.map((row) => row.person_id),
     ...rotations.flatMap((rotation) => [...rotation.slots.map((slot) => slot.person_id),
       ...rotation.exceptions.flatMap((item) => (item.person_id ? [item.person_id] : []))])])];
-  const people: SnapshotPersonRow[] = [];
-  for (let start = 0; start < nameIds.length; start += 500) {
-    const chunk = nameIds.slice(start, start + 500);
-    people.push(...(((await unwrap(req.db.from('people_directory').select('id, first_name, last_name')
-      // Schedulable only: inactive members are never proposed (W2-STAFF-D2).
-      .eq('organization_id', req.orgId).eq('schedulable', true).in('id', chunk))) ?? []) as SnapshotPersonRow[]));
-  }
+  const nameChunks: string[][] = [];
+  for (let start = 0; start < nameIds.length; start += 500) nameChunks.push(nameIds.slice(start, start + 500));
+  const peopleBatches = await Promise.all(
+    nameChunks.map((chunk) =>
+      unwrap(req.db.from('people_directory').select('id, first_name, last_name')
+        // Schedulable only: inactive members are never proposed (W2-STAFF-D2).
+        .eq('organization_id', req.orgId).eq('schedulable', true).in('id', chunk)),
+    ),
+  );
+  const people: SnapshotPersonRow[] = peopleBatches.flatMap((batch) => (batch ?? []) as SnapshotPersonRow[]);
   const activeIds = new Set(people.map((person) => person.id));
   const eligibleIds = candidateIds.filter((personId) => activeIds.has(personId));
 
-  // Hard conflicts per (person, plan), all times — the same attendance a proposal commits.
+  // Hard conflicts, soft F03 preferences, and serving lookback are independent once eligibleIds are known.
   const candidates = eligibleIds.flatMap((personId) => plans.map((plan) => ({
     key: `${personId}:${plan.id}`, person_id: personId, plan_id: plan.id, attendance_mode: 'all' as const, time_ids: [],
   })));
-  const unavailable: StaffingProposalSnapshot['unavailable'] = [];
+  const conflictChunks: typeof candidates[] = [];
   for (let start = 0; start < candidates.length; start += CONFLICT_CHUNK) {
-    const checked = await checkConflicts({ db: req.db, orgId: req.orgId }, candidates.slice(start, start + CONFLICT_CHUNK));
+    conflictChunks.push(candidates.slice(start, start + CONFLICT_CHUNK));
+  }
+
+  const prefPairs: Array<{ planId: string; teamId: string; personIds: string[] }> = [];
+  for (const plan of plans) {
+    const neededTeams = [...new Set(plan.position_needs.flatMap((need) => (need.position && need.needed > 0 ? [need.position.team_id] : [])))]
+      .filter((teamId) => teamIds.includes(teamId)).sort();
+    for (const teamId of neededTeams) {
+      const personIds = [...new Set(memberships.filter((row) => row.team_id === teamId).map((row) => row.person_id))]
+        .filter((personId) => activeIds.has(personId));
+      if (personIds.length) prefPairs.push({ planId: plan.id, teamId, personIds });
+    }
+  }
+
+  const dates = plans.map((plan) => plan.service_date).sort();
+  const windowStart = new Date(new Date(dates[0]!).getTime() - scope.lookback_days * 86_400_000).toISOString();
+  const servingChunks: string[][] = [];
+  for (let start = 0; start < eligibleIds.length; start += 200) {
+    servingChunks.push(eligibleIds.slice(start, start + 200));
+  }
+  const availabilityCtx = { db: req.db, orgId: req.orgId, userId: req.auth.userId, access: req.access };
+
+  const [conflictResults, prefResults, servingBatches] = await Promise.all([
+    Promise.all(conflictChunks.map((chunk) => checkConflicts({ db: req.db, orgId: req.orgId }, chunk))),
+    Promise.all(
+      prefPairs.map((pair) =>
+        preferenceWarnings(availabilityCtx, { plan_id: pair.planId, team_id: pair.teamId, person_ids: pair.personIds }),
+      ),
+    ),
+    Promise.all(
+      servingChunks.map((chunk) =>
+        unwrap(raw(req.db).from('assignments')
+          .select('person_id, plan_id, plan:plans!inner(service_date, organization_id)')
+          .in('person_id', chunk).neq('status', 'declined')
+          .eq('plan.organization_id', req.orgId)
+          .gte('plan.service_date', windowStart).lt('plan.service_date', dates.at(-1)!)) as Promise<ServingRow[] | null>,
+      ),
+    ),
+  ]);
+
+  const unavailable: StaffingProposalSnapshot['unavailable'] = [];
+  for (const checked of conflictResults) {
     for (const conflict of checked.conflicts) {
       if (conflict.severity !== 'blocking') continue;
       const [personId, planId] = conflict.candidate_key.split(':');
@@ -169,36 +221,20 @@ export const captureSnapshot = async (req: Request, scope: SnapshotScope): Promi
     }
   }
 
-  // Soft F03 preferences, only for (plan, team) pairs that have needs.
   const preferences: StaffingProposalSnapshot['preferences'] = [];
-  for (const plan of plans) {
-    const neededTeams = [...new Set(plan.position_needs.flatMap((need) => (need.position && need.needed > 0 ? [need.position.team_id] : [])))]
-      .filter((teamId) => teamIds.includes(teamId)).sort();
-    for (const teamId of neededTeams) {
-      const personIds = [...new Set(memberships.filter((row) => row.team_id === teamId).map((row) => row.person_id))]
-        .filter((personId) => activeIds.has(personId));
-      if (!personIds.length) continue;
-      const warnings = await preferenceWarnings(
-        { db: req.db, orgId: req.orgId, userId: req.auth.userId, access: req.access },
-        { plan_id: plan.id, team_id: teamId, person_ids: personIds },
-      );
-      const byPerson = new Map<string, string[]>();
-      for (const warning of warnings) byPerson.set(warning.person_id, [...(byPerson.get(warning.person_id) ?? []), warning.code]);
-      for (const [personId, codes] of byPerson) preferences.push({ person_id: personId, plan_id: plan.id, team_id: teamId, codes: [...new Set(codes)].sort() });
+  for (let i = 0; i < prefPairs.length; i++) {
+    const pair = prefPairs[i]!;
+    const warnings = prefResults[i] ?? [];
+    const byPerson = new Map<string, string[]>();
+    for (const warning of warnings) byPerson.set(warning.person_id, [...(byPerson.get(warning.person_id) ?? []), warning.code]);
+    for (const [personId, codes] of byPerson) {
+      preferences.push({ person_id: personId, plan_id: pair.planId, team_id: pair.teamId, codes: [...new Set(codes)].sort() });
     }
   }
 
-  // Caller-visible, non-declined serving in the lookback window before the latest plan.
-  const dates = plans.map((plan) => plan.service_date).sort();
-  const windowStart = new Date(new Date(dates[0]!).getTime() - scope.lookback_days * 86_400_000).toISOString();
   const serving: StaffingProposalSnapshot['serving'] = [];
-  for (let start = 0; start < eligibleIds.length; start += 200) {
-    const rows = ((await unwrap(raw(req.db).from('assignments')
-      .select('person_id, plan_id, plan:plans!inner(service_date, organization_id)')
-      .in('person_id', eligibleIds.slice(start, start + 200)).neq('status', 'declined')
-      .eq('plan.organization_id', req.orgId)
-      .gte('plan.service_date', windowStart).lt('plan.service_date', dates.at(-1)!))) ?? []) as unknown as ServingRow[];
-    for (const row of rows) if (row.plan) serving.push({ person_id: row.person_id, plan_id: row.plan_id, service_date: row.plan.service_date });
+  for (const rows of servingBatches) {
+    for (const row of rows ?? []) if (row.plan) serving.push({ person_id: row.person_id, plan_id: row.plan_id, service_date: row.plan.service_date });
   }
 
   const sortBy = <T>(list: T[], key: (item: T) => string): T[] => list.sort((a, b) => key(a).localeCompare(key(b)));

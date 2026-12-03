@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View, type ColorValue } from 'react-native';
@@ -24,7 +25,7 @@ interface TabIconViewProps extends TabIconProps {
   name: IconName;
 }
 
-const TabIcon = ({ name, color, focused }: TabIconViewProps) => {
+const TabIcon = memo(({ name, color, focused }: TabIconViewProps) => {
   const theme = useTheme();
   return (
     <View
@@ -36,7 +37,14 @@ const TabIcon = ({ name, color, focused }: TabIconViewProps) => {
       <Icon name={name} size={22} color={color} strokeWidth={focused ? 2.1 : 1.75} />
     </View>
   );
-};
+});
+
+const SCHEDULE_ICON = tabIcon('schedule');
+const CALENDAR_ICON = tabIcon('calendar');
+const PLANS_ICON = tabIcon('plans');
+const SONGS_ICON = tabIcon('music');
+const INBOX_ICON = tabIcon('chat');
+const PROFILE_ICON = tabIcon('person');
 
 interface TabLabelProps {
   color: ColorValue;
@@ -49,7 +57,7 @@ interface TabLabelProps {
  * made the bar look uneven. Shrinking stays only as a last resort for longer
  * translations. Like UIKit's own tab bar, labels barely grow with Dynamic Type.
  */
-const TabLabel = ({ color, children }: TabLabelProps) => (
+const TabLabel = memo(({ color, children }: TabLabelProps) => (
   <Text
     numberOfLines={1}
     adjustsFontSizeToFit
@@ -59,6 +67,10 @@ const TabLabel = ({ color, children }: TabLabelProps) => (
   >
     {children}
   </Text>
+));
+
+const renderTabLabel = ({ color, children }: TabLabelProps) => (
+  <TabLabel color={color}>{children}</TabLabel>
 );
 
 /** Keeps the outermost tabs clear of the display's rounded corners. */
@@ -75,6 +87,26 @@ export default function TabsLayout() {
   const { t } = useTranslation('common');
   const { session, ready, organizationId } = useAuth();
 
+  const screenOptions = useMemo(
+    () => ({
+      headerShown: false,
+      sceneStyle: { backgroundColor: theme.color.canvas },
+      tabBarActiveTintColor: theme.color.brandText,
+      tabBarInactiveTintColor: theme.color.inkFaint,
+      tabBarLabel: renderTabLabel,
+      tabBarStyle: {
+        backgroundColor: theme.color.surface,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.color.border,
+        elevation: 0,
+        paddingTop: 6,
+        paddingHorizontal: TAB_BAR_SIDE_INSET,
+      },
+      tabBarItemStyle: { paddingTop: 2 },
+    }),
+    [theme],
+  );
+
   // Signed in with no active church: apply for one (or see why a church is disabled).
   if (session && ready && !organizationId) return <NoChurchScreen />;
 
@@ -83,37 +115,20 @@ export default function TabsLayout() {
       <TabBanners />
       {/* Measures its own insets: below a banner the screens need no status-bar inset. */}
       <SafeAreaProvider style={styles.fill}>
-        <Tabs
-          screenOptions={{
-            headerShown: false,
-            sceneStyle: { backgroundColor: theme.color.canvas },
-            tabBarActiveTintColor: theme.color.brandText,
-            tabBarInactiveTintColor: theme.color.inkFaint,
-            tabBarLabel: ({ color, children }) => <TabLabel color={color}>{children}</TabLabel>,
-            tabBarStyle: {
-              backgroundColor: theme.color.surface,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: theme.color.border,
-              elevation: 0,
-              paddingTop: 6,
-              paddingHorizontal: TAB_BAR_SIDE_INSET,
-            },
-            tabBarItemStyle: { paddingTop: 2 },
-          }}
-        >
+        <Tabs screenOptions={screenOptions}>
           <Tabs.Screen
             name="index"
             options={{
               title: t('nav.mySchedulePhoneTab'),
               tabBarAccessibilityLabel: t('nav.mySchedule'),
-              tabBarIcon: tabIcon('schedule'),
+              tabBarIcon: SCHEDULE_ICON,
             }}
           />
-          <Tabs.Screen name="calendar" options={{ title: t('nav.calendar'), tabBarIcon: tabIcon('calendar') }} />
-          <Tabs.Screen name="plans" options={{ title: t('nav.plans'), tabBarIcon: tabIcon('plans') }} />
-          <Tabs.Screen name="songs" options={{ title: t('nav.songs'), tabBarIcon: tabIcon('music') }} />
-          <Tabs.Screen name="inbox" options={{ title: t('nav.messages'), tabBarIcon: tabIcon('chat') }} />
-          <Tabs.Screen name="profile" options={{ title: t('nav.settings'), tabBarIcon: tabIcon('person') }} />
+          <Tabs.Screen name="calendar" options={{ title: t('nav.calendar'), tabBarIcon: CALENDAR_ICON }} />
+          <Tabs.Screen name="plans" options={{ title: t('nav.plans'), tabBarIcon: PLANS_ICON }} />
+          <Tabs.Screen name="songs" options={{ title: t('nav.songs'), tabBarIcon: SONGS_ICON }} />
+          <Tabs.Screen name="inbox" options={{ title: t('nav.messages'), tabBarIcon: INBOX_ICON }} />
+          <Tabs.Screen name="profile" options={{ title: t('nav.settings'), tabBarIcon: PROFILE_ICON }} />
         </Tabs>
       </SafeAreaProvider>
     </View>

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, RefreshControl, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,6 +9,7 @@ import {
   type UnreadNotificationCount,
 } from '@service-center/shared';
 import { api } from '../src/lib/api';
+import { VIRTUALIZED_LIST_PROPS } from '../src/lib/list-performance';
 import { notificationKeys } from '../src/lib/notification-keys';
 import { displayedUnreadCount } from '../src/lib/notification-unread';
 import { useUndoableNotificationDelete } from '../src/lib/useUndoableNotificationDelete';
@@ -106,7 +107,7 @@ export default function NotificationsScreen() {
     if (isCurrentGeneration(generation)) setRefreshing(false);
   }, [feed, generation, isCurrentGeneration, refresh]);
 
-  const open = (item: NotificationFeedItem): void => {
+  const open = useCallback((item: NotificationFeedItem): void => {
     if (!item.read_at) markRead.mutate([item.id]);
     // MOB-018: a targeted message opens its own copy; the server rechecks access.
     const conversationId = conversationNotificationTarget(item);
@@ -114,14 +115,37 @@ export default function NotificationsScreen() {
     // MOB-019: a chat notification opens its conversation; the server rechecks participation.
     else if (conversationId) router.push({ pathname: '/chat/[id]', params: { id: conversationId } });
     else if (item.plan_id) router.push(`/plan/${item.plan_id}`);
-  };
+  }, [markRead, router]);
+
+  const removeItem = removal.remove;
+  const itemCount = items.length;
+  const keyExtractor = useCallback((item: NotificationFeedItem) => item.id, []);
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const handleEndReached = useCallback(() => {
+    if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
+  }, [feed]);
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<NotificationFeedItem>) => (
+      <Reveal index={index}>
+        <NotificationRow
+          item={item}
+          first={index === 0}
+          last={index === itemCount - 1}
+          onPress={open}
+          onDelete={removeItem}
+        />
+      </Reveal>
+    ),
+    [itemCount, open, removeItem],
+  );
 
   return (
     <Screen>
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={items}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={contentContainerStyle}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -130,9 +154,7 @@ export default function NotificationsScreen() {
           />
         }
         onEndReachedThreshold={0.4}
-        onEndReached={() => {
-          if (feed.hasNextPage && !feed.isFetchingNextPage) void feed.fetchNextPage();
-        }}
+        onEndReached={handleEndReached}
         ListHeaderComponent={
           <View style={styles.header}>
             <ScreenHeader
@@ -194,17 +216,7 @@ export default function NotificationsScreen() {
             />
           )
         }
-        renderItem={({ item, index }) => (
-          <Reveal index={index}>
-            <NotificationRow
-              item={item}
-              first={index === 0}
-              last={index === items.length - 1}
-              onPress={() => open(item)}
-              onDelete={() => removal.remove(item)}
-            />
-          </Reveal>
-        )}
+        renderItem={renderItem}
       />
       {removal.pending ? (
         <UndoToast message={t('notifications.deleted')} actionTitle={t('notifications.undo')} onUndo={removal.undo} />
@@ -218,8 +230,8 @@ interface NotificationRowProps {
   /** First and last rows round the grouped list's surface. */
   first: boolean;
   last: boolean;
-  onPress: () => void;
-  onDelete: () => void;
+  onPress: (item: NotificationFeedItem) => void;
+  onDelete: (item: NotificationFeedItem) => void;
 }
 
 /** The glyph for where a notification leads. */
@@ -230,24 +242,26 @@ const notificationIcon = (item: NotificationFeedItem): IconName => {
   return 'bell';
 };
 
-const NotificationRow = ({ item, first, last, onPress, onDelete }: NotificationRowProps) => {
+const NotificationRow = memo(({ item, first, last, onPress, onDelete }: NotificationRowProps) => {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const unread = !item.read_at;
   const { t } = useTranslation(['scheduling', 'common']);
   const f = useFormatters();
+  const handlePress = useCallback(() => onPress(item), [item, onPress]);
+  const handleDelete = useCallback(() => onDelete(item), [item, onDelete]);
 
   return (
     <SwipeToDelete
       actionTitle={t('common:actions.delete')}
       actionAccessibilityLabel={t('notifications.deleteItem', { title: item.title })}
-      onDelete={onDelete}
+      onDelete={handleDelete}
       style={[styles.groupRow, first && styles.groupFirst, last && styles.groupLast]}
     >
       <PressableScale
         // Title and body are stored server-side in the recipient's language; shown as-is.
         accessibilityLabel={unread ? t('notifications.unreadItem', { title: item.title }) : item.title}
-        onPress={onPress}
+        onPress={handlePress}
         pressedOpacity={0.6}
         style={styles.rowPress}
       >
@@ -264,7 +278,7 @@ const NotificationRow = ({ item, first, last, onPress, onDelete }: NotificationR
       </PressableScale>
     </SwipeToDelete>
   );
-};
+});
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({

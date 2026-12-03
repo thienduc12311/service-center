@@ -51,6 +51,7 @@ import {
   createPlanAtomically,
   duplicatePlanAtomically,
   fetchPlanDetail,
+  fetchPlanForSchedule,
   fetchViewerIsAdultPerson,
   importPlanContents,
   setPlanPositionNeeds,
@@ -349,7 +350,7 @@ plansRouter.delete('/:id/items', requireCapability('plans.edit'), validateQuery(
 /** F11: planned item times for one service time — derived, never stored. */
 plansRouter.get('/:id/schedule', validateQuery(planScheduleQuerySchema), async (req, res) => {
   const { time_id } = parsedQuery<PlanScheduleQuery>(res);
-  const plan = await fetchPlanDetail(req.db, req.orgId, param(req, 'id'));
+  const plan = await fetchPlanForSchedule(req.db, req.orgId, param(req, 'id'));
   res.json(planScheduleFor(plan, time_id));
 });
 

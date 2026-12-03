@@ -216,12 +216,15 @@ const ChartEditor = ({ song, arrangement, title }: ChartEditorProps) => {
 
   // One document for both the preview and the PDF: the draft, in the key and
   // notation it is being read in, transposed once by the shared renderer.
+  const hasChart = form.source.trim() !== '';
   const doc = useMemo(
     () => chartDocumentFrom({ values: { ...form, title: song.title }, song, view, untitledTitle: t('chartEditor.untitledSong'), locale }),
     [form, song, view, t, locale],
   );
-  const preview = useMemo(() => parseChordPro(doc.chordpro), [doc]);
-  const hasChart = form.source.trim() !== '';
+  const preview = useMemo(
+    () => (mode === 'preview' && hasChart ? parseChordPro(doc.chordpro) : null),
+    [doc, hasChart, mode],
+  );
 
   const save = useMutation({
     mutationFn: (): Promise<ArrangementRow> =>
@@ -459,7 +462,7 @@ const ChartEditor = ({ song, arrangement, title }: ChartEditorProps) => {
                 ))}
               </View>
             ) : null}
-            {hasChart ? (
+            {preview ? (
               <ChordChart chart={preview} />
             ) : (
               <Card>

@@ -148,7 +148,9 @@ const loadPeoplePage = async (
 
   const kept: PageRow[] = [];
   const members: ActiveMemberRow[] = [];
+  const pending: Array<{ person_id: string }> = [];
   let exhausted = false;
+  const now = new Date().toISOString();
   while (kept.length < query.limit && !exhausted) {
     const need = query.limit - kept.length;
     const fetched = await loadBase(caller, query, after, need + 1);
@@ -158,37 +160,48 @@ const loadPeoplePage = async (
     if (last) after = { sort_name: last.sort_name, id: last.id };
 
     const profileIds = slice.map((row) => row.profile_id).filter((id): id is string => id !== null);
-    const slicedMembers = profileIds.length
-      ? await toActiveMembers(
-          caller,
-          (await unwrap(
+    const standaloneIds = slice.filter((row) => row.profile_id === null).map((row) => row.id);
+    const [rawMembers, contacts, slicePending] = await Promise.all([
+      profileIds.length
+        ? (unwrap(
             raw(caller.db)
               .from('organization_members')
               .select(`role, status, profile:profiles(${PUBLIC_PROFILE_COLUMNS})`)
               .eq('organization_id', caller.orgId)
               .neq('status', 'inactive')
               .in('user_id', profileIds),
-          )) as unknown as MemberWithPublicProfile[],
-        )
-      : [];
+          ) as Promise<MemberWithPublicProfile[] | null>)
+        : Promise.resolve([]),
+      profileIds.length ? contactsFor(caller.db, caller.orgId, profileIds) : Promise.resolve(new Map()),
+      standaloneIds.length
+        ? unwrap(
+            caller.db
+              .from('person_invitations')
+              .select('person_id')
+              .eq('organization_id', caller.orgId)
+              .in('person_id', standaloneIds)
+              .is('accepted_at', null)
+              .is('revoked_at', null)
+              .gt('expires_at', now),
+          )
+        : Promise.resolve([]),
+    ]);
+    const slicedMembers: ActiveMemberRow[] = (rawMembers ?? [])
+      .filter((member) => member.profile)
+      .map((member) => ({
+        ...member,
+        profile: {
+          ...member.profile,
+          ...(caller.canReadPrivate || member.profile.id === caller.userId
+            ? contacts.get(member.profile.id) ?? NO_CONTACT
+            : NO_CONTACT),
+        },
+      }));
     const memberIds = new Set(slicedMembers.map((member) => member.profile.id));
     members.push(...slicedMembers);
     kept.push(...slice.filter((row) => row.profile_id === null || memberIds.has(row.profile_id)));
+    if (slicePending?.length) pending.push(...slicePending);
   }
-
-  const standaloneIds = kept.filter((row) => row.profile_id === null).map((row) => row.id);
-  const pending = standaloneIds.length
-    ? (await unwrap(
-        caller.db
-          .from('person_invitations')
-          .select('person_id')
-          .eq('organization_id', caller.orgId)
-          .in('person_id', standaloneIds)
-          .is('accepted_at', null)
-          .is('revoked_at', null)
-          .gt('expires_at', new Date().toISOString()),
-      )) ?? []
-    : [];
 
   const order = new Map(kept.map((row, index) => [row.id, index]));
   const items: RosterPerson[] = mergeRoster(members, kept, pending, true).sort(

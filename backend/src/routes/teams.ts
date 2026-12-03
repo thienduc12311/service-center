@@ -135,31 +135,34 @@ const rosterPeople = async (req: Request, teamId?: string): Promise<RosterPeople
   return toRosterPeople(rows);
 };
 
-const shapeTeams = async (req: Request, teams: RawTeam[]): Promise<TeamWithPositions[]> => {
-  const [memberships, roles, people] = await Promise.all([orgMemberships(req), orgRoleMap(req), rosterPeople(req)]);
-  return teams.map((team) => shapeTeam(team, memberships.get(String(team.id)) ?? [], roles, people));
-};
-
 /** One team: only its members' roles and roster rows, never the whole organization's. */
 const loadTeam = async (req: Request, id: string): Promise<TeamWithPositions> => {
-  const team = (await unwrap(
-    raw(req.db).from('teams').select(TEAM_SELECT).eq('id', id).eq('organization_id', req.orgId).maybeSingle(),
-  )) as RawTeam | null;
+  const [team, memberships, people] = await Promise.all([
+    unwrap(
+      raw(req.db).from('teams').select(TEAM_SELECT).eq('id', id).eq('organization_id', req.orgId).maybeSingle(),
+    ) as Promise<RawTeam | null>,
+    teamMemberships(req, id),
+    rosterPeople(req, id),
+  ]);
   if (!team) throw HttpError.notFound('Team not found');
-  const memberships = await teamMemberships(req, id);
   const userIds = memberships.flatMap((m) => (m.user_id ? [m.user_id] : []));
-  const [roles, people] = await Promise.all([roleMapFor(req, userIds), rosterPeople(req, id)]);
+  const roles = userIds.length ? await roleMapFor(req, userIds) : new Map();
   return shapeTeam(team, memberships, roles, people);
 };
 
 teamsRouter.get('/', async (req, res) => {
-  const teams = await fetchAllPages(
-    async (from, to) =>
-      (await unwrap(
-        raw(req.db).from('teams').select(TEAM_SELECT).eq('organization_id', req.orgId).order('sort_order').order('id').range(from, to),
-      )) as RawTeam[] | null,
-  );
-  res.json(await shapeTeams(req, teams));
+  const [teams, memberships, roles, people] = await Promise.all([
+    fetchAllPages(
+      async (from, to) =>
+        (await unwrap(
+          raw(req.db).from('teams').select(TEAM_SELECT).eq('organization_id', req.orgId).order('sort_order').order('id').range(from, to),
+        )) as RawTeam[] | null,
+    ),
+    orgMemberships(req),
+    orgRoleMap(req),
+    rosterPeople(req),
+  ]);
+  res.json(teams.map((team) => shapeTeam(team, memberships.get(String(team.id)) ?? [], roles, people)));
 });
 
 teamsRouter.get('/:id', async (req, res) => {
@@ -349,11 +352,18 @@ teamsRouter.get('/:id/policies', async (req, res) => {
   res.json(await loadPolicies(req, param(req, 'id')));
 });
 
+const assertTeamExists = async (req: Request, teamId: string): Promise<void> => {
+  const team = await unwrap(
+    req.db.from('teams').select('id').eq('id', teamId).eq('organization_id', req.orgId).maybeSingle(),
+  );
+  if (!team) throw HttpError.notFound('Team not found');
+};
+
 /** People carrying any of these tags become candidates; computed on read. */
 teamsRouter.put('/:id/tag-rules', requireCapability('teams.manage'), validateBody(teamTagRulesSchema), async (req, res) => {
   const teamId = param(req, 'id');
   const tags = [...new Set((req.body as TeamTagRulesInput).tags.map((tag) => tag.toLowerCase()))];
-  await loadPolicies(req, teamId);
+  await assertTeamExists(req, teamId);
   await unwrap(req.db.from('team_tag_rules').delete().eq('team_id', teamId));
   if (tags.length) {
     await unwrap(
@@ -371,7 +381,7 @@ teamsRouter.put('/:id/tag-rules', requireCapability('teams.manage'), validateBod
 teamsRouter.put('/:id/related-teams', requireCapability('teams.manage'), validateBody(relatedTeamsSchema), async (req, res) => {
   const teamId = param(req, 'id');
   const viewers = [...new Set((req.body as RelatedTeamsInput).team_ids)].filter((id) => id !== teamId);
-  await loadPolicies(req, teamId);
+  await assertTeamExists(req, teamId);
   await unwrap(req.db.from('team_related_visibility').delete().eq('related_team_id', teamId));
   if (viewers.length) {
     await unwrap(

@@ -99,10 +99,17 @@ const recordPreferenceOverrides = async (
     byTeam.set(row.team_id, (byTeam.get(row.team_id) ?? new Set()).add(row.person_id));
   }
   const ctx = { db: req.db, orgId: req.orgId, userId: req.auth.userId, access: req.access };
+  const teamEntries = [...byTeam.entries()];
+  const teamWarningBatches = await Promise.all(
+    teamEntries.map(([teamId, people]) =>
+      preferenceWarnings(ctx, { plan_id: planId, team_id: teamId, person_ids: [...people] }),
+    ),
+  );
   const warnings: PreferenceWarning[] = [];
   const overrides: Array<{ organization_id: string; assignment_id: string; warning_codes: string[]; reason: string | null }> = [];
-  for (const [teamId, people] of byTeam) {
-    const teamWarnings = await preferenceWarnings(ctx, { plan_id: planId, team_id: teamId, person_ids: [...people] });
+  for (let i = 0; i < teamEntries.length; i++) {
+    const [teamId] = teamEntries[i]!;
+    const teamWarnings = teamWarningBatches[i] ?? [];
     warnings.push(...teamWarnings);
     for (const row of created.filter((r) => r.team_id === teamId)) {
       const codes = [...new Set(teamWarnings.filter((w) => w.person_id === row.person_id).map((w) => w.code))];
@@ -494,12 +501,14 @@ scheduleRouter.get('/mine', validateQuery(myScheduleQuerySchema), async (req, re
     return (await unwrap(query.order('id').range(pageFrom, pageTo))) as Array<Record<string, unknown>> | null;
   });
   const assignmentIds = rows.map((row) => String(row.id));
-  const [attendance, timeResponses] = assignmentIds.length
+  const declinedIds = rows.filter((row) => row.status === 'declined').map((row) => String(row.id));
+  const [attendance, timeResponses, reasons] = assignmentIds.length
     ? await Promise.all([
         attendanceFor(req.db, assignmentIds),
         timeResponsesFor(req.db, assignmentIds),
+        latestDeclineReasons(req.db, declinedIds),
       ])
-    : [new Map<string, AttendanceInterval[]>(), []];
+    : [new Map<string, AttendanceInterval[]>(), [], new Map<string, string | null>()];
 
   const entries: MyScheduleEntry[] = rows
     .map((row) => {
@@ -513,7 +522,7 @@ scheduleRouter.get('/mine', validateQuery(myScheduleQuerySchema), async (req, re
       const covered = attendance.get(assignmentId) ?? [];
       return {
         assignment,
-        response_note: null,
+        response_note: assignment.status === 'declined' ? (reasons.get(assignmentId) ?? null) : null,
         plan: planFields,
         team,
         position,
@@ -527,12 +536,6 @@ scheduleRouter.get('/mine', validateQuery(myScheduleQuerySchema), async (req, re
       (a, b) =>
         new Date(a.plan.service_date).getTime() - new Date(b.plan.service_date).getTime(),
     );
-
-  // Only a declined position shows its reason; an earlier decline that a
-  // scheduler has since re-requested is history, not the current answer.
-  const declined = entries.filter((entry) => entry.assignment.status === 'declined');
-  const reasons = await latestDeclineReasons(req.db, declined.map((entry) => entry.assignment.id));
-  for (const entry of declined) entry.response_note = reasons.get(entry.assignment.id) ?? null;
 
   res.json(entries);
 });

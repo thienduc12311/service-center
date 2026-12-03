@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { planStatusSchema, type ListPlansRequest, type PlanStatus } from '@service-center/shared';
 import { api } from '../lib/api';
-import { usePlanPages, useServiceTypes, useInvalidateOrg } from '../hooks/queries';
+import { roundedNowIso, useInvalidatePlans, usePlanPages, useServiceTypes } from '../hooks/queries';
 import { useUrlEnum, useUrlSearch, useUrlString } from '../hooks/useUrlState';
 import { groupBy, localMonthKey } from '../lib/grouping';
 import { useFormatters } from '../i18n';
@@ -53,7 +53,7 @@ export const PlansPage = () => {
   const canManage = canAnywhere('plans.edit');
   const canSchedule = canAnywhere('scheduling.manage');
   const navigate = useNavigate();
-  const invalidate = useInvalidateOrg();
+  const invalidate = useInvalidatePlans();
   const format = useFormatters();
   const serviceTypes = useServiceTypes();
   const [status, setStatus] = useUrlEnum<StatusFilter>('status', STATUS_FILTERS, '');
@@ -63,7 +63,7 @@ export const PlansPage = () => {
   const search = useUrlSearch('q');
   const showPast = planWindow === 'past';
   const [creating, setCreating] = useState(false);
-  const [openedAt] = useState(() => new Date().toISOString());
+  const [openedAt] = useState(roundedNowIso);
 
   // Past is bounded to plans before the page was opened (W2-PLANS-D10).
   const listQuery: Omit<ListPlansRequest, 'page'> = {

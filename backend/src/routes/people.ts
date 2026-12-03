@@ -51,45 +51,45 @@ const canReadPrivate = (req: Request): boolean =>
 
 /** A profile with whatever contact details the caller may see. */
 const profileWithContact = async (req: Request, profileId: string): Promise<ProfileRow | null> => {
-  const profile = (await unwrap(
-    raw(req.db).from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', profileId).maybeSingle(),
-  )) as PublicProfileRow | null;
+  const [profile, contacts] = await Promise.all([
+    unwrap(
+      raw(req.db).from('profiles').select(PUBLIC_PROFILE_COLUMNS).eq('id', profileId).maybeSingle(),
+    ) as Promise<PublicProfileRow | null>,
+    contactsFor(req.db, req.orgId, [profileId]),
+  ]);
   if (!profile) return null;
-  const contacts = await contactsFor(req.db, req.orgId, [profileId]);
   return { ...profile, ...(contacts.get(profileId) ?? NO_CONTACT) };
 };
 
 /** Loads the profile + membership (when linked) and any pending invitation for one person. */
 const loadPersonDetail = async (req: Request, selected: PersonSelectableRow): Promise<PersonDetail> => {
-  let profile: ProfileRow | null = null;
-  let membership: Pick<OrganizationMemberRow, 'role' | 'status'> | null = null;
+  const profileId = selected.profile_id;
   // Not selectable by API roles; the database returns it to owners/admins only.
-  const medicalNote = await unwrap(req.db.rpc('person_medical_note', { p_person: selected.id }));
-  const person: PersonRow = { ...selected, medical_note: medicalNote ?? null };
-
-  if (person.profile_id) {
-    profile = await profileWithContact(req, person.profile_id);
-    membership = await unwrap(
+  const [medicalNote, profile, membership, pendingInvitation] = await Promise.all([
+    unwrap(req.db.rpc('person_medical_note', { p_person: selected.id })),
+    profileId ? profileWithContact(req, profileId) : Promise.resolve(null),
+    profileId
+      ? unwrap(
+          req.db
+            .from('organization_members')
+            .select('role, status')
+            .eq('organization_id', req.orgId)
+            .eq('user_id', profileId)
+            .maybeSingle(),
+        )
+      : Promise.resolve(null),
+    unwrap(
       req.db
-        .from('organization_members')
-        .select('role, status')
-        .eq('organization_id', req.orgId)
-        .eq('user_id', person.profile_id)
+        .from('person_invitations')
+        .select('id, email, role, expires_at')
+        .eq('person_id', selected.id)
+        .is('accepted_at', null)
+        .is('revoked_at', null)
+        .gt('expires_at', new Date().toISOString())
         .maybeSingle(),
-    );
-  }
-
-  const pendingInvitation = await unwrap(
-    req.db
-      .from('person_invitations')
-      .select('id, email, role, expires_at')
-      .eq('person_id', person.id)
-      .is('accepted_at', null)
-      .is('revoked_at', null)
-      .gt('expires_at', new Date().toISOString())
-      .maybeSingle(),
-  );
-
+    ),
+  ]);
+  const person: PersonRow = { ...selected, medical_note: medicalNote ?? null };
   return toPersonDetail(person, profile, membership, pendingInvitation, !isAdmin(req.orgRole));
 };
 
@@ -107,51 +107,50 @@ const callerOf = (req: Request): PeoplePageCaller => ({
  */
 peopleRouter.get('/', validateQuery(listPeopleQuerySchema), async (req, res) => {
   const { include_archived } = parsedQuery<ListPeopleQuery>(res);
-  const rawMembers = await fetchAllPages(
-    async (from, to) =>
-      (await unwrap(
-        raw(req.db)
-          .from('organization_members')
-          .select(`role, status, profile:profiles(${PUBLIC_PROFILE_COLUMNS})`)
+  const now = new Date().toISOString();
+  const [members, people, pendingInvitations] = await Promise.all([
+    fetchAllPages(
+      async (from, to) =>
+        (await unwrap(
+          raw(req.db)
+            .from('organization_members')
+            .select(`role, status, profile:profiles(${PUBLIC_PROFILE_COLUMNS})`)
+            .eq('organization_id', req.orgId)
+            .neq('status', 'inactive')
+            .order('id')
+            .range(from, to),
+        )) as unknown as MemberWithPublicProfile[] | null,
+    ).then((rawMembers) => toActiveMembers(callerOf(req), rawMembers)),
+    canReadPrivate(req)
+      ? fetchAllPages(
+          async (from, to) =>
+            (await unwrap(
+              raw(req.db).from('people').select(PERSON_COLUMNS).eq('organization_id', req.orgId).order('id').range(from, to),
+            )) as unknown as RosterPersonRecord[] | null,
+        )
+      : fetchAllPages(async (from, to) =>
+          unwrap(req.db.from('people_directory').select('*').eq('organization_id', req.orgId).order('id').range(from, to)),
+        ).then((rows) =>
+          rows.map((row) => ({
+            ...row,
+            email: null,
+            phone: null,
+          })),
+        ),
+    fetchAllPages(async (from, to) =>
+      unwrap(
+        req.db
+          .from('person_invitations')
+          .select('person_id')
           .eq('organization_id', req.orgId)
-          .neq('status', 'inactive')
+          .is('accepted_at', null)
+          .is('revoked_at', null)
+          .gt('expires_at', now)
           .order('id')
           .range(from, to),
-      )) as unknown as MemberWithPublicProfile[] | null,
-  );
-  const members = await toActiveMembers(callerOf(req), rawMembers);
-
-  const people: RosterPersonRecord[] = canReadPrivate(req)
-    ? await fetchAllPages(
-        async (from, to) =>
-          (await unwrap(
-            raw(req.db).from('people').select(PERSON_COLUMNS).eq('organization_id', req.orgId).order('id').range(from, to),
-          )) as unknown as RosterPersonRecord[] | null,
-      )
-    : (
-        await fetchAllPages(async (from, to) =>
-          unwrap(req.db.from('people_directory').select('*').eq('organization_id', req.orgId).order('id').range(from, to)),
-        )
-      ).map((row) => ({
-        ...row,
-        email: null,
-        phone: null,
-      }));
-
-  const now = new Date().toISOString();
-  const pendingInvitations = await fetchAllPages(async (from, to) =>
-    unwrap(
-      req.db
-        .from('person_invitations')
-        .select('person_id')
-        .eq('organization_id', req.orgId)
-        .is('accepted_at', null)
-        .is('revoked_at', null)
-        .gt('expires_at', now)
-        .order('id')
-        .range(from, to),
+      ),
     ),
-  );
+  ]);
 
   res.json(mergeRoster(members, people, pendingInvitations, include_archived));
 });

@@ -575,7 +575,11 @@ export interface RequestScope {
 }
 
 export class ServiceCenterApi {
-  constructor(private readonly options: ApiClientOptions) {}
+  private readonly baseUrl: string;
+
+  constructor(private readonly options: ApiClientOptions) {
+    this.baseUrl = options.baseUrl.replace(/\/$/, '');
+  }
 
   private async request<T>(
     method: string,
@@ -601,7 +605,7 @@ export class ServiceCenterApi {
     if (orgId) headers['X-Organization-Id'] = orgId;
 
     const response = await fetchImpl(
-      `${this.options.baseUrl.replace(/\/$/, '')}${path}${buildQuery(query)}`,
+      `${this.baseUrl}${path}${buildQuery(query)}`,
       { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
     );
 
@@ -635,7 +639,7 @@ export class ServiceCenterApi {
     const headers: Record<string, string> = { Accept: 'text/csv' };
     if (context.accessToken) headers.Authorization = `Bearer ${context.accessToken}`;
     if (context.organizationId) headers['X-Organization-Id'] = context.organizationId;
-    const response = await fetchImpl(`${this.options.baseUrl.replace(/\/$/, '')}${path}${buildQuery(query)}`, {
+    const response = await fetchImpl(`${this.baseUrl}${path}${buildQuery(query)}`, {
       method: 'GET',
       headers,
     });
