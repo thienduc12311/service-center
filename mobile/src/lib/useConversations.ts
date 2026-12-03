@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   CONVERSATION_LIST_POLL_MS,
@@ -28,8 +29,15 @@ export const useConversations = () => {
     staleTime: 0,
     refetchInterval: visible ? CONVERSATION_LIST_POLL_MS : false,
   });
-  const loaded = query.data ? flattenConversationPages(query.data.pages) : undefined;
+  const loaded = useMemo(
+    () => (query.data ? flattenConversationPages(query.data.pages) : undefined),
+    [query.data],
+  );
   const data = conversationAccess(query.error) === 'unavailable' ? undefined : loaded;
-  useBroadcastRefresh('conversation', data?.slice(0, CONVERSATION_LIST_TOPIC_LIMIT).map((conversation) => conversation.id) ?? [], visible, { queryKey, exact: true });
+  const topicIds = useMemo(
+    () => data?.slice(0, CONVERSATION_LIST_TOPIC_LIMIT).map((conversation) => conversation.id) ?? [],
+    [data],
+  );
+  useBroadcastRefresh('conversation', topicIds, visible, { queryKey, exact: true });
   return { ...query, data };
 };

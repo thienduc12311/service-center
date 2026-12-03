@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { renderLineAsText, styledLyricRuns, type ChordProLine, type ChordProSong } from '@service-center/shared';
 import type { Theme } from '../lib/theme';
@@ -12,7 +13,7 @@ export interface ChordChartLyricsProps {
 }
 
 /** A line's words as nested runs, so `<b>`, `<i>` and `<u>` formatting shows. */
-const ChordChartLyrics = ({ line }: ChordChartLyricsProps) => {
+const ChordChartLyrics = memo(({ line }: ChordChartLyricsProps) => {
   if (!line.lyrics) return <>{' '}</>;
   if (!line.marks) return <>{line.lyrics}</>;
   return (
@@ -31,14 +32,14 @@ const ChordChartLyrics = ({ line }: ChordChartLyricsProps) => {
       ))}
     </>
   );
-};
+});
 
 /**
  * A chord sheet reads like a typewritten document, so it is set in the
  * monospace face on an inset paper ground, scrolling sideways rather than
  * wrapping — a wrapped chord line is a wrong chord line.
  */
-export const ChordChart = ({ chart }: ChordChartProps) => {
+export const ChordChart = memo(({ chart }: ChordChartProps) => {
   const styles = useThemedStyles(makeStyles);
 
   return (
@@ -76,7 +77,7 @@ export const ChordChart = ({ chart }: ChordChartProps) => {
       </View>
     </ScrollView>
   );
-};
+});
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({

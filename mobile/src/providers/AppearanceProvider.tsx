@@ -15,6 +15,10 @@ export interface AppearanceContextValue {
 /** A storage read slower than this draws the system scheme rather than holding the splash. */
 const RESTORE_TIMEOUT_MS = 1500;
 
+// Start reading the saved appearance at module load so AsyncStorage I/O
+// overlaps with React tree initialization instead of waiting for mount.
+const initialAppearanceLoad: Promise<AppearanceMode> = loadAppearanceMode();
+
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 /**
@@ -37,21 +41,24 @@ export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<AppearanceMode>((_, reject) => {
-      setTimeout(() => reject(new Error('timed out')), RESTORE_TIMEOUT_MS);
+      timer = setTimeout(() => reject(new Error('timed out')), RESTORE_TIMEOUT_MS);
     });
-    Promise.race([loadAppearanceMode(), timeout])
+    Promise.race([initialAppearanceLoad, timeout])
       .catch((error: unknown) => {
         console.warn('[appearance] could not read the saved choice; following the system', error);
         return 'system' as const;
       })
       .then((stored) => {
+        if (timer !== undefined) clearTimeout(timer);
         if (!active) return;
         applyToOs(stored);
         setModeState(stored);
       });
     return () => {
       active = false;
+      if (timer !== undefined) clearTimeout(timer);
     };
   }, []);
 
@@ -65,9 +72,10 @@ export const AppearanceProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  const resolved = mode ? resolveAppearance(mode, system) : null;
   const value = useMemo<AppearanceContextValue | null>(
-    () => (mode ? { mode, resolved: resolveAppearance(mode, system), saveFailed, setMode } : null),
-    [mode, system, saveFailed, setMode],
+    () => (mode && resolved ? { mode, resolved, saveFailed, setMode } : null),
+    [mode, resolved, saveFailed, setMode],
   );
 
   if (!value) return null;

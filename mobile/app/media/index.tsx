@@ -1,17 +1,48 @@
-import { useEffect, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet, Switch, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { FlatList, RefreshControl, StyleSheet, Switch, Text, View, type ListRenderItemInfo } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { MediaSummary } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { mediaListRequest, mediaSummaryLine } from '../../src/lib/media-library';
 import { useAuth } from '../../src/providers/AuthProvider';
 import { useFormatters } from '../../src/i18n/useFormatters';
 import { EmptyState, ErrorNotice, Field, ListRow, Loading, Screen, ScreenHeader, Tag, screenPadding } from '../../src/components/ui';
 import type { Theme } from '../../src/lib/theme';
 import { useTheme, useThemedStyles } from '../../src/lib/useTheme';
+
+const mediaKeyExtractor = (row: MediaSummary): string => row.id;
+
+interface MediaRowProps {
+  item: MediaSummary;
+  divided: boolean;
+  onOpen: (id: string) => void;
+}
+
+const MediaRow = memo(({ item, divided, onOpen }: MediaRowProps) => {
+  const { t } = useTranslation('media');
+  const formatters = useFormatters();
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const summary = mediaSummaryLine(item);
+  const handlePress = useCallback(() => onOpen(item.id), [item.id, onOpen]);
+  return (
+    <ListRow divided={divided} showChevron onPress={handlePress}>
+      <View style={styles.row}>
+        <Text style={styles.title}>{item.title}</Text>
+        {summary ? <Text style={styles.muted}>{summary}</Text> : null}
+        <Text style={styles.muted}>
+          {t('library.columns.lastUsed')}: {item.last_used_on ? formatters.calendarDate(item.last_used_on, 'medium') : t('library.never')}
+          {item.usage_count > 0 ? ` · ${t('library.usageCount', { count: item.usage_count })}` : ''}
+        </Text>
+        {item.is_archived ? <Tag label={t('files.archived')} accent={theme.accent.yellow} /> : null}
+      </View>
+    </ListRow>
+  );
+});
 
 /** How long typing has to pause before the search is sent. */
 const SEARCH_DELAY_MS = 300;
@@ -43,27 +74,21 @@ export default function MediaLibraryScreen() {
     enabled: Boolean(queryScope),
   });
   const rows = list.data?.media ?? [];
-
-  const renderRow = ({ item, index }: { item: MediaSummary; index: number }) => (
-    <ListRow divided={index > 0} showChevron onPress={() => router.push({ pathname: '/media/[id]', params: { id: item.id } })}>
-      <View style={styles.row}>
-        <Text style={styles.title}>{item.title}</Text>
-        {mediaSummaryLine(item) ? <Text style={styles.muted}>{mediaSummaryLine(item)}</Text> : null}
-        <Text style={styles.muted}>
-          {t('library.columns.lastUsed')}: {item.last_used_on ? formatters.calendarDate(item.last_used_on, 'medium') : t('library.never')}
-          {item.usage_count > 0 ? ` · ${t('library.usageCount', { count: item.usage_count })}` : ''}
-        </Text>
-        {item.is_archived ? <Tag label={t('files.archived')} accent={theme.accent.yellow} /> : null}
-      </View>
-    </ListRow>
+  const openMedia = useCallback((id: string) => router.push({ pathname: '/media/[id]', params: { id } }), [router]);
+  const renderRow = useCallback(
+    ({ item, index }: ListRenderItemInfo<MediaSummary>) => (
+      <MediaRow item={item} divided={index > 0} onOpen={openMedia} />
+    ),
+    [openMedia],
   );
 
   return (
     <Screen>
       <Stack.Screen options={{ title: t('library.title') }} />
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={rows}
-        keyExtractor={(row) => row.id}
+        keyExtractor={mediaKeyExtractor}
         renderItem={renderRow}
         contentContainerStyle={screenPadding(theme)}
         keyboardShouldPersistTaps="handled"

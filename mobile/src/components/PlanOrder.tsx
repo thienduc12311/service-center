@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
@@ -92,17 +92,23 @@ export const PlanOrder = ({
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [movingIndex, setMovingIndex] = useState<number | null>(null);
-  const clock = (instant: string): string => format.time(instant, { timeZone });
+  const clock = useCallback((instant: string): string => format.time(instant, { timeZone }), [format, timeZone]);
   // "Only 9am" for an item limited to some service times (none limited: every time).
-  const timeLabels = new Map(serviceTimes.map((time) => [time.id, time.name ?? clock(time.starts_at)]));
-  const onlyTimesFor = (item: PlanItemDetail): string | null => {
+  const timeLabels = useMemo(
+    () => new Map(serviceTimes.map((time) => [time.id, time.name ?? clock(time.starts_at)])),
+    [clock, serviceTimes],
+  );
+  const onlyTimesFor = useCallback((item: PlanItemDetail): string | null => {
     const labels = (item.item_times ?? []).flatMap((time) => timeLabels.get(time.plan_time_id) ?? []);
     return labels.length > 0 ? labels.join(', ') : null;
-  };
-  const slots = new Map(schedule.items.map((slot) => [slot.item_id, slot]));
-  const overrun = schedule.warnings.find((warning) => warning.code === 'runs_over');
-  const misplaced = new Set(schedule.warnings.flatMap((warning) => (warning.code === 'segment_out_of_order' && warning.item_id ? [warning.item_id] : [])));
-  const words: LeaderWords = {
+  }, [timeLabels]);
+  const slots = useMemo(() => new Map(schedule.items.map((slot) => [slot.item_id, slot])), [schedule.items]);
+  const overrun = useMemo(() => schedule.warnings.find((warning) => warning.code === 'runs_over'), [schedule.warnings]);
+  const misplaced = useMemo(
+    () => new Set(schedule.warnings.flatMap((warning) => (warning.code === 'segment_out_of_order' && warning.item_id ? [warning.item_id] : []))),
+    [schedule.warnings],
+  );
+  const words = useMemo<LeaderWords>(() => ({
     someoneOnRoster: t('leader.someoneOnRoster'),
     position: t('leader.position'),
     someone: t('common:fallback.someone'),
@@ -110,11 +116,14 @@ export const PlanOrder = ({
     holders: (position, names) => t('leader.holders', { position, names }),
     notYetAsked: (name) => t('leader.notYetAsked', { name }),
     list: format.list,
-  };
+  }), [format.list, t]);
 
   // Headers divide the order but aren't items in it, so they take no number.
-  const ordinals = new Map<string, number>();
-  for (const item of plan.items) if (item.item_type !== 'header') ordinals.set(item.id, ordinals.size + 1);
+  const ordinals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of plan.items) if (item.item_type !== 'header') map.set(item.id, map.size + 1);
+    return map;
+  }, [plan.items]);
 
   return (
     <View style={styles.wrap}>

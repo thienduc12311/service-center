@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, Text, View, type ListRenderItemInfo } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -19,6 +19,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../src/lib/api';
 import { queryKeys } from '../../src/lib/query-keys';
+import { VIRTUALIZED_LIST_PROPS } from '../../src/lib/list-performance';
 import { agendaDays, type AgendaDay } from '../../src/lib/calendar-sharing';
 import { useAuth } from '../../src/providers/AuthProvider';
 import {
@@ -74,8 +75,8 @@ export default function CalendarScreen() {
     () => ({ from: startOfMonth(cursor).toISOString(), to: endOfMonth(cursor).toISOString() }),
     [cursor],
   );
-  const calendarQuery = calendarQueryFor(filters, range);
-  const layersQuery = calendarLayersRequestFor(filters, range);
+  const calendarQuery = useMemo(() => calendarQueryFor(filters, range), [filters, range]);
+  const layersQuery = useMemo(() => calendarLayersRequestFor(filters, range), [filters, range]);
 
   const calendar = useQuery({
     queryKey: queryKeys.calendar(queryScope, calendarQuery),
@@ -100,15 +101,31 @@ export default function CalendarScreen() {
   );
   const canRunReports = canAnywhere('scheduling.manage');
 
-  const today = toISODate(new Date());
-  const eventCount = days.reduce((total, day) => total + day.events.length, 0);
+  const today = useMemo(() => toISODate(new Date()), []);
+  const eventCount = useMemo(() => days.reduce((total, day) => total + day.events.length, 0), [days]);
+  const openPlan = useCallback((planId: string) => router.push(`/plan/${planId}`), [router]);
+  const keyExtractor = useCallback((day: AgendaDay) => day.isoDate, []);
+  const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
+  const renderItem = useCallback(
+    ({ item, index }: ListRenderItemInfo<AgendaDay>) => (
+      <Reveal index={index}>
+        <AgendaDayCard
+          day={item}
+          past={item.isoDate < today}
+          onOpen={openPlan}
+        />
+      </Reveal>
+    ),
+    [openPlan, today],
+  );
 
   return (
     <Screen safeTop>
       <FlatList
+        {...VIRTUALIZED_LIST_PROPS}
         data={days}
-        keyExtractor={(day) => day.isoDate}
-        contentContainerStyle={[screenPadding(theme), styles.list]}
+        keyExtractor={keyExtractor}
+        contentContainerStyle={contentContainerStyle}
         ListHeaderComponent={
           <View style={styles.header}>
             <ScreenHeader
@@ -210,15 +227,7 @@ export default function CalendarScreen() {
             />
           )
         }
-        renderItem={({ item, index }) => (
-          <Reveal index={index}>
-            <AgendaDayCard
-              day={item}
-              past={item.isoDate < today}
-              onOpen={(planId) => router.push(`/plan/${planId}`)}
-            />
-          </Reveal>
-        )}
+        renderItem={renderItem}
       />
     </Screen>
   );
@@ -231,7 +240,7 @@ interface AgendaDayCardProps {
   onOpen: (planId: string) => void;
 }
 
-const AgendaDayCard = ({ day, past, onOpen }: AgendaDayCardProps) => {
+const AgendaDayCard = memo(({ day, past, onOpen }: AgendaDayCardProps) => {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { t } = useTranslation('common');
@@ -297,7 +306,7 @@ const AgendaDayCard = ({ day, past, onOpen }: AgendaDayCardProps) => {
       </View>
     </Card>
   );
-};
+});
 
 interface MetaItemProps {
   icon: IconName;

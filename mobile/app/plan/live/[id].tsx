@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -77,14 +77,18 @@ type ReasonConfirm = 'take_over' | 'discard';
 /** Wall-clock time with seconds ("9:41:07 AM"), as the website shows Live timing. */
 const useTimeOfDay = (): ((iso: string | null) => string) => {
   const { formatLocale } = useLanguage();
+  const formatter = useMemo(
+    () => new Intl.DateTimeFormat(formatLocale, { hour: 'numeric', minute: '2-digit', second: '2-digit' }),
+    [formatLocale],
+  );
   return useCallback(
     (iso: string | null) => {
       if (!iso) return '—';
       const date = new Date(iso);
       if (Number.isNaN(date.getTime())) return '—';
-      return new Intl.DateTimeFormat(formatLocale, { hour: 'numeric', minute: '2-digit', second: '2-digit' }).format(date);
+      return formatter.format(date);
     },
-    [formatLocale],
+    [formatter],
   );
 };
 
@@ -416,12 +420,15 @@ const RunPanel = ({ live }: RunPanelProps) => {
   const [confirm, setConfirm] = useState<ReasonConfirm | null>(null);
   const [reason, setReason] = useState('');
   const { state, view, control } = live;
-  if (!state || !view || !control) return null;
+  const run = state?.run;
+  const plannedStart = useMemo(() => {
+    if (!run) return new Map<string, string | null>();
+    const schedule = liveRunSchedule(run);
+    return new Map(schedule.items.map((slot) => [slot.item_id, slot.starts_at]));
+  }, [run]);
+  if (!state || !view || !control || !run) return null;
 
-  const { run } = state;
   const controls = liveControls({ state, view, control, connection: live.connection, busy: live.pending !== null });
-  const schedule = liveRunSchedule(run);
-  const plannedStart = new Map(schedule.items.map((slot) => [slot.item_id, slot.starts_at]));
   const active = run.status === 'live' || run.status === 'paused';
   const over = run.status === 'ended' || run.status === 'discarded';
   const finish = finishLine(view, t, timeOfDay);
@@ -746,13 +753,30 @@ const HistoryCard = ({ runId, revision }: HistoryCardProps) => {
     if (heldRevision !== undefined && heldRevision < revision) void refetch();
   }, [heldRevision, revision, refetch]);
 
-  if (history.isLoading) return <Loading label={t('live.history.loading')} />;
-  if (history.error || !history.data) return <ErrorNotice error={history.error} />;
-
   const data = history.data;
+  const { effective, correctionsByTransitionId } = useMemo(() => {
+    if (!data) {
+      return {
+        effective: new Map<number, number>(),
+        correctionsByTransitionId: new Map<number, typeof data extends undefined ? never : never[]>(),
+      };
+    }
+    const byId = new Map<number, typeof data.corrections>();
+    for (const c of data.corrections) {
+      const bucket = byId.get(c.transition_id);
+      if (bucket) bucket.push(c);
+      else byId.set(c.transition_id, [c]);
+    }
+    return {
+      effective: effectiveTransitionTimes(data.transitions, data.corrections),
+      correctionsByTransitionId: byId,
+    };
+  }, [data]);
+
+  if (history.isLoading) return <Loading label={t('live.history.loading')} />;
+  if (history.error || !data) return <ErrorNotice error={history.error} />;
+
   const { actuals } = data;
-  const effective = effectiveTransitionTimes(data.transitions, data.corrections);
-  const correctionsFor = (transitionId: number) => data.corrections.filter((c) => c.transition_id === transitionId);
 
   return (
     <Card>
@@ -818,7 +842,7 @@ const HistoryCard = ({ runId, revision }: HistoryCardProps) => {
             })}
           </Text>
           {transition.reason ? <Text style={styles.muted}>“{transition.reason}”</Text> : null}
-          {correctionsFor(transition.id).map((correction) => (
+          {(correctionsByTransitionId.get(transition.id) ?? []).map((correction) => (
             <Text key={correction.id} style={styles.muted}>
               {t('live.history.corrected', {
                 from: timeOfDay(correction.previous_at),

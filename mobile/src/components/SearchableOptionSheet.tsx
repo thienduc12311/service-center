@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { SectionList, StyleSheet, Text, View, type SectionListData, type SectionListRenderItemInfo } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   OPTION_CHIP_LIMIT,
@@ -11,6 +11,7 @@ import {
   type OptionSelectMode,
   type SearchableOption,
 } from '../lib/option-groups';
+import { VIRTUALIZED_LIST_PROPS } from '../lib/list-performance';
 import type { Theme } from '../lib/theme';
 import { useTheme, useThemedStyles } from '../lib/useTheme';
 import { BottomSheet } from './BottomSheet';
@@ -55,18 +56,45 @@ export const SearchableOptionSheet = ({
   const styles = useThemedStyles(makeStyles);
   const [query, setQuery] = useState('');
   const sections = useMemo(
-    () => optionSections(options, query, { leadingGroupKeys }),
-    [leadingGroupKeys, options, query],
+    () => (visible ? optionSections(options, query, { leadingGroupKeys }) : []),
+    [leadingGroupKeys, options, query, visible],
   );
+  const selectedSet = useMemo(() => new Set(selected), [selected]);
 
-  const close = () => {
+  const close = useCallback(() => {
     setQuery('');
     onClose();
-  };
-  const pick = (value: string) => {
-    onChange(nextSelection(mode, selected, value));
-    if (mode === 'single') close();
-  };
+  }, [onClose]);
+  const pick = useCallback(
+    (value: string) => {
+      onChange(nextSelection(mode, selected, value));
+      if (mode === 'single') close();
+    },
+    [close, mode, onChange, selected],
+  );
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: SectionListData<SearchableOption, OptionSection> }) =>
+      section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null,
+    [styles.sectionTitle],
+  );
+  const renderItem = useCallback(
+    ({ item, section }: SectionListRenderItemInfo<SearchableOption, OptionSection>) => (
+      <OptionRow
+        value={item.value}
+        label={section.title ? (item.groupedLabel ?? item.label) : item.label}
+        detail={item.detail ?? null}
+        mode={mode}
+        checked={selectedSet.has(item.value)}
+        onPick={pick}
+      />
+    ),
+    [mode, pick, selectedSet],
+  );
+  const optionKeyExtractor = useCallback((option: SearchableOption) => option.value, []);
+  const clearSelection = useCallback(() => {
+    onChange([]);
+    close();
+  }, [close, onChange]);
 
   return (
     <BottomSheet
@@ -85,29 +113,20 @@ export const SearchableOptionSheet = ({
     >
       <SearchField value={query} onChangeText={setQuery} placeholder={searchPlaceholder ?? t('optionPicker.search')} />
       <SectionList<SearchableOption, OptionSection>
+        {...VIRTUALIZED_LIST_PROPS}
         style={styles.flex}
         sections={sections}
-        keyExtractor={(option) => option.value}
+        keyExtractor={optionKeyExtractor}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         stickySectionHeadersEnabled
         ListHeaderComponent={
           mode === 'single' && emptyOptionLabel && !query.trim() ? (
-            <OptionRow label={emptyOptionLabel} mode={mode} checked={selected.length === 0} onPress={() => { onChange([]); close(); }} />
+            <OptionRow value="" label={emptyOptionLabel} mode={mode} checked={selected.length === 0} onPick={clearSelection} />
           ) : null
         }
-        renderSectionHeader={({ section }) =>
-          section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null
-        }
-        renderItem={({ item, section }) => (
-          <OptionRow
-            label={section.title ? (item.groupedLabel ?? item.label) : item.label}
-            detail={item.detail ?? null}
-            mode={mode}
-            checked={selected.includes(item.value)}
-            onPress={() => pick(item.value)}
-          />
-        )}
+        renderSectionHeader={renderSectionHeader}
+        renderItem={renderItem}
         ListEmptyComponent={<Text style={styles.empty}>{t('optionPicker.noMatches')}</Text>}
       />
     </BottomSheet>
@@ -115,23 +134,25 @@ export const SearchableOptionSheet = ({
 };
 
 interface OptionRowProps {
+  value: string;
   label: string;
   detail?: string | null;
   mode: OptionSelectMode;
   checked: boolean;
-  onPress: () => void;
+  onPick: (value: string) => void;
 }
 
 /** A 44 pt radio or checkbox row. */
-const OptionRow = ({ label, detail, mode, checked, onPress }: OptionRowProps) => {
+const OptionRow = memo(({ value, label, detail, mode, checked, onPick }: OptionRowProps) => {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const handlePress = useCallback(() => onPick(value), [onPick, value]);
   return (
     <PressableScale
       accessibilityRole={mode === 'multi' ? 'checkbox' : 'radio'}
       accessibilityState={mode === 'multi' ? { checked } : { selected: checked }}
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={handlePress}
       pressedOpacity={0.6}
       style={styles.row}
     >
@@ -144,7 +165,7 @@ const OptionRow = ({ label, detail, mode, checked, onPress }: OptionRowProps) =>
       </View>
     </PressableScale>
   );
-};
+});
 
 export interface SearchableOptionPickerProps {
   /** The sheet's title and the list's accessible name. */

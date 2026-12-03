@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { enableFreeze } from 'react-native-screens';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as SplashScreen from 'expo-splash-screen';
 import { ApiError, LocalizedError } from '@service-center/shared';
 import { AuthProvider, useAuth } from '../src/providers/AuthProvider';
@@ -19,7 +20,20 @@ import { useOfflinePackCleanup } from '../src/lib/useOfflinePack';
 import { useScheduleWidgetSync } from '../src/lib/useScheduleWidgetSync';
 import { fonts } from '../src/lib/theme';
 import { useTheme } from '../src/lib/useTheme';
-import '../global.css';
+
+// Freeze inactive stack screens and background tabs so they skip reconciliation.
+enableFreeze(true);
+
+// Wire React Query focus state to native AppState so backgrounded apps pause
+// polling intervals and foregrounding refetches stale queries automatically.
+if (Platform.OS !== 'web') {
+  focusManager.setEventListener((handleFocus) => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      handleFocus(state === 'active');
+    });
+    return () => subscription.remove();
+  });
+}
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -27,6 +41,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      gcTime: 5 * 60_000,
       retry: (failureCount, error) => {
         if (error instanceof ApiError && error.status < 500) return false;
         return failureCount < 2;
@@ -80,16 +95,33 @@ const OfflineFallback = ({ userId, onBack }: OfflineFallbackProps) => {
   );
 };
 
+/** Runs background sync hooks in an isolated leaf so their query updates never re-render RootNavigator. */
+const BackgroundEffects = () => {
+  useOfflinePackCleanup();
+  useScheduleWidgetSync();
+  return null;
+};
+
 /** Keeps the navigator and the session in sync in both directions. */
 const RootNavigator = () => {
   const { session, loading, ready, error, retry, generation } = useAuth();
   const [offlineOpen, setOfflineOpen] = useState(false);
-  useOfflinePackCleanup();
-  useScheduleWidgetSync();
   const segments = useSegments();
   const router = useRouter();
   const theme = useTheme();
   const { t } = useTranslation(['auth', 'common', 'settings', 'scheduling', 'reports', 'media']);
+
+  const screenOptions = useMemo(
+    () => ({
+      headerStyle: { backgroundColor: theme.color.surface },
+      headerShadowVisible: true,
+      headerTintColor: theme.color.brandText,
+      headerTitleStyle: { fontFamily: fonts.sansMedium, fontWeight: '600' as const, fontSize: 16, color: theme.color.ink },
+      headerBackTitle: t('common:actions.back'),
+      contentStyle: { backgroundColor: theme.color.canvas },
+    }),
+    [theme, t],
+  );
 
   useEffect(() => {
     if (loading) return;
@@ -126,14 +158,7 @@ const RootNavigator = () => {
   return (
     <Stack
       key={`session-${generation}`}
-      screenOptions={{
-        headerStyle: { backgroundColor: theme.color.surface },
-        headerShadowVisible: true,
-        headerTintColor: theme.color.brandText,
-        headerTitleStyle: { fontFamily: fonts.sansMedium, fontWeight: '600', fontSize: 16, color: theme.color.ink },
-        headerBackTitle: t('common:actions.back'),
-        contentStyle: { backgroundColor: theme.color.canvas },
-      }}
+      screenOptions={screenOptions}
     >
       <Stack.Screen name="(auth)/login" options={{ headerShown: false }} />
       <Stack.Screen name="accept-invite" options={{ headerShown: false }} />
@@ -169,6 +194,7 @@ export default function RootLayout() {
               <NotificationsProvider>
                 <NavigationIntentProvider>
                   <AppStatusBar />
+                  <BackgroundEffects />
                   <RootNavigator />
                 </NavigationIntentProvider>
               </NotificationsProvider>

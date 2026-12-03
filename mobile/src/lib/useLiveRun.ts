@@ -88,13 +88,6 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   const unanswered = useRef<{ input: LiveRunActionInput; command: LiveCommand } | null>(null);
   const [canRetry, setCanRetry] = useState(false);
 
-  useEffect(() => {
-    if (!visible) return undefined;
-    setLocalNow(Date.now());
-    const tick = setInterval(() => setLocalNow(Date.now()), TICK_MS);
-    return () => clearInterval(tick);
-  }, [visible]);
-
   const query = useQuery({
     queryKey,
     enabled: Boolean(queryScope && runId && visible),
@@ -112,6 +105,15 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
     refetchInterval: (q) => visible && !isLiveAccessLoss(q.state.error) ? LIVE_FALLBACK_POLL_MS : false,
     retry: (count, error) => !isLiveAccessLoss(error) && count < 2,
   });
+
+  const runStatus = query.data?.state.run.status;
+  const shouldTick = visible && (runStatus === 'live' || runStatus === 'paused');
+  useEffect(() => {
+    if (!shouldTick) return undefined;
+    setLocalNow(Date.now());
+    const tick = setInterval(() => setLocalNow(Date.now()), TICK_MS);
+    return () => clearInterval(tick);
+  }, [shouldTick]);
 
   const { refetch } = query;
   const revoked = isLiveAccessLoss(query.error) || (runId !== null && revokedRunId === runId);

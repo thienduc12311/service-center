@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
@@ -90,28 +90,46 @@ export const RehearsalView = ({ manifest, localSource, savedOffline, children, a
   const { t } = useTranslation(['plans', 'common']);
   const styles = useThemedStyles(makeStyles);
   const [state, controls] = useRehearsalPlayer(manifest, localSource);
+  const items = useMemo(
+    () => manifest.items.filter((item) => item.item_type !== 'header'),
+    [manifest.items],
+  );
+  const trackIndexByItemId = useMemo(() => {
+    const map = new Map<string, { track: RehearsalTrack; index: number }>();
+    state.tracks.forEach((candidate, index) => {
+      map.set(candidate.item_id, { track: candidate, index });
+    });
+    return map;
+  }, [state.tracks]);
+  const handlePlayTrack = useCallback(
+    (trackIndex: number) => {
+      if (trackIndex >= 0) controls.select(trackIndex);
+    },
+    [controls],
+  );
+  const handleChoose = controls.choose;
+
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Text accessibilityRole="header" style={styles.title}>{manifest.plan_title}</Text>
       {children}
       <PlayerCard state={state} controls={controls} items={manifest.items} />
       {afterPlayer}
-      {manifest.items
-        .filter((item) => item.item_type !== 'header')
-        .map((item) => (
+      {items.map((item) => {
+        const entry = trackIndexByItemId.get(item.item_id);
+        return (
           <RehearseItemCard
             key={item.item_id}
             item={item}
-            track={state.tracks.find((candidate) => candidate.item_id === item.item_id) ?? null}
+            track={entry?.track ?? null}
+            trackIndex={entry?.index ?? -1}
             current={state.track?.item_id === item.item_id}
             savedOffline={savedOffline}
-            onPlay={() => {
-              const at = state.tracks.findIndex((candidate) => candidate.item_id === item.item_id);
-              if (at >= 0) controls.select(at);
-            }}
-            onChoose={(fileId) => controls.choose(item.item_id, fileId)}
+            onPlayTrack={handlePlayTrack}
+            onChoose={handleChoose}
           />
-        ))}
+        );
+      })}
       {manifest.plan_materials.length ? (
         <Card>
           <Label>{t('rehearse.wholePlan')}</Label>
@@ -351,19 +369,25 @@ interface RehearseItemCardProps {
   item: RehearsalManifestItem;
   /** This item's stop in the player, if it has a playable material. */
   track: RehearsalTrack | null;
+  trackIndex: number;
   current: boolean;
   savedOffline?: (material: RehearsalMaterial) => boolean;
-  onPlay: () => void;
-  onChoose: (fileId: string) => void;
+  onPlayTrack: (trackIndex: number) => void;
+  onChoose: (itemId: string, fileId: string) => void;
 }
 
-const RehearseItemCard = ({ item, track, current, savedOffline, onPlay, onChoose }: RehearseItemCardProps) => {
+const RehearseItemCard = memo(({ item, track, trackIndex, current, savedOffline, onPlayTrack, onChoose }: RehearseItemCardProps) => {
   const { t } = useTranslation(['plans', 'common']);
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const [showChart, setShowChart] = useState(false);
   const chart = item.chart;
-  const playable = item.materials.filter(isPlayable);
+  const playable = useMemo(() => item.materials.filter(isPlayable), [item.materials]);
+  const parsedChart = useMemo(
+    () => (showChart && chart?.status === 'ready' && chart.chordpro ? parseChordPro(chart.chordpro) : null),
+    [chart?.chordpro, chart?.status, showChart],
+  );
+  const handlePlay = useCallback(() => onPlayTrack(trackIndex), [onPlayTrack, trackIndex]);
   return (
     <Card style={current ? styles.current : undefined}>
       <View style={styles.row}>
@@ -389,7 +413,7 @@ const RehearseItemCard = ({ item, track, current, savedOffline, onPlay, onChoose
           variant={current ? 'primary' : 'secondary'}
           title={current ? t('rehearse.restart') : t('rehearse.play')}
           accessibilityLabel={t('rehearse.playItem', { title: item.title })}
-          onPress={onPlay}
+          onPress={handlePlay}
         />
       ) : item.item_type === 'song' || item.media ? (
         <Text style={styles.muted}>{t('rehearse.noRecording')}</Text>
@@ -403,7 +427,7 @@ const RehearseItemCard = ({ item, track, current, savedOffline, onPlay, onChoose
                 key={material.file_id}
                 label={t('rehearse.recordingOption', { title: material.title, playback: t(`playback.${material.playback}`) })}
                 active={track?.material.file_id === material.file_id}
-                onPress={() => onChoose(material.file_id)}
+                onPress={() => onChoose(item.item_id, material.file_id)}
               />
             ))}
           </View>
@@ -419,7 +443,7 @@ const RehearseItemCard = ({ item, track, current, savedOffline, onPlay, onChoose
           <>
             <Button variant="quiet" title={showChart ? t('mobileRehearse.hideChart') : chart.key ? t('mobileRehearse.showChartIn', { key: chart.key }) : t('mobileRehearse.showChartOwnKey')} onPress={() => setShowChart((v) => !v)} />
             {/* Already in the service key: rendered as given, never transposed again. */}
-            {showChart ? <ChordChart chart={parseChordPro(chart.chordpro)} /> : null}
+            {parsedChart ? <ChordChart chart={parsedChart} /> : null}
           </>
         ) : (
           <Text style={styles.muted}>
@@ -451,7 +475,7 @@ const RehearseItemCard = ({ item, track, current, savedOffline, onPlay, onChoose
       ) : null}
     </Card>
   );
-};
+});
 
 interface MaterialRowProps {
   material: RehearsalMaterial;

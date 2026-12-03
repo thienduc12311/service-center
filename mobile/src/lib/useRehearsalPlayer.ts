@@ -376,36 +376,42 @@ export const useRehearsalPlayer = (
     [mode, player],
   );
 
-  const controls: NativeRehearsalPlayerControls = {
-    select: (next) => {
-      if (next < 0 || next >= tracks.length) return;
-      autoplay.current = true;
-      if (next === index && track) {
-        void load(track, true, null);
-        return;
-      }
-      setIndex(next);
-    },
-    next: () => move(1, 'user'),
-    previous: () => {
-      if (mode === 'audio' && previousAction(player.currentTime) === 'restart') {
-        seek(0);
-        return;
-      }
-      move(-1, 'user');
-    },
-    togglePlay,
-    skip: (direction) => seek(player.currentTime + direction * REHEARSAL_SKIP_SECONDS),
-    seek,
-    cycleRepeat: () => setRepeat(nextRepeatMode),
-    setRate,
-    choose: (itemId, fileId) => setChoices((current) => ({ ...current, [itemId]: fileId })),
-    retry: () => {
-      if (!track) return;
-      renewed.current = null;
-      void load(track, true, position || null);
-    },
-  };
+  const positionRef = useRef(position);
+  positionRef.current = position;
+
+  const controls = useMemo<NativeRehearsalPlayerControls>(
+    () => ({
+      select: (next) => {
+        if (next < 0 || next >= tracks.length) return;
+        autoplay.current = true;
+        if (next === index && track) {
+          void load(track, true, null);
+          return;
+        }
+        setIndex(next);
+      },
+      next: () => move(1, 'user'),
+      previous: () => {
+        if (mode === 'audio' && previousAction(player.currentTime) === 'restart') {
+          seek(0);
+          return;
+        }
+        move(-1, 'user');
+      },
+      togglePlay,
+      skip: (direction) => seek(player.currentTime + direction * REHEARSAL_SKIP_SECONDS),
+      seek,
+      cycleRepeat: () => setRepeat(nextRepeatMode),
+      setRate,
+      choose: (itemId, fileId) => setChoices((current) => ({ ...current, [itemId]: fileId })),
+      retry: () => {
+        if (!track) return;
+        renewed.current = null;
+        void load(track, true, positionRef.current || null);
+      },
+    }),
+    [index, load, mode, move, player, seek, togglePlay, track, tracks.length],
+  );
 
   return [{ tracks, index, track, mode, status, failure, repeat, rate, position, duration }, controls];
 };

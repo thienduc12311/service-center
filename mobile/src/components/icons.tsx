@@ -1,5 +1,5 @@
+import { memo, type ReactElement } from 'react';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
-import type { ReactElement } from 'react';
 import type { ColorValue } from 'react-native';
 
 /**
@@ -268,7 +268,7 @@ const paths: Record<IconName, (stroke: number) => ReactElement> = {
   ),
 };
 
-export const Icon = ({ name, size = 20, color, strokeWidth = 1.75 }: IconProps) => (
+export const Icon = memo(({ name, size = 20, color, strokeWidth = 1.75 }: IconProps) => (
   <Svg
     width={size}
     height={size}
@@ -280,4 +280,4 @@ export const Icon = ({ name, size = 20, color, strokeWidth = 1.75 }: IconProps) 
   >
     {paths[name](strokeWidth)}
   </Svg>
-);
+));
