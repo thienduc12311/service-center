@@ -9,6 +9,9 @@ const app = createApp();
 const server = app.listen(config.PORT, () => {
   console.info(`service-center api listening on http://localhost:${config.PORT} (${config.NODE_ENV})`);
 });
+// Keep idle sockets open longer than common 60s reverse-proxy / ALB timeouts.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 
 const shutdown = (signal: string) => () => {
   console.info(`\n${signal} received, shutting down`);

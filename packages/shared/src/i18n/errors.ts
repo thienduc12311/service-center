@@ -6,7 +6,7 @@
 
 import { ApiError } from '../lib/api-client.js';
 import { FALLBACK_LOCALE, type SupportedLocale } from './locales.js';
-import { englishResources } from './resources.js';
+import { englishResources } from './resources-en.js';
 import type { TranslatableMessage, TranslationKey } from './types.js';
 
 /** What to show for an error: a catalog message, or server text already written for people. */

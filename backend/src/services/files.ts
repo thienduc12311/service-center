@@ -29,7 +29,7 @@ import {
   type UpdateFileInput,
   type UpdateFileLinkUrlInput,
 } from '@service-center/shared';
-import { defaultArrangementsFor } from './plan-items.js';
+import { defaultArrangementIdsFor } from './plan-items.js';
 import { HttpError, fromPostgrestError } from '../lib/errors.js';
 import { raw, unwrap, type Db } from '../lib/supabase.js';
 import {
@@ -184,11 +184,12 @@ export const listPlanFiles = async (caller: FileCaller, planId: string): Promise
   const itemRows = (items ?? []) as (PlanFileItemRow & { key_override?: string | null })[];
   const linkRows = (links ?? []) as AttachmentLinkRow[];
   const songIds = [...new Set(itemRows.map((item) => item.song_id).filter((id): id is string => Boolean(id)))];
-  // Resolve null arrangement selections through the same current default as charts.
-  const defaults = await defaultArrangementsFor(db, songIds);
+  const inheritingSongIds = [...new Set(itemRows.filter((item) => item.song_id && !item.arrangement_id).map((item) => item.song_id!))];
+  // Resolve null arrangement selections without transferring bulky chord_chart text.
+  const defaults = await defaultArrangementIdsFor(db, inheritingSongIds);
   const effective = new Map<string, Promise<string[]>>();
   await Promise.all(itemRows.map(async (item) => {
-    const arrangementId = item.arrangement_id ?? defaults.get(item.song_id ?? '')?.id;
+    const arrangementId = item.arrangement_id ?? defaults.get(item.song_id ?? '');
     if (!arrangementId) return;
     const key = `${arrangementId}:${item.key_override ?? ''}`;
     let pending = effective.get(key);

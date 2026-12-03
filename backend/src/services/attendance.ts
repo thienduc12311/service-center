@@ -43,20 +43,25 @@ export const attendanceFor = async (
   assignmentIds: readonly string[],
 ): Promise<Map<string, AttendanceInterval[]>> => {
   if (assignmentIds.length === 0) return new Map();
-  const rows: AttendanceInterval[] = [];
+  const idChunks: string[][] = [];
   for (let start = 0; start < assignmentIds.length; start += ATTENDANCE_ID_CHUNK) {
-    const chunk = assignmentIds.slice(start, start + ATTENDANCE_ID_CHUNK);
-    const page = await fetchAllPages(async (from, to) =>
-      unwrap(
-        db
-          .rpc('assignment_attendance_for', { p_assignment_ids: [...chunk] })
-          .order('assignment_id')
-          .order('plan_time_id', { nullsFirst: false })
-          .range(from, to),
-      ),
-    );
-    rows.push(...page);
+    idChunks.push(assignmentIds.slice(start, start + ATTENDANCE_ID_CHUNK));
   }
+  const batches = await Promise.all(
+    idChunks.map((chunk) =>
+      fetchAllPages(async (from, to) =>
+        unwrap(
+          db
+            .rpc('assignment_attendance_for', { p_assignment_ids: chunk })
+            .order('assignment_id')
+            .order('plan_time_id', { nullsFirst: false })
+            .range(from, to),
+        ),
+      ),
+    ),
+  );
+  const rows: AttendanceInterval[] = [];
+  for (const page of batches) rows.push(...page);
   return groupAttendance(rows);
 };
 

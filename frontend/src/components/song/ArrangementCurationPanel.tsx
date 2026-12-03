@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { labeledKeyInputSchema, duplicateArrangementSchema, type ArrangementRow, type LabeledKeyInput, type DuplicateArrangementPreview } from '@service-center/shared';
+import { labeledKeyInputSchema, duplicateArrangementSchema, type ArrangementRow, type FileSummary, type LabeledKeyInput, type DuplicateArrangementPreview } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../providers/AuthProvider';
-import { useInvalidateOrg } from '../../hooks/queries';
+import { useInvalidateOrg, useParentFiles } from '../../hooks/queries';
 import { Button, ErrorNotice, Loading } from '../ui';
 import { KeySelect } from '../KeySelect';
 import { FileRow } from '../files/FileRow';
@@ -29,6 +29,7 @@ interface ScopedFile {
 /** Props of one file row inside the curation panel. */
 interface ScopedFileRowProps {
   file: ScopedFile;
+  cachedSummary: FileSummary | undefined;
   onChanged: () => void;
 }
 
@@ -43,6 +44,12 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const invalidate = useInvalidateOrg();
   const materials = useQuery({ queryKey: ['arrangement-materials', organizationId, user?.profile.id, arrangement.id], queryFn: () => api.getArrangementMaterials(arrangement.id) });
+  // Reuse the arrangement's file summaries already cached by FilesPanel instead of N+1 GET /files/:id calls.
+  const parentFiles = useParentFiles('arrangement', arrangement.id);
+  const summaryById = useMemo(
+    () => new Map((parentFiles.data?.files ?? []).map((item) => [item.id, item])),
+    [parentFiles.data?.files],
+  );
   const [draft, setDraft] = useState<LabeledKeyInput>(blankKey);
   const [name, setName] = useState(() => t('curation.copyName', { name: arrangement.name }));
   const [metadata, setMetadata] = useState(true);
@@ -79,7 +86,7 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
       <option value="">{t('curation.generalFiles')}</option>
       {keys.map((k) => <option key={k.id} value={k.id}>{[k.label, k.song_key, k.capo ? t('curation.capoValue', { capo: k.capo }) : null, k.vocal_label].filter(Boolean).join(' · ')}</option>)}
     </select>
-    {selectedFiles.length ? <ul className="divide-y divide-slate-200 dark:divide-slate-700">{selectedFiles.map((f) => <ScopedFileRow key={f.id} file={f} onChanged={() => { void materials.refetch(); }} />)}</ul> : <p className="text-sm">{t('curation.noFiles')}</p>}
+    {selectedFiles.length ? <ul className="divide-y divide-slate-200 dark:divide-slate-700">{selectedFiles.map((f) => <ScopedFileRow key={f.id} file={f} cachedSummary={summaryById.get(f.id)} onChanged={() => { void materials.refetch(); void parentFiles.refetch(); }} />)}</ul> : <p className="text-sm">{t('curation.noFiles')}</p>}
     {canManage && <>
       <details>
         <summary className="cursor-pointer font-medium">{t('curation.editKeySummary')}</summary>
@@ -127,11 +134,16 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
 };
 
 /** Reuse the complete F13 document/link/upload reader and version controls. */
-const ScopedFileRow = ({ file, onChanged }: ScopedFileRowProps) => {
+const ScopedFileRow = ({ file, cachedSummary, onChanged }: ScopedFileRowProps) => {
   const { t } = useTranslation('songs');
   const { organizationId, user } = useAuth();
-  const row = useQuery({ queryKey: ['arrangement-file', organizationId, user?.profile.id, file.id], queryFn: () => api.file(file.id) });
-  if (row.isLoading) return <li className="py-3">{t('curation.loadingFile', { title: file.title })}</li>;
-  if (!row.data) return <li><ErrorNotice error={row.error} /></li>;
-  return <FileRow file={row.data} badges={file.reused ? t('curation.reusedBadge') : undefined} onChanged={() => { void row.refetch(); onChanged(); }} />;
+  const row = useQuery({
+    queryKey: ['arrangement-file', organizationId, user?.profile.id, file.id],
+    queryFn: () => api.file(file.id),
+    enabled: !cachedSummary,
+  });
+  const summary = cachedSummary ?? row.data;
+  if (!summary && row.isLoading) return <li className="py-3">{t('curation.loadingFile', { title: file.title })}</li>;
+  if (!summary) return <li><ErrorNotice error={row.error} /></li>;
+  return <FileRow file={summary} badges={file.reused ? t('curation.reusedBadge') : undefined} onChanged={() => { if (!cachedSummary) void row.refetch(); onChanged(); }} />;
 };

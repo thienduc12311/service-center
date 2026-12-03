@@ -35,33 +35,7 @@ import { explainStorageUploadError } from '../lib/storage-quota';
 export const SettingsPage = () => {
   const { t } = useTranslation(['settings', 'common']);
   const { user, organizationId, role, access, canAnywhere, refreshUser, switchOrganization } = useAuth();
-  const calendarFeed = useCalendarFeed();
-  const rotateFeed = useMutation({ mutationFn: () => api.rotateCalendarFeed(), onSuccess: () => calendarFeed.refetch() });
-  // The status read never carries the URL; only the link created just now does (MOB-022 shares this rule).
-  const feedState = personalFeedState(calendarFeed.data, rotateFeed.data ?? null);
-  const feed = feedState === 'revealed' ? rotateFeed.data : undefined;
   const organization = user?.memberships.find((membership) => membership.organization.id === organizationId)?.organization;
-
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-
-  useEffect(() => {
-    setFullName(user?.profile.full_name ?? '');
-    setPhone(user?.profile.phone ?? '');
-  }, [user]);
-
-  const saveProfile = useMutation({
-    mutationFn: () => api.updateMe({ full_name: fullName, phone: phone || null }),
-    onSuccess: () => refreshUser(),
-  });
-
-  const invalidate = useInvalidateOrg();
-  // The picture follows onto your Person, so rosters and plans re-read too.
-  const saveAvatar = async (avatarUrl: string | null) => {
-    await api.updateMe({ avatar_url: avatarUrl });
-    await Promise.all([refreshUser(), invalidate()]);
-  };
-
   const admin = isAdmin(role);
   const navItems: SettingsNavItem[] = [
     { id: 'profile', label: t('settingsPage.profile.title'), icon: 'person', group: 'me' },
@@ -84,6 +58,32 @@ export const SettingsPage = () => {
   const activeGroup: SettingsGroup = navItems.find((item) => item.id === section)?.group ?? 'me';
   const personalIds = navItems.filter((item) => item.group === 'me').map((item) => item.id);
   const showPersonal = activeGroup === 'me';
+
+  const calendarFeed = useCalendarFeed(showPersonal);
+  const rotateFeed = useMutation({ mutationFn: () => api.rotateCalendarFeed(), onSuccess: () => calendarFeed.refetch() });
+  // The status read never carries the URL; only the link created just now does (MOB-022 shares this rule).
+  const feedState = personalFeedState(calendarFeed.data, rotateFeed.data ?? null);
+  const feed = feedState === 'revealed' ? rotateFeed.data : undefined;
+
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+
+  useEffect(() => {
+    setFullName(user?.profile.full_name ?? '');
+    setPhone(user?.profile.phone ?? '');
+  }, [user]);
+
+  const saveProfile = useMutation({
+    mutationFn: () => api.updateMe({ full_name: fullName, phone: phone || null }),
+    onSuccess: () => refreshUser(),
+  });
+
+  const invalidate = useInvalidateOrg();
+  // The picture follows onto your Person, so rosters and plans re-read too.
+  const saveAvatar = async (avatarUrl: string | null) => {
+    await api.updateMe({ avatar_url: avatarUrl });
+    await Promise.all([refreshUser(), invalidate()]);
+  };
 
   // "My settings" is one scrolling page; the nav jumps to each part of it.
   // Church settings are separate pages, one at a time.

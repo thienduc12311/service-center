@@ -96,7 +96,8 @@ export const createApp = (): Express => {
 
   app.set('trust proxy', config.TRUST_PROXY);
   app.use(helmet());
-  app.use(compression());
+  // Vercel's edge compresses responses; avoid double-compressing inside the function.
+  if (!process.env.VERCEL) app.use(compression());
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -128,6 +129,10 @@ export const createApp = (): Express => {
     app.use(morgan(config.isProduction ? 'combined' : 'dev'));
   }
 
+  app.get('/health', (_req, res) => {
+    res.json({ status: 'ok', version: config.version });
+  });
+
   app.use(
     rateLimit({
       windowMs: 60_000,
@@ -138,10 +143,6 @@ export const createApp = (): Express => {
   );
   // After logging and rate limiting, so rejected bodies are still logged and throttled.
   app.use(rejectUnsupportedText);
-
-  app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', version: config.version });
-  });
 
   // /me and /organizations work before an organization is chosen; every other
   // route resolves and authorises one first.

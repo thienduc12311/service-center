@@ -39,8 +39,25 @@ const chunks = <T>(values: readonly T[]): T[][] => {
   return out;
 };
 
+/** Parallel chunk fan-out limit to cut sequential round trips without saturating connections. */
+const IN_CHUNK_CONCURRENCY = 4;
+
 export const inChunks = async <T>(ids: readonly string[], load: (chunk: string[]) => PromiseLike<T[] | null>): Promise<T[]> => {
+  const list = chunks(ids);
+  if (list.length === 0) return [];
+  if (list.length === 1) return (await load(list[0]!)) ?? [];
+  const results: T[][] = new Array(list.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(IN_CHUNK_CONCURRENCY, list.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (nextIndex < list.length) {
+        const current = nextIndex++;
+        results[current] = (await load(list[current]!)) ?? [];
+      }
+    }),
+  );
   const rows: T[] = [];
-  for (const chunk of chunks(ids)) rows.push(...((await load(chunk)) ?? []));
+  for (const batch of results) rows.push(...batch);
   return rows;
 };

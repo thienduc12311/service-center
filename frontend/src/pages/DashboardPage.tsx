@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useMySchedule, usePlans, useRespondToAssignment } from '../hooks/queries';
+import { roundedNowIso, useMySchedule, usePlans, useRespondToAssignment } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import {
   Badge,
@@ -24,7 +24,7 @@ export const DashboardPage = () => {
   const f = useFormatters();
   const { user, canAnywhere } = useAuth();
   const canManage = canAnywhere('plans.edit');
-  const [openedAt] = useState(() => new Date().toISOString());
+  const [openedAt] = useState(roundedNowIso);
   const upcoming = usePlans({ from: openedAt, per_page: 5, order: 'asc' });
   const mine = useMySchedule();
   const respond = useRespondToAssignment();

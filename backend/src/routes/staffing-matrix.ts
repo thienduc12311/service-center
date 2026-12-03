@@ -17,8 +17,8 @@ import { fromPostgrestError } from '../lib/errors.js';
 import { raw, unwrap, unwrapOne, unwrapDeleted } from '../lib/supabase.js';
 import { validateBody } from '../lib/validate.js';
 import { requireCapability } from '../middleware/organization.js';
-import { deliverEffectNow } from '../services/delivery-worker.js';
-import { loadStaffingMatrix, previewStaffingMatrix, sanitizeMatrixFilters } from '../services/staffing-matrix.js';
+import { deliverEffectInBackground } from '../services/delivery-worker.js';
+import { loadOrgMatrixTeams, loadStaffingMatrix, previewStaffingMatrix, sanitizeMatrixFilters } from '../services/staffing-matrix.js';
 
 export const staffingMatrixRouter: Router = Router();
 staffingMatrixRouter.use(requireCapability('scheduling.manage'));
@@ -43,20 +43,29 @@ staffingMatrixRouter.post('/commit', validateBody(commitStaffingMatrixSchema), a
   });
   if (error) throw fromPostgrestError(error);
   const result = data as StaffingMatrixCommitResult;
-  for (const effectId of result.delivery_effect_ids) await deliverEffectNow(effectId);
+  for (const effectId of result.delivery_effect_ids) deliverEffectInBackground(effectId);
   res.json(result);
 });
 
 staffingMatrixRouter.get('/views', async (req, res) => {
-  const rows = ((await unwrap(req.db.from('staffing_matrix_views').select('*')
-    .eq('organization_id', req.orgId).eq('owner_id', req.auth.userId).order('name'))) ?? []) as StaffingMatrixViewRow[];
-  const views: StaffingMatrixSavedView[] = [];
-  for (const row of rows) {
+  const [rows, teams] = await Promise.all([
+    unwrap(req.db.from('staffing_matrix_views').select('*')
+      .eq('organization_id', req.orgId).eq('owner_id', req.auth.userId).order('name')) as Promise<StaffingMatrixViewRow[] | null>,
+    loadOrgMatrixTeams(req),
+  ]);
+  const validRows = (rows ?? []).flatMap((row) => {
     const parsed = staffingMatrixFiltersSchema.safeParse(row.filters);
-    if (!parsed.success) continue;
-    views.push({ id: row.id, name: row.name, filters: await sanitizeMatrixFilters(req, parsed.data),
-      created_at: row.created_at, updated_at: row.updated_at });
-  }
+    return parsed.success ? [{ row, filters: parsed.data }] : [];
+  });
+  const views: StaffingMatrixSavedView[] = await Promise.all(
+    validRows.map(async ({ row, filters }) => ({
+      id: row.id,
+      name: row.name,
+      filters: await sanitizeMatrixFilters(req, filters, teams),
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+    })),
+  );
   res.json(views);
 });
 

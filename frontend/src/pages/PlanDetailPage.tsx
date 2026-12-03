@@ -22,7 +22,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useSongBookPdfExport } from '../hooks/chart-export';
-import { keys, usePlan, usePlanNotes, usePlans, useTeams, useTemplateApplications, useInvalidateOrg } from '../hooks/queries';
+import { keys, useInvalidatePlan, useInvalidatePlans, usePlan, usePlanNotes, usePlans, useTeams, useTemplateApplications } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../i18n';
 import { Button, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Notice, Tabs } from '../components/ui';
@@ -108,7 +108,8 @@ export const PlanDetailPage = () => {
   const format = useFormatters();
   const { can, canAnywhere, user, organizationId, role } = useAuth();
   const navigate = useNavigate();
-  const invalidate = useInvalidateOrg();
+  const invalidatePlan = useInvalidatePlan(planId);
+  const invalidatePlans = useInvalidatePlans();
 
   const plan = usePlan(planId);
   const teams = useTeams();
@@ -169,14 +170,14 @@ export const PlanDetailPage = () => {
       api.updatePlan(id, { status: 'published', notify, idempotency_key: crypto.randomUUID() }),
     onSuccess: async () => {
       setDialog(null);
-      await invalidate();
+      await invalidatePlan(true);
     },
   });
   const unpublish = useMutation({
     mutationFn: (id: string) => api.updatePlan(id, { status: 'draft' }),
     onSuccess: async () => {
       publish.reset();
-      await invalidate();
+      await invalidatePlan(true);
     },
   });
 
@@ -184,7 +185,7 @@ export const PlanDetailPage = () => {
   // the first one's outcomes instead of notifying everyone twice.
   const notify = useMutation({
     mutationFn: ({ planId: id, idempotencyKey }: NotifyVariables) => api.notifyPlan(id, { idempotency_key: idempotencyKey }),
-    onSuccess: invalidate,
+    onSuccess: () => invalidatePlan(true),
   });
 
   // F11: order changes carry the revision they were made against; a stale
@@ -196,7 +197,7 @@ export const PlanDetailPage = () => {
   const removeItem = useMutation({
     mutationFn: ({ planId: id, itemId, revision }: RemoveItemVariables) =>
       api.deletePlanItem(id, itemId, revision),
-    onSettled: invalidate,
+    onSettled: () => invalidatePlan(false),
   });
 
   // Exactly the reviewed ids; a repeated click is a no-op on the server.
@@ -211,30 +212,30 @@ export const PlanDetailPage = () => {
         notify: true,
         idempotency_key: crypto.randomUUID(),
       }),
-    onSuccess: invalidate,
+    onSuccess: () => invalidatePlan(true),
   });
 
   const removeAssignment = useMutation({
     mutationFn: (assignmentId: string) => api.deleteAssignment(assignmentId),
-    onSuccess: invalidate,
+    onSuccess: () => invalidatePlan(true),
   });
 
   const respond = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'confirmed' | 'declined' }) =>
       api.respondToAssignment(id, { status }),
-    onSuccess: invalidate,
+    onSuccess: () => invalidatePlan(true),
   });
 
   const setNeed = useMutation({
     mutationFn: ({ planId: id, positionId, needed }: SetNeedVariables) =>
       api.setPlanPositionNeeds(id, { needs: [{ position_id: positionId, needed }] }),
-    onSuccess: invalidate,
+    onSuccess: () => invalidatePlan(false),
   });
 
   const removePlan = useMutation({
     mutationFn: (id: string) => api.deletePlan(id),
     onSuccess: async () => {
-      await invalidate();
+      await invalidatePlans();
       navigate('/plans', { replace: true });
     },
   });
@@ -264,7 +265,7 @@ export const PlanDetailPage = () => {
       });
     },
     onSuccess: async (created) => {
-      await invalidate();
+      await invalidatePlans();
       navigate(`/plans/${created.id}`);
     },
   });
@@ -621,43 +622,53 @@ export const PlanDetailPage = () => {
           onClose={() => setSongBrowserOpen(false)}
         />
       )}
-      <AddItemModal
-        open={dialog === 'add-item'}
-        planId={planId}
-        insertPoint={otherInsertPoint}
-        // Added from the song browser's spot: the next song follows the new item.
-        onAdded={(itemId) => {
-          if (songBrowserOpen) setSongInsertPoint(advanceInsertPoint(otherInsertPoint, itemId));
-        }}
-        onClose={() => setDialog(null)}
-      />
-      <PublishPlanModal
-        open={dialog === 'publish'}
-        planId={detail.id}
-        publishing={publish.isPending}
-        error={publish.error}
-        onClose={() => {
-          setDialog(null);
-          publish.reset();
-        }}
-        onPublish={(notifyPeople) => publish.mutate({ planId, notify: notifyPeople })}
-      />
-      <SchedulePeopleModal
-        open={dialog === 'schedule-people'}
-        planId={planId}
-        serviceTypeId={detail.service_type_id}
-        onClose={() => setDialog(null)}
-      />
-      <AssignmentTimesModal
-        plan={detail}
-        assignment={detail.assignments.find((assignment) => assignment.id === editingTimesFor?.id) ?? null}
-        onClose={() => setEditingTimesFor(null)}
-      />
-      <EditTimesModal
-        open={dialog === 'edit-times'}
-        plan={detail}
-        onClose={() => setDialog(null)}
-      />
+      {dialog === 'add-item' && (
+        <AddItemModal
+          open
+          planId={planId}
+          insertPoint={otherInsertPoint}
+          // Added from the song browser's spot: the next song follows the new item.
+          onAdded={(itemId) => {
+            if (songBrowserOpen) setSongInsertPoint(advanceInsertPoint(otherInsertPoint, itemId));
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'publish' && (
+        <PublishPlanModal
+          open
+          planId={detail.id}
+          publishing={publish.isPending}
+          error={publish.error}
+          onClose={() => {
+            setDialog(null);
+            publish.reset();
+          }}
+          onPublish={(notifyPeople) => publish.mutate({ planId, notify: notifyPeople })}
+        />
+      )}
+      {dialog === 'schedule-people' && (
+        <SchedulePeopleModal
+          open
+          planId={planId}
+          serviceTypeId={detail.service_type_id}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {editingTimesFor && (
+        <AssignmentTimesModal
+          plan={detail}
+          assignment={detail.assignments.find((assignment) => assignment.id === editingTimesFor.id) ?? null}
+          onClose={() => setEditingTimesFor(null)}
+        />
+      )}
+      {dialog === 'edit-times' && (
+        <EditTimesModal
+          open
+          plan={detail}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {composing && (
         <MessageComposerModal
           plan={detail}
@@ -668,11 +679,13 @@ export const PlanDetailPage = () => {
       {discussing && (
         <ItemDiscussionModal planId={planId} item={discussing} onClose={() => setDiscussingId(null)} />
       )}
-      <ImportTemplateModal
-        open={dialog === 'import-template'}
-        plan={detail}
-        onClose={() => setDialog(null)}
-      />
+      {dialog === 'import-template' && (
+        <ImportTemplateModal
+          open
+          plan={detail}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog === 'apply-template' && <ApplyTemplateModal plan={detail} onClose={() => setDialog(null)} />}
       {dialog === 'copy-plan' && canEditPlan && <CopyPlanModal plan={detail} onClose={() => setDialog(null)} />}
       {dialog === 'save-template' && (

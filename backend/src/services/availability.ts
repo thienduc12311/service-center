@@ -172,19 +172,23 @@ export const preferenceWarnings = async (
   ctx: AvailabilityContext,
   input: PreferenceWarningsInput,
 ): Promise<PreferenceWarning[]> => {
-  const { data, error } = await raw(ctx.db).rpc('scheduling_preference_warnings', {
-    p_organization_id: ctx.orgId,
-    p_plan_id: input.plan_id,
-    p_team_id: input.team_id,
-    p_person_ids: input.person_ids,
-    p_plan_time_ids: input.plan_time_ids ?? null,
-  });
-  if (error) throw fromPostgrestError(error);
-  const warnings = toPreferenceWarnings((data ?? []) as WarningRpcRow[]);
-
   let timesQuery = ctx.db.from('plan_times').select('starts_at, ends_at').eq('plan_id', input.plan_id);
   if (input.plan_time_ids?.length) timesQuery = timesQuery.in('id', input.plan_time_ids);
-  const times = (await unwrap(timesQuery)) ?? [];
+
+  const [rpcResult, timesRows] = await Promise.all([
+    raw(ctx.db).rpc('scheduling_preference_warnings', {
+      p_organization_id: ctx.orgId,
+      p_plan_id: input.plan_id,
+      p_team_id: input.team_id,
+      p_person_ids: input.person_ids,
+      p_plan_time_ids: input.plan_time_ids ?? null,
+    }),
+    unwrap(timesQuery),
+  ]);
+  if (rpcResult.error) throw fromPostgrestError(rpcResult.error);
+  const warnings = toPreferenceWarnings((rpcResult.data ?? []) as WarningRpcRow[]);
+
+  const times = timesRows ?? [];
   if (times.length === 0) return warnings;
   const from = new Date(Math.min(...times.map((t) => new Date(t.starts_at).getTime())));
   const to = new Date(Math.max(...times.map((t) => new Date(t.ends_at).getTime())));

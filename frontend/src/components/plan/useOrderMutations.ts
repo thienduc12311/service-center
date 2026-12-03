@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/react-query';
 import { itemsInOrder, type PlanDetail, type PlanItemRow } from '@service-center/shared';
 import { api } from '../../lib/api';
-import { keys, useInvalidateOrg } from '../../hooks/queries';
+import { keys } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
 
 /** One reorder: the full order and the plan revision it was computed from. */
@@ -25,7 +25,6 @@ export type ReorderMutation = UseMutationResult<PlanItemRow[], Error, ReorderVar
 export const useOptimisticReorder = (planId: string): ReorderMutation => {
   const org = useAuth().organizationId;
   const client = useQueryClient();
-  const invalidate = useInvalidateOrg();
   const planKey = keys.plan(org, planId);
 
   return useMutation<PlanItemRow[], Error, ReorderVariables, ReorderContext>({
@@ -39,6 +38,6 @@ export const useOptimisticReorder = (planId: string): ReorderMutation => {
     onError: (_error, _variables, context) => {
       if (context?.previous) client.setQueryData<PlanDetail>(planKey, context.previous);
     },
-    onSettled: invalidate,
+    onSettled: () => client.invalidateQueries({ queryKey: planKey }),
   });
 };
