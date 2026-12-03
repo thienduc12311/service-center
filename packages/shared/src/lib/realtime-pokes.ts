@@ -176,15 +176,21 @@ export const createRealtimePokeSubscriptions = <Channel extends PokeChannel>(tra
 
   return createPokeSubscriptions((topic, notify) => {
     let closed = false;
+    let joinedOnce = false;
+    let hadError = false;
     const channel = transport.open(topic, notify);
     const join = () => {
       if (closed) return;
       channel.subscribe((status) => {
         if (closed) return;
         if (status === 'SUBSCRIBED') {
-          // Refresh after every join, including an SDK reconnect.
-          notify('joined');
+          // Skip redundant catch-up refresh on the clean initial join (caller just loaded data).
+          // Reconnects or recovery after a join error still refresh to close any missed-poke gap.
+          if (joinedOnce || hadError) notify('joined');
+          joinedOnce = true;
+          hadError = false;
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          hadError = true;
           // The topic may be dead (rotated while offline): the observer re-asks the API with backoff.
           notify('join-failed');
         }

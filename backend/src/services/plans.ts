@@ -105,13 +105,14 @@ const byKind = (times: RawPlan['times'] = []) =>
   );
 
 export const shapePlanSummary = (row: RawPlan): PlanSummary => {
-  const items = row.items ?? [];
+  const { items: rawItems, assignments: rawAssignments, ...rest } = row;
+  const items = rawItems ?? [];
   // Prepared rows (visible to their schedulers only) are counted apart, so
   // "awaiting reply" never includes requests nobody has received.
-  const all = row.assignments ?? [];
+  const all = rawAssignments ?? [];
   const assignments = all.filter((a) => a.visibility !== 'prepared');
   return {
-    ...(row as object),
+    ...rest,
     times: byKind(row.times),
     counts: {
       items: items.length,
@@ -147,6 +148,64 @@ export const shapePlanDetail = (row: RawPlan): PlanDetail => {
     position_needs: shapePositionNeeds(row.position_needs),
     // Same rule as the running-order schedule: headers take no time (W10-CD-D3).
     total_length_seconds: planItemsTotalSeconds(items),
+  };
+};
+
+/** Slim select for `GET /plans/:id/schedule`: avoids assignments, profiles, contacts, media and chord charts. */
+const PLAN_SCHEDULE_SELECT = `
+  id, content_revision,
+  times:plan_times(*),
+  items:plan_items(
+    id, item_type, title, sort_order, length_seconds, song_id, arrangement_id,
+    arrangement:arrangements(id, length_seconds),
+    item_times:plan_item_times(plan_time_id)
+  )
+`;
+
+export const fetchPlanForSchedule = async (
+  db: Db,
+  orgId: string,
+  planId: string,
+): Promise<Pick<PlanDetail, 'content_revision' | 'times' | 'items'>> => {
+  const row = (await unwrap(
+    raw(db)
+      .from('plans')
+      .select(PLAN_SCHEDULE_SELECT)
+      .eq('id', planId)
+      .eq('organization_id', orgId)
+      .maybeSingle(),
+  )) as RawPlan | null;
+  if (!row) throw HttpError.notFound('Plan not found');
+  const items = ([...((row.items as PlanItemDetail[] | undefined) ?? [])] as PlanItemDetail[]).sort(
+    (a, b) => a.sort_order - b.sort_order,
+  );
+  const inheriting = items.flatMap((item) =>
+    item.item_type === 'song' && item.song_id && !item.arrangement_id ? [item.song_id] : [],
+  );
+  const defaultLengths = new Map<string, number | null>();
+  if (inheriting.length > 0) {
+    const arrRows = (await unwrap(
+      db
+        .from('arrangements')
+        .select('song_id, length_seconds')
+        .in('song_id', [...new Set(inheriting)])
+        .order('is_default', { ascending: false })
+        .order('created_at', { ascending: true }),
+    )) ?? [];
+    for (const arr of arrRows) {
+      if (!defaultLengths.has(arr.song_id)) defaultLengths.set(arr.song_id, arr.length_seconds);
+    }
+  }
+  return {
+    content_revision: Number(row.content_revision ?? 0),
+    times: byKind(row.times) as unknown as PlanDetail['times'],
+    items: items.map((item) => ({
+      ...item,
+      default_arrangement:
+        item.song_id && !item.arrangement_id && defaultLengths.has(item.song_id)
+          ? ({ length_seconds: defaultLengths.get(item.song_id) ?? null } as PlanItemDetail['default_arrangement'])
+          : null,
+    })),
   };
 };
 

@@ -49,24 +49,45 @@ export const createOfflinePack = async (
   const manifest = await getRehearsalManifest(caller, planId, now);
   const maxBytes = input.max_bytes ?? OFFLINE_PACK_DEFAULT_MAX_BYTES;
   const selection = selectOfflinePack(manifest, maxBytes);
+  const CONCURRENCY = 6;
+  const results: Array<{ ok: true; entry: OfflinePackDownload } | { ok: false; excluded: (typeof selection.excluded)[number] }> =
+    new Array(selection.entries.length);
+  let nextIndex = 0;
+  const workers = Math.min(CONCURRENCY, selection.entries.length);
+  await Promise.all(
+    Array.from({ length: workers }, async () => {
+      while (nextIndex < selection.entries.length) {
+        const current = nextIndex++;
+        const entry = selection.entries[current]!;
+        try {
+          const download = await createDownload(caller, entry.file_id, { version_id: entry.version_id, disposition: 'attachment' });
+          results[current] = {
+            ok: true,
+            entry: {
+              ...entry,
+              url: download.url,
+              url_expires_at: download.expires_at ?? new Date(now.getTime() + FILE_DOWNLOAD_TTL_SECONDS * 1000).toISOString(),
+            },
+          };
+        } catch (error) {
+          // Access changed between the manifest read and the URL: leave it out.
+          if (error instanceof HttpError && (error.status === 403 || error.status === 404)) {
+            results[current] = {
+              ok: false,
+              excluded: { item_id: entry.item_id, file_id: entry.file_id, title: entry.filename, reason: 'unavailable' },
+            };
+            continue;
+          }
+          throw error;
+        }
+      }
+    }),
+  );
   const entries: OfflinePackDownload[] = [];
   const excluded = [...selection.excluded];
-  for (const entry of selection.entries) {
-    try {
-      const download = await createDownload(caller, entry.file_id, { version_id: entry.version_id, disposition: 'attachment' });
-      entries.push({
-        ...entry,
-        url: download.url,
-        url_expires_at: download.expires_at ?? new Date(now.getTime() + FILE_DOWNLOAD_TTL_SECONDS * 1000).toISOString(),
-      });
-    } catch (error) {
-      // Access changed between the manifest read and the URL: leave it out.
-      if (error instanceof HttpError && (error.status === 403 || error.status === 404)) {
-        excluded.push({ item_id: entry.item_id, file_id: entry.file_id, title: entry.filename, reason: 'unavailable' });
-        continue;
-      }
-      throw error;
-    }
+  for (const outcome of results) {
+    if (outcome.ok) entries.push(outcome.entry);
+    else excluded.push(outcome.excluded);
   }
   return {
     plan_id: planId,

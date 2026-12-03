@@ -35,7 +35,7 @@ import {
   type DirectoryName,
   type MentionRecord,
 } from '../model/collaboration.model.js';
-import { deliverEffectInBackground, deliverEffectNow } from './delivery-worker.js';
+import { deliverEffectInBackground } from './delivery-worker.js';
 import { config } from '../config.js';
 
 /** ADR-0007: how long a mention email waits for the person to read the mention in the app. */
@@ -96,14 +96,19 @@ const loadItem = async (caller: CollaborationCaller, itemId: string): Promise<{ 
 
 const shapeComments = async (caller: CollaborationCaller, rows: readonly PlanItemCommentRow[]): Promise<PlanItemComment[]> => {
   if (rows.length === 0) return [];
-  const mentionRows = (await unwrap(
-    caller.db.from('plan_item_comment_mentions').select('comment_id, person_id, resolution').in('comment_id', rows.map((row) => row.id)),
-  )) ?? [];
-  const names = await directoryNames(caller, [
-    ...mentionRows.map((row) => row.person_id),
-    ...rows.map((row) => row.author_person_id).filter((id): id is string => Boolean(id)),
+  const authorIds = new Set(rows.flatMap((row) => (row.author_person_id ? [row.author_person_id] : [])));
+  const [mentionRows, names] = await Promise.all([
+    unwrap(
+      caller.db.from('plan_item_comment_mentions').select('comment_id, person_id, resolution').in('comment_id', rows.map((row) => row.id)),
+    ),
+    directoryNames(caller, [...authorIds]),
   ]);
-  const mentions = mentionsBy(mentionRows, 'comment_id');
+  const missingMentionIds = (mentionRows ?? []).map((row) => row.person_id).filter((id) => !authorIds.has(id));
+  if (missingMentionIds.length > 0) {
+    const mentionNames = await directoryNames(caller, missingMentionIds);
+    for (const [id, name] of mentionNames) names.set(id, name);
+  }
+  const mentions = mentionsBy(mentionRows ?? [], 'comment_id');
   return rows.map((row) =>
     toItemComment(row, mentions.get(row.id) ?? [], names,
       displayName(row.author_person_id ? names.get(row.author_person_id) : null), caller.userId));
@@ -117,12 +122,19 @@ export const listItemComments = async (
   const item = await loadItem(caller, itemId);
   let select = caller.db.from('plan_item_comments').select('*').eq('plan_item_id', item.id);
   if (query.before) select = select.or(beforeFilter(query.before));
-  const rows = (await unwrap(
-    select.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(query.limit + 1),
-  )) ?? [];
-  const page = pageOf(rows, query.limit);
-  const canModerate = await unwrap(raw(caller.db).rpc('can_edit_plan', { p_plan: item.plan_id }));
+  const [rows, canModerate] = await Promise.all([
+    unwrap(select.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(query.limit + 1)),
+    unwrap(raw(caller.db).rpc('can_edit_plan', { p_plan: item.plan_id })),
+  ]);
+  const page = pageOf(rows ?? [], query.limit);
   return { data: await shapeComments(caller, page.data), next_before: page.next_before, can_moderate: canModerate === true };
+};
+
+const assertCommentExists = async (caller: CollaborationCaller, itemId: string, commentId: string): Promise<void> => {
+  const row = await unwrap(
+    caller.db.from('plan_item_comments').select('id').eq('id', commentId).eq('plan_item_id', itemId).maybeSingle(),
+  );
+  if (!row) throw HttpError.notFound('Comment not found');
 };
 
 const loadComment = async (caller: CollaborationCaller, itemId: string, commentId: string): Promise<PlanItemComment> => {
@@ -149,13 +161,14 @@ export const postItemComment = async (
   }))) as PostResultRow[] | null;
   const result = rows?.[0];
   if (!result) throw new HttpError(500, 'The comment was not stored');
-  if (!result.replayed) await deliverEffectNow(result.effect_id);
+  // Notifications go out after the response so the commenter never waits on them.
+  if (!result.replayed) deliverEffectInBackground(result.effect_id);
   return { item: await loadComment(caller, itemId, input.id), replayed: result.replayed };
 };
 
 export const editItemComment = async (caller: CollaborationCaller, itemId: string, commentId: string, body: string): Promise<PlanItemComment> => {
   await loadItem(caller, itemId);
-  await loadComment(caller, itemId, commentId); // 404 before mutating when the comment is on another item
+  await assertCommentExists(caller, itemId, commentId); // 404 before mutating when the comment is on another item
   await unwrap(raw(caller.db).rpc('edit_item_comment', { p_comment_id: commentId, p_body: body }));
   return loadComment(caller, itemId, commentId);
 };
@@ -167,7 +180,7 @@ export const deleteItemComment = async (
   reason: string | undefined,
 ): Promise<PlanItemComment> => {
   await loadItem(caller, itemId);
-  await loadComment(caller, itemId, commentId); // 404 before mutating when the comment is on another item
+  await assertCommentExists(caller, itemId, commentId); // 404 before mutating when the comment is on another item
   await unwrap(raw(caller.db).rpc('delete_item_comment', { p_comment_id: commentId, p_reason: reason ?? null }));
   return loadComment(caller, itemId, commentId);
 };
@@ -328,6 +341,13 @@ export const getConversation = async (
   return { conversation, messages, reports };
 };
 
+const assertMessageExists = async (caller: CollaborationCaller, conversationId: string, messageId: string): Promise<void> => {
+  const row = await unwrap(
+    caller.db.from('conversation_messages').select('id').eq('id', messageId).eq('conversation_id', conversationId).maybeSingle(),
+  );
+  if (!row) throw HttpError.notFound('Message not found');
+};
+
 const loadMessage = async (caller: CollaborationCaller, conversationId: string, messageId: string): Promise<ConversationMessage> => {
   const row = await unwrapOne(
     caller.db.from('conversation_messages').select('*').eq('id', messageId).eq('conversation_id', conversationId).maybeSingle(),
@@ -362,7 +382,7 @@ export const editConversationMessage = async (
   caller: CollaborationCaller, conversationId: string, messageId: string, body: string,
 ): Promise<ConversationMessage> => {
   await assertConversationInOrg(caller, conversationId);
-  await loadMessage(caller, conversationId, messageId);
+  await assertMessageExists(caller, conversationId, messageId);
   await unwrap(raw(caller.db).rpc('edit_conversation_message', { p_message_id: messageId, p_body: body }));
   return loadMessage(caller, conversationId, messageId);
 };
@@ -371,7 +391,7 @@ export const deleteConversationMessage = async (
   caller: CollaborationCaller, conversationId: string, messageId: string,
 ): Promise<ConversationMessage> => {
   await assertConversationInOrg(caller, conversationId);
-  await loadMessage(caller, conversationId, messageId);
+  await assertMessageExists(caller, conversationId, messageId);
   await unwrap(raw(caller.db).rpc('delete_conversation_message', { p_message_id: messageId }));
   return loadMessage(caller, conversationId, messageId);
 };
@@ -380,7 +400,7 @@ export const restoreConversationMessage = async (
   caller: CollaborationCaller, conversationId: string, messageId: string,
 ): Promise<ConversationMessage> => {
   await assertConversationInOrg(caller, conversationId);
-  await loadMessage(caller, conversationId, messageId);
+  await assertMessageExists(caller, conversationId, messageId);
   await unwrap(raw(caller.db).rpc('restore_conversation_message', { p_message_id: messageId }));
   return loadMessage(caller, conversationId, messageId);
 };

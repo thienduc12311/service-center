@@ -185,8 +185,30 @@ export const defaultArrangementsFor = async (
   return defaults;
 };
 
+/** Slim version of `defaultArrangementsFor`: returns only arrangement IDs (skips chord_chart blobs). */
+export const defaultArrangementIdsFor = async (
+  db: Db,
+  songIds: readonly string[],
+): Promise<Map<string, string>> => {
+  if (!songIds.length) return new Map();
+  const rows = ((await unwrap(
+    db
+      .from('arrangements')
+      .select('id, song_id')
+      .in('song_id', [...new Set(songIds)])
+      .order('is_default', { ascending: false })
+      .order('created_at', { ascending: true }),
+  )) ?? []) as Array<{ id: string; song_id: string }>;
+  const defaults = new Map<string, string>();
+  for (const row of rows) if (!defaults.has(row.song_id)) defaults.set(row.song_id, row.id);
+  return defaults;
+};
+
 /** `GET /plans/:id/schedule`: derived from the plan the caller can read. */
-export const planScheduleFor = (plan: PlanDetail, timeId?: string): PlanScheduleResponse => {
+export const planScheduleFor = (
+  plan: Pick<PlanDetail, 'content_revision' | 'times' | 'items'>,
+  timeId?: string,
+): PlanScheduleResponse => {
   const time = selectServiceTime(plan.times, timeId);
   if (time === undefined) throw HttpError.notFound('Service time not found');
   return {

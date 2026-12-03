@@ -70,11 +70,15 @@ notificationsRouter.get('/', validateQuery(listNotificationsQuerySchema), async 
   if (before) query = query.or(beforeFilter(before));
   if (unread_only) query = query.is('read_at', null);
 
-  const items = ((await unwrap(query)) ?? []) as unknown as NotificationFeedItem[];
+  const [rawItems, unread] = await Promise.all([
+    unwrap(query),
+    unreadCountFor(req.db, req.orgId, req.auth.userId),
+  ]);
+  const items = (rawItems ?? []) as unknown as NotificationFeedItem[];
   const lastItem = items[items.length - 1];
   const feed: NotificationFeed = {
     items,
-    unread: await unreadCountFor(req.db, req.orgId, req.auth.userId),
+    unread,
     next_cursor: items.length === limit && lastItem ? encodeKeysetCursor(lastItem) : null,
   };
   res.json(feed);

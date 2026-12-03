@@ -1,4 +1,4 @@
-import { NAMESPACES, type CatalogTree, type LocaleResources } from './resources.js';
+import { NAMESPACES, type CatalogTree, type LocaleResources } from './resources-en.js';
 
 /** Vietnamese uses one count form in our catalogs across ICU versions. */
 export const VIETNAMESE_PLURAL_CATEGORY = 'other';

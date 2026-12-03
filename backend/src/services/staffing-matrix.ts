@@ -197,38 +197,45 @@ export const loadStaffingMatrix = async (req: Request, input: StaffingMatrixQuer
   const { rows: peopleRows, next, prev } = await loadPeople(req, { ...input, filters: { ...input.filters, team_ids: selectedTeams } });
   const planIds = plans.map((plan) => plan.id);
   const personIds = peopleRows.map((person) => person.id);
-  // Up to 12 plans of big teams can pass PostgREST's 1000-row cap: every page.
-  const assignments = await fetchAllPages(async (from, to) => {
-    let assignmentQuery = raw(req.db).from('assignments').select(
-      'id, plan_id, person_id, team_id, position_id, status, visibility, request_revision, attendance_mode, team:teams(name), position:team_positions(name), attendance_times:assignment_attendance_times(plan_time_id)',
-    ).in('plan_id', planIds);
-    if (selectedTeams.length) assignmentQuery = assignmentQuery.in('team_id', selectedTeams);
-    return (await unwrap(assignmentQuery.order('id').range(from, to))) as unknown as MatrixAssignmentRow[] | null;
-  });
-
   const cutoff = new Date(Date.now() - 90 * 86_400_000).toISOString();
-  const recent = personIds.length
-    ? (((await unwrap(raw(req.db).from('assignments').select('person_id, plan:plans!inner(service_date)')
-        .in('person_id', personIds).eq('visibility', 'released').neq('status', 'declined')
-        .gte('plan.service_date', cutoff).lte('plan.service_date', new Date().toISOString()))) ?? []) as unknown as RecentAssignmentRow[])
-    : [];
+  const nowIso = new Date().toISOString();
+  const candidates = peopleRows.flatMap((person) => plans.map((plan) => ({
+    key: `${person.id}:${plan.id}`, person_id: person.id, plan_id: plan.id,
+    attendance_mode: 'all' as const, time_ids: [],
+  })));
+  const conflictChunks: typeof candidates[] = [];
+  for (let start = 0; start < candidates.length; start += 200) {
+    conflictChunks.push(candidates.slice(start, start + 200));
+  }
+
+  // Up to 12 plans of big teams can pass PostgREST's 1000-row cap: every page.
+  // Assignments, recent history and conflict chunks are independent once plans + people load.
+  const [assignments, recent, conflictResults] = await Promise.all([
+    fetchAllPages(async (from, to) => {
+      let assignmentQuery = raw(req.db).from('assignments').select(
+        'id, plan_id, person_id, team_id, position_id, status, visibility, request_revision, attendance_mode, team:teams(name), position:team_positions(name), attendance_times:assignment_attendance_times(plan_time_id)',
+      ).in('plan_id', planIds);
+      if (selectedTeams.length) assignmentQuery = assignmentQuery.in('team_id', selectedTeams);
+      return (await unwrap(assignmentQuery.order('id').range(from, to))) as unknown as MatrixAssignmentRow[] | null;
+    }),
+    personIds.length
+      ? (unwrap(raw(req.db).from('assignments').select('person_id, plan:plans!inner(service_date)')
+          .in('person_id', personIds).eq('visibility', 'released').neq('status', 'declined')
+          .gte('plan.service_date', cutoff).lte('plan.service_date', nowIso)) as Promise<RecentAssignmentRow[] | null>)
+      : Promise.resolve([]),
+    Promise.all(conflictChunks.map((chunk) => checkConflicts({ db: req.db, orgId: req.orgId }, chunk))),
+  ]);
+
   const recentByPerson = new Map<string, string[]>();
-  for (const row of recent) if (row.plan) recentByPerson.set(row.person_id, [...(recentByPerson.get(row.person_id) ?? []), row.plan.service_date]);
+  for (const row of recent ?? []) if (row.plan) recentByPerson.set(row.person_id, [...(recentByPerson.get(row.person_id) ?? []), row.plan.service_date]);
   const people: StaffingMatrixPerson[] = peopleRows.map((person) => {
     const dates = recentByPerson.get(person.id) ?? [];
     return { id: person.id, full_name: fullName(person), avatar_url: person.avatar_url, campus: person.campus,
       recent_serving_count: dates.length, last_served_at: dates.sort().at(-1) ?? null };
   });
 
-  const candidates = people.flatMap((person) => plans.map((plan) => ({
-    key: `${person.id}:${plan.id}`, person_id: person.id, plan_id: plan.id,
-    attendance_mode: 'all' as const, time_ids: [],
-  })));
   const conflicts: AttendanceConflict[] = [];
-  for (let start = 0; start < candidates.length; start += 200) {
-    const checked = await checkConflicts({ db: req.db, orgId: req.orgId }, candidates.slice(start, start + 200));
-    conflicts.push(...checked.conflicts);
-  }
+  for (const checked of conflictResults) conflicts.push(...checked.conflicts);
   const byCell = new Map<string, AttendanceConflict[]>();
   for (const conflict of conflicts) byCell.set(conflict.candidate_key, [...(byCell.get(conflict.candidate_key) ?? []), conflict]);
 
@@ -269,12 +276,17 @@ export const previewStaffingMatrix = async (req: Request, actions: readonly Staf
     return [action.plan_id];
   }))];
   if (planIds.length > 12) throw HttpError.badRequest('A staffing matrix contains at most 12 plans');
-  const plans = ((await unwrap(req.db.from('plans').select('id, title, service_type_id, staffing_revision').eq('organization_id', req.orgId).in('id', planIds))) ?? []) as Array<{ id: string; title: string; service_type_id: string | null; staffing_revision: number }>;
-  if (plans.length !== planIds.length) throw HttpError.notFound('One of those plans is unavailable');
-  const teams = ((await unwrap(req.db.from('teams').select('id, name').eq('organization_id', req.orgId))) ?? []) as Array<{ id: string; name: string }>;
-  const teamName = new Map(teams.map((team) => [team.id, team.name]));
   const personIds = [...new Set(actions.map((action) => action.kind === 'assign' ? action.person_id : byAssignment.get(action.kind === 'copy' ? action.source_assignment_id : action.assignment_id)!.person_id))];
-  const people = ((await unwrap(req.db.from('people_directory').select('id, first_name, last_name, schedulable').in('id', personIds))) ?? []) as PreviewPersonRow[];
+  const [plansRows, teamsRows, peopleRows] = await Promise.all([
+    unwrap(req.db.from('plans').select('id, title, service_type_id, staffing_revision').eq('organization_id', req.orgId).in('id', planIds)),
+    unwrap(req.db.from('teams').select('id, name').eq('organization_id', req.orgId)),
+    unwrap(req.db.from('people_directory').select('id, first_name, last_name, schedulable').in('id', personIds)),
+  ]);
+  const plans = (plansRows ?? []) as Array<{ id: string; title: string; service_type_id: string | null; staffing_revision: number }>;
+  if (plans.length !== planIds.length) throw HttpError.notFound('One of those plans is unavailable');
+  const teams = (teamsRows ?? []) as Array<{ id: string; name: string }>;
+  const teamName = new Map(teams.map((team) => [team.id, team.name]));
+  const people = (peopleRows ?? []) as PreviewPersonRow[];
   const personName = new Map(people.map((person) => [person.id, [person.first_name, person.last_name].filter(Boolean).join(' ')]));
   const unschedulable = new Set(people.filter((person) => !person.schedulable).map((person) => person.id));
   if (people.length !== personIds.length) throw HttpError.badRequest('One of those people is no longer available');
@@ -291,10 +303,16 @@ export const previewStaffingMatrix = async (req: Request, actions: readonly Staf
     }
     return [];
   });
-  const checked = await checkConflicts({ db: req.db, orgId: req.orgId }, candidates);
-  const conflictsByIndex = new Map<string, AttendanceConflict[]>();
-  for (const conflict of checked.conflicts) conflictsByIndex.set(conflict.candidate_key, [...(conflictsByIndex.get(conflict.candidate_key) ?? []), conflict]);
-  const preferenceWarningsByIndex = new Map<number, PreferenceWarning[]>();
+
+  // Batch preference warnings by (plan, team, selected times) instead of 1 RPC per action.
+  interface PrefGroup {
+    planId: string;
+    teamId: string;
+    timeIds: string[] | undefined;
+    personIds: Set<string>;
+    entries: Array<{ index: number; personId: string }>;
+  }
+  const prefGroups = new Map<string, PrefGroup>();
   for (const [index, action] of actions.entries()) {
     if (action.kind !== 'assign' && action.kind !== 'copy') continue;
     const source = action.kind === 'copy' ? byAssignment.get(action.source_assignment_id) : null;
@@ -304,11 +322,55 @@ export const previewStaffingMatrix = async (req: Request, actions: readonly Staf
     const selectedTimeIds = action.kind === 'assign'
       ? (action.attendance_mode === 'selected' ? action.time_ids : undefined)
       : (action.destination_attendance_mode === 'selected' ? action.destination_time_ids : undefined);
-    const warnings = await preferenceWarnings(
-      { db: req.db, orgId: req.orgId, userId: req.auth.userId, access: req.access },
-      { plan_id: planId, team_id: selectedTeamId, person_ids: [personId], plan_time_ids: selectedTimeIds },
-    );
-    preferenceWarningsByIndex.set(index, warnings);
+    const timeKey = selectedTimeIds ? [...selectedTimeIds].sort().join(',') : '*';
+    const groupKey = `${planId}:${selectedTeamId}:${timeKey}`;
+    const existing = prefGroups.get(groupKey);
+    if (existing) {
+      existing.personIds.add(personId);
+      existing.entries.push({ index, personId });
+    } else {
+      prefGroups.set(groupKey, {
+        planId,
+        teamId: selectedTeamId,
+        timeIds: selectedTimeIds,
+        personIds: new Set([personId]),
+        entries: [{ index, personId }],
+      });
+    }
+  }
+
+  const base_revisions: StaffingMatrixPlanRevision[] = plans
+    .map((plan) => ({ plan_id: plan.id, staffing_revision: plan.staffing_revision })).sort((a, b) => a.plan_id.localeCompare(b.plan_id));
+  const availabilityCtx = { db: req.db, orgId: req.orgId, userId: req.auth.userId, access: req.access };
+  const groupList = [...prefGroups.values()];
+
+  const [checked, groupWarnings, operationId] = await Promise.all([
+    checkConflicts({ db: req.db, orgId: req.orgId }, candidates),
+    Promise.all(
+      groupList.map((group) =>
+        preferenceWarnings(availabilityCtx, {
+          plan_id: group.planId,
+          team_id: group.teamId,
+          person_ids: [...group.personIds],
+          plan_time_ids: group.timeIds,
+        }),
+      ),
+    ),
+    unwrap(raw(req.db).rpc('staffing_matrix_operation_id', { p_actions: actions, p_base_revisions: base_revisions })),
+  ]);
+
+  const conflictsByIndex = new Map<string, AttendanceConflict[]>();
+  for (const conflict of checked.conflicts) conflictsByIndex.set(conflict.candidate_key, [...(conflictsByIndex.get(conflict.candidate_key) ?? []), conflict]);
+  const preferenceWarningsByIndex = new Map<number, PreferenceWarning[]>();
+  for (let i = 0; i < groupList.length; i++) {
+    const group = groupList[i]!;
+    const warnings = groupWarnings[i] ?? [];
+    for (const entry of group.entries) {
+      preferenceWarningsByIndex.set(
+        entry.index,
+        warnings.filter((warning) => warning.person_id === entry.personId),
+      );
+    }
   }
 
   const items: StaffingMatrixPreviewItem[] = actions.map((action, index) => {
@@ -328,9 +390,6 @@ export const previewStaffingMatrix = async (req: Request, actions: readonly Staf
       delivery_intent: notify && released ? 'assignment_request' : 'none',
       conflicts: conflictsByIndex.get(String(index)) ?? [], warnings, warning_details: warningDetails };
   });
-  const base_revisions: StaffingMatrixPlanRevision[] = plans
-    .map((plan) => ({ plan_id: plan.id, staffing_revision: plan.staffing_revision })).sort((a, b) => a.plan_id.localeCompare(b.plan_id));
-  const operationId = await unwrap(raw(req.db).rpc('staffing_matrix_operation_id', { p_actions: actions, p_base_revisions: base_revisions }));
   if (!operationId) throw new HttpError(500, 'Could not identify the staffing preview');
   return { operation_id: String(operationId), base_revisions, actions: [...actions], items,
     // An archived or inactive Person cannot be committed either, so the review blocks.
@@ -338,8 +397,12 @@ export const previewStaffingMatrix = async (req: Request, actions: readonly Staf
       || item.warning_details.some((warning) => warning.kind === 'person_unavailable')) };
 };
 
-export const sanitizeMatrixFilters = async (req: Request, filters: StaffingMatrixFilters): Promise<StaffingMatrixFilters> => {
-  const teams = ((await unwrap(req.db.from('teams').select('id, service_type_id').eq('organization_id', req.orgId))) ?? []) as MatrixTeamRow[];
+export const sanitizeMatrixFilters = async (
+  req: Request,
+  filters: StaffingMatrixFilters,
+  preloadedTeams?: MatrixTeamRow[],
+): Promise<StaffingMatrixFilters> => {
+  const teams = preloadedTeams ?? (((await unwrap(req.db.from('teams').select('id, service_type_id').eq('organization_id', req.orgId))) ?? []) as MatrixTeamRow[]);
   const plans = await loadAuthorizedPlans(req, filters, teams);
   const allowedPlanIds = new Set(plans.map((plan) => plan.id));
   const allowedServiceTypes = new Set(plans.map((plan) => plan.service_type_id).filter((id): id is string => Boolean(id)));
@@ -348,3 +411,6 @@ export const sanitizeMatrixFilters = async (req: Request, filters: StaffingMatri
     service_type_ids: filters.service_type_ids.filter((id) => allowedServiceTypes.has(id)),
     team_ids: filters.team_ids.filter((id) => allowedTeams.has(id)) };
 };
+
+export const loadOrgMatrixTeams = async (req: Request): Promise<MatrixTeamRow[]> =>
+  (((await unwrap(req.db.from('teams').select('id, service_type_id').eq('organization_id', req.orgId))) ?? []) as MatrixTeamRow[]);

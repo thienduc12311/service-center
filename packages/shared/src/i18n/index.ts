@@ -10,6 +10,7 @@ export * from './resolve-locale.js';
 export * from './format.js';
 export * from './resources.js';
 export * from './types.js';
+export * from './engine-core.js';
 export * from './engine.js';
 export * from './validate.js';
 export * from './errors.js';

@@ -46,17 +46,18 @@ interface RawPlanTime {
 const STATUS_RANK: Record<AssignmentStatus, number> = { confirmed: 2, unconfirmed: 1, declined: 0 };
 
 /** For each plan time, my status on the released request(s) that cover it. */
-const myStatusForTimes = async (req: Request, planIds: readonly string[]): Promise<Map<string, AssignmentStatus>> => {
+const myStatusForTimes = async (
+  req: Request,
+  planIds: readonly string[],
+  personId: string | null,
+): Promise<Map<string, AssignmentStatus>> => {
   const statusByTime = new Map<string, AssignmentStatus>();
-  if (planIds.length === 0) return statusByTime;
-  const me = await unwrap(
-    req.db.from('people').select('id').eq('organization_id', req.orgId).eq('profile_id', req.auth.userId).maybeSingle(),
-  );
-  if (!me) return statusByTime;
+  if (planIds.length === 0 || !personId) return statusByTime;
   // A wide window can hold hundreds of plans: one `.in()` list would pass the URL limit (W9-DATA-D3).
   const mine = await inChunks(planIds, (chunk) =>
-    unwrap(req.db.from('assignments').select('id, status').eq('person_id', me.id).eq('visibility', 'released').in('plan_id', chunk)),
+    unwrap(req.db.from('assignments').select('id, status').eq('person_id', personId).eq('visibility', 'released').in('plan_id', chunk)),
   );
+  if (mine.length === 0) return statusByTime;
   const attendance = await attendanceFor(req.db, mine.map((assignment) => assignment.id));
   for (const assignment of mine) {
     for (const interval of attendance.get(assignment.id) ?? []) {
@@ -78,26 +79,37 @@ calendarRouter.get('/', validateQuery(calendarQuerySchema), async (req, res) => 
   const { from, to, service_type_id, team_id, mine, include_rehearsals } =
     parsedQuery<CalendarQuery>(res);
 
+  // Only embed plan assignments when filtering by team_id; otherwise skip the heavy join.
+  const assignmentsSelect = team_id ? ',\n           assignments:assignments(team_id, visibility)' : '';
+
   // Paged on (starts_at, id): a long window can pass PostgREST's 1000-row cap.
-  const rows = await fetchAllPages(async (pageFrom, pageTo) => {
-    let query = raw(req.db)
-      .from('plan_times')
-      .select(
-        `id, kind, name, starts_at, ends_at,
-         plan:plans!inner(
-           id, title, status, location, service_type_id, organization_id,
-           service_type:service_types(name),
-           assignments:assignments(team_id, visibility)
-         )`,
-      )
-      .eq('plan.organization_id', req.orgId)
-      .gte('starts_at', from)
-      .lte('starts_at', to);
-    if (service_type_id) query = query.eq('plan.service_type_id', service_type_id);
-    if (!include_rehearsals) query = query.eq('kind', 'service');
-    return (await unwrap(query.order('starts_at').order('id').range(pageFrom, pageTo))) as unknown as RawPlanTime[] | null;
-  });
-  const myStatusByTime = await myStatusForTimes(req, [...new Set(rows.flatMap((row) => (row.plan ? [row.plan.id] : [])))]);
+  const [rows, me] = await Promise.all([
+    fetchAllPages(async (pageFrom, pageTo) => {
+      let query = raw(req.db)
+        .from('plan_times')
+        .select(
+          `id, kind, name, starts_at, ends_at,
+           plan:plans!inner(
+             id, title, status, location, service_type_id, organization_id,
+             service_type:service_types(name)${assignmentsSelect}
+           )`,
+        )
+        .eq('plan.organization_id', req.orgId)
+        .gte('starts_at', from)
+        .lte('starts_at', to);
+      if (service_type_id) query = query.eq('plan.service_type_id', service_type_id);
+      if (!include_rehearsals) query = query.eq('kind', 'service');
+      return (await unwrap(query.order('starts_at').order('id').range(pageFrom, pageTo))) as unknown as RawPlanTime[] | null;
+    }),
+    unwrap(
+      req.db.from('people').select('id').eq('organization_id', req.orgId).eq('profile_id', req.auth.userId).maybeSingle(),
+    ),
+  ]);
+  const myStatusByTime = await myStatusForTimes(
+    req,
+    [...new Set(rows.flatMap((row) => (row.plan ? [row.plan.id] : [])))],
+    me?.id ?? null,
+  );
 
   const events: CalendarEvent[] = [];
   for (const row of rows) {

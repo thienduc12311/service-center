@@ -168,6 +168,16 @@ export const userKeys = {
   combinedSchedule: (userId: string | null, query: unknown) => ['user', userId, 'combined-schedule', query] as const,
 };
 
+/** Slow-changing reference lists (teams, service types, folders, templates). */
+const REFERENCE_STALE_TIME = 5 * 60_000;
+
+/**
+ * Rounds "now" down to a 2-minute boundary so navigating back to Dashboard or
+ * Plans reuses the cached query instead of cache-busting on every millisecond.
+ */
+export const roundedNowIso = (): string =>
+  new Date(Math.floor(Date.now() / 120_000) * 120_000).toISOString();
+
 const useOrg = () => useAuth().organizationId;
 
 type Options<T> = Omit<UseQueryOptions<T, Error, T>, 'queryKey' | 'queryFn'>;
@@ -193,7 +203,12 @@ export const usePerson = (id: string | undefined) => {
 
 export const useTeams = () => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.teams(org), queryFn: () => api.listTeams(), enabled: Boolean(org) });
+  return useQuery({
+    queryKey: keys.teams(org),
+    queryFn: () => api.listTeams(),
+    enabled: Boolean(org),
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 export const useServiceTypes = () => {
@@ -202,6 +217,7 @@ export const useServiceTypes = () => {
     queryKey: keys.serviceTypes(org),
     queryFn: () => api.listServiceTypes(),
     enabled: Boolean(org),
+    staleTime: REFERENCE_STALE_TIME,
   });
 };
 
@@ -336,9 +352,11 @@ export const useCalendar = (query: CalendarQueryRequest) => {
 
 export const useMySchedule = (query: { include_past?: boolean; status?: string } = {}) => {
   const org = useOrg();
+  // Normalize default `include_past: false` so Dashboard and MySchedulePage share one cache entry.
+  const normalized = { ...query, include_past: query.include_past ?? false };
   return useQuery({
-    queryKey: keys.mySchedule(org, query),
-    queryFn: () => api.mySchedule(query),
+    queryKey: keys.mySchedule(org, normalized),
+    queryFn: () => api.mySchedule(normalized),
     enabled: Boolean(org),
   });
 };
@@ -352,9 +370,14 @@ export const useBlockouts = (query: { scope?: 'mine' | 'organization'; person_id
   });
 };
 
-export const useCalendarFeed = () => {
+export const useCalendarFeed = (enabled = true) => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.calendarFeed(org), queryFn: () => api.getCalendarFeed(), enabled: Boolean(org) });
+  return useQuery({
+    queryKey: keys.calendarFeed(org),
+    queryFn: () => api.getCalendarFeed(),
+    enabled: Boolean(org) && enabled,
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 export const useDeliveryStatus = () => {
@@ -492,12 +515,50 @@ export const useInvalidateOrg = () => {
   return () => client.invalidateQueries({ queryKey: keys.all(org) });
 };
 
+/** Targeted invalidation for plan list & calendar surfaces. */
+export const useInvalidatePlans = () => {
+  const org = useOrg();
+  const client = useQueryClient();
+  return () =>
+    Promise.all([
+      client.invalidateQueries({ queryKey: [...keys.all(org), 'plans'] }),
+      client.invalidateQueries({ queryKey: [...keys.all(org), 'calendar'] }),
+    ]);
+};
+
+/** Targeted invalidation for one plan detail and (optionally) its summary/schedule surfaces. */
+export const useInvalidatePlan = (planId: string | undefined) => {
+  const org = useOrg();
+  const client = useQueryClient();
+  return (includeSchedule = false) =>
+    Promise.all([
+      ...(planId ? [client.invalidateQueries({ queryKey: keys.plan(org, planId) })] : []),
+      client.invalidateQueries({ queryKey: [...keys.all(org), 'plans'] }),
+      ...(includeSchedule
+        ? [
+            client.invalidateQueries({ queryKey: [...keys.all(org), 'my-schedule'] }),
+            client.invalidateQueries({ queryKey: [...keys.all(org), 'calendar'] }),
+            client.invalidateQueries({ queryKey: [...keys.all(org), 'notifications'] }),
+            client.invalidateQueries({ queryKey: [...keys.all(org), 'releases'] }),
+          ]
+        : []),
+    ]);
+};
+
 export const useRespondToAssignment = () => {
-  const invalidate = useInvalidateOrg();
+  const org = useOrg();
+  const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'confirmed' | 'declined' }) =>
       api.respondToAssignment(id, { status }),
-    onSuccess: invalidate,
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: [...keys.all(org), 'my-schedule'] }),
+        client.invalidateQueries({ queryKey: [...keys.all(org), 'plan'] }),
+        client.invalidateQueries({ queryKey: [...keys.all(org), 'plans'] }),
+        client.invalidateQueries({ queryKey: [...keys.all(org), 'calendar'] }),
+        client.invalidateQueries({ queryKey: [...keys.all(org), 'notifications'] }),
+      ]),
   });
 };
 
@@ -508,7 +569,12 @@ export const useAccessMembers = () => {
 
 export const useFolderTree = () => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.folders(org), queryFn: () => api.folderTree(), enabled: Boolean(org) });
+  return useQuery({
+    queryKey: keys.folders(org),
+    queryFn: () => api.folderTree(),
+    enabled: Boolean(org),
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 // ------------------------------------------------------------------ F02 --
@@ -580,7 +646,12 @@ export const useRosterAudit = (personId: string | null, enabled = true, limit: n
 
 export const useTagCatalog = (enabled = true) => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.tagCatalog(org), queryFn: () => api.rosterTagCatalog(), enabled: Boolean(org) && enabled });
+  return useQuery({
+    queryKey: keys.tagCatalog(org),
+    queryFn: () => api.rosterTagCatalog(),
+    enabled: Boolean(org) && enabled,
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 export const useIdentityReconciliations = (enabled: boolean) => {
@@ -741,7 +812,12 @@ export const useMessage = (id: string | undefined) => {
 
 export const useMessageTemplates = (enabled = true) => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.messageTemplates(org), queryFn: () => api.messageTemplates(), enabled: Boolean(org) && enabled });
+  return useQuery({
+    queryKey: keys.messageTemplates(org),
+    queryFn: () => api.messageTemplates(),
+    enabled: Boolean(org) && enabled,
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 /**
@@ -925,7 +1001,12 @@ export const useInvalidateMedia = () => {
 
 export const useStageTemplates = () => {
   const org = useOrg();
-  return useQuery({ queryKey: keys.stageTemplates(org), queryFn: () => api.stageTemplates(), enabled: Boolean(org) });
+  return useQuery({
+    queryKey: keys.stageTemplates(org),
+    queryFn: () => api.stageTemplates(),
+    enabled: Boolean(org),
+    staleTime: REFERENCE_STALE_TIME,
+  });
 };
 
 export const usePlanStageLayouts = (planId: string | undefined) => {
