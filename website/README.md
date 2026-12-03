@@ -28,7 +28,7 @@ Then open http://localhost:4321. (Also available as the `website` entry in `.cla
 Edit `assets/js/config.js` only:
 
 ```js
-appStoreUrl: 'https://apps.apple.com/app/service-center/id…',
+appStoreUrl: 'https://apps.apple.com/us/app/service-center-ag/id6826502654', // live
 playStoreUrl: 'https://play.google.com/store/apps/details?id=com.servicecenter.app',
 ```
 
