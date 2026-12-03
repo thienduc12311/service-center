@@ -38,6 +38,9 @@ test('backend-no-console-log', () => {
 test('shared-root-import', () => {
   assert.equal(count(sharedRootImport, "import { x } from '@service-center/shared/src/lib/x';", 'frontend/src/a.ts'), 1);
   assert.equal(count(sharedRootImport, "import { x } from '@service-center/shared';", 'frontend/src/a.ts'), 0);
+  // Subpaths declared in packages/shared/package.json `exports` are public entry points.
+  assert.equal(count(sharedRootImport, "import { x } from '@service-center/shared/i18n/engine-core';", 'frontend/src/a.ts'), 0);
+  assert.equal(count(sharedRootImport, "import { x } from '@service-center/shared/i18n/engine';", 'frontend/src/a.ts'), 1);
 });
 
 test('route-local-schemas', () => {

@@ -1,6 +1,7 @@
 // TypeScript source rules. Each rule takes (sourceFile, relPath) and returns
 // violations; the message is what an agent or reviewer sees, so it says what
 // to do instead.
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 /** @typedef {{ rule: string; file: string; line: number; message: string }} Violation */
@@ -75,13 +76,23 @@ export const backendNoConsoleLog = (sf, rel) => {
   return out;
 };
 
-/** Everything crossing the package boundary is exported from packages/shared/src/index.ts. */
-export const sharedRootImport = (sf, rel) => {
+const sharedManifest = new URL('../../packages/shared/package.json', import.meta.url);
+const sharedEntryPoints = new Set(
+  Object.keys(JSON.parse(readFileSync(sharedManifest, 'utf8')).exports ?? {})
+    .map((key) => key.replace(/^\./, '@service-center/shared')),
+);
+
+/**
+ * Everything crossing the package boundary goes through an entry point declared
+ * in packages/shared/package.json `exports` (the root, or a split-out subpath).
+ */
+export const sharedRootImport = (sf, rel, entryPoints = sharedEntryPoints) => {
   const out = [];
   walk(sf, (node) => {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier
-      && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text.startsWith('@service-center/shared/')) {
-      out.push(at('shared-root-import', sf, rel, node, "Import from '@service-center/shared' and export the symbol from packages/shared/src/index.ts."));
+      && ts.isStringLiteral(node.moduleSpecifier) && node.moduleSpecifier.text.startsWith('@service-center/shared/')
+      && !entryPoints.has(node.moduleSpecifier.text)) {
+      out.push(at('shared-root-import', sf, rel, node, "Import from '@service-center/shared' (export the symbol from packages/shared/src/index.ts), or from a subpath declared in packages/shared/package.json `exports`."));
     }
   });
   return out;
