@@ -34,3 +34,13 @@ jobs:
       - run: npm run typecheck
       - run: npm run test
       - run: npm run i18n:check
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - run: supabase db start # applies every migration, then seed.sql
+      - run: supabase/tests/run-all.sh # rolled-back suites, incl. trigger-functions-check.sql

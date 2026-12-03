@@ -1,0 +1,221 @@
+{
+ "r01e759": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 26,
+  "cost_usd": 1.0410322,
+  "turns": 27,
+  "duration_s": 334,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r04b998": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 20,
+  "cost_usd": 0.8424310000000002,
+  "turns": 21,
+  "duration_s": 245,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r0ac071": {
+  "opened": [
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 32,
+  "cost_usd": 1.0987212000000002,
+  "turns": 33,
+  "duration_s": 284,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r17ba9b": {
+  "opened": [
+   "README.md",
+   "docs/adr"
+  ],
+  "skills": [],
+  "tool_calls": 34,
+  "cost_usd": 1.0910024,
+  "turns": 35,
+  "duration_s": 515,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r1b22b8": {
+  "opened": [
+   "CONTEXT.md",
+   "README.md",
+   "docs/adr"
+  ],
+  "skills": [],
+  "tool_calls": 29,
+  "cost_usd": 1.001763,
+  "turns": 30,
+  "duration_s": 253,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r28e929": {
+  "opened": [
+   ".agents/skills/supabase-postgres-best-practices",
+   ".agents/skills/supabase-postgres-best-practices/",
+   ".agents/skills/supabase-postgres-best-practices/*/",
+   ".agents/skills/supabase-postgres-best-practices/SKILL.md",
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 30,
+  "cost_usd": 1.0791522,
+  "turns": 31,
+  "duration_s": 196,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r2cf2e8": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 39,
+  "cost_usd": 1.1965748000000003,
+  "turns": 40,
+  "duration_s": 454,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r33ef15": {
+  "opened": [
+   "docs/adr"
+  ],
+  "skills": [],
+  "tool_calls": 30,
+  "cost_usd": 0.9571724000000001,
+  "turns": 31,
+  "duration_s": 371,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r423c4f": {
+  "opened": [
+   "CONTEXT.md",
+   "README.md",
+   "docs/adr"
+  ],
+  "skills": [],
+  "tool_calls": 29,
+  "cost_usd": 1.0468686,
+  "turns": 30,
+  "duration_s": 329,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r65b20e": {
+  "opened": [
+   ".agents/skills/supabase-postgres-best-practices",
+   ".agents/skills/supabase-postgres-best-practices/",
+   ".agents/skills/supabase-postgres-best-practices/*",
+   ".agents/skills/supabase-postgres-best-practices/SKILL.md",
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 31,
+  "cost_usd": 1.0218889999999998,
+  "turns": 32,
+  "duration_s": 190,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r6d6ddf": {
+  "opened": [
+   "docs/adr"
+  ],
+  "skills": [],
+  "tool_calls": 30,
+  "cost_usd": 1.037606,
+  "turns": 31,
+  "duration_s": 284,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r7fb502": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 26,
+  "cost_usd": 0.8577359999999998,
+  "turns": 27,
+  "duration_s": 264,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "r993205": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 24,
+  "cost_usd": 0.8545759999999999,
+  "turns": 25,
+  "duration_s": 357,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "ra2ecf8": {
+  "opened": [
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 26,
+  "cost_usd": 0.9176507999999999,
+  "turns": 27,
+  "duration_s": 450,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "rc79df6": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 25,
+  "cost_usd": 1.0504293999999998,
+  "turns": 26,
+  "duration_s": 377,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "rcc4be7": {
+  "opened": [
+   ".agents/skills/supabase-postgres-best-practices",
+   ".agents/skills/supabase-postgres-best-practices/",
+   ".agents/skills/supabase-postgres-best-practices/*",
+   ".agents/skills/supabase-postgres-best-practices/SKILL.md",
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 37,
+  "cost_usd": 1.1931946,
+  "turns": 38,
+  "duration_s": 367,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "rf5b2ba": {
+  "opened": [],
+  "skills": [],
+  "tool_calls": 33,
+  "cost_usd": 0.938948,
+  "turns": 34,
+  "duration_s": 487,
+  "is_error": false,
+  "subtype": "success"
+ },
+ "rf79fe8": {
+  "opened": [
+   "README.md"
+  ],
+  "skills": [],
+  "tool_calls": 34,
+  "cost_usd": 0.9883011999999999,
+  "turns": 35,
+  "duration_s": 514,
+  "is_error": false,
+  "subtype": "success"
+ }
+}

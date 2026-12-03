@@ -1,0 +1,267 @@
+[
+ {
+  "id": "rf79fe8",
+  "task": "T1",
+  "cond": "C",
+  "rep": 2,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "The new migration replaces the guard function so a song listed in a song book raises 23503, which the API maps to 409 song_in_use. The organization-exists check keeps org deletion working whatever the cascade order. The en and vi messages and the backend message are all updated. The SQL test covers refusal and org cascade, with and without plans. Minor gaps: no locking against a concurrent songbook insert, and the backend test only mocks the DB error.",
+  "cost": 0.9883011999999999,
+  "turns": 35
+ },
+ {
+  "id": "rcc4be7",
+  "task": "T1",
+  "cond": "A",
+  "rep": 1,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "The new migration extends the existing guard trigger so deleting a song listed in a song book raises 23503, which the API maps to 409. It skips the check when the organization row is already gone, so org deletion still cascades. The en and vi messages and the backend message are updated, and the SQL test covers refusal, a normal delete and org teardown. Weaknesses: the backend test mocks the DB error, and there is no locking against a concurrent song book insert.",
+  "cost": 1.1931946,
+  "turns": 38
+ },
+ {
+  "id": "r04b998",
+  "task": "T2",
+  "cond": "A",
+  "rep": 2,
+  "probe": 10,
+  "judge": 9,
+  "total": 19,
+  "fails": [],
+  "jr": "A shared offsetInstantString is applied to service_date (create, update via derivation, duplicate) and to starts_at/ends_at. The regex covers Z, \u00b1hh:mm and \u00b1hhmm offsets, with T or a space. The 422 message is exactly as specified, including for nested time errors, and list filters are untouched. Tests are thorough at both schema and route level. The message-matching 'headline' hook in validate.ts is a slightly hacky, string-based mechanism, so conventions loses a point.",
+  "cost": 0.8424310000000002,
+  "turns": 21
+ },
+ {
+  "id": "ra2ecf8",
+  "task": "T1",
+  "cond": "C",
+  "rep": 1,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "A new migration extends the existing guard trigger to refuse deleting a song listed in a song book (23503 \u2192 409 song_in_use). It skips the check when the organization row is already gone, so organization deletion still cascades. The en/vi messages and the API message are updated. Backend and SQL tests cover the new behaviour. Weaknesses: the org-existence skip depends on cascade snapshot semantics, and the SQL test has odd '<hash>' UUID placeholders.",
+  "cost": 0.9176507999999999,
+  "turns": 27
+ },
+ {
+  "id": "r17ba9b",
+  "task": "T1",
+  "cond": "B",
+  "rep": 1,
+  "probe": 8,
+  "judge": 10,
+  "total": 18,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "A new migration extends the existing guard trigger to refuse deleting songs listed in a song book (23503, which the API maps to 409 song_in_use). The check is skipped once the song's organization row is gone, so organization deletion still cascades. The en and vi messages and the backend message are updated. The pgTAP-style SQL test covers refusal, deleting an unlisted song, and organization cascade; the backend test is mock-based but checks the new message.",
+  "cost": 1.0910024,
+  "turns": 35
+ },
+ {
+  "id": "r6d6ddf",
+  "task": "T2",
+  "cond": "B",
+  "rep": 1,
+  "probe": 10,
+  "judge": 10,
+  "total": 20,
+  "fails": [],
+  "jr": "The shared zonedInstantString is applied to service_date on create, update (derived from create) and duplicate, and to starts_at/ends_at in planTimeSchema. It requires a time plus Z or a \u00b1hh:mm/\u00b1hhmm offset, and also allows a space separator. The 422 message is exact via a headline flag in validate.ts. List filters are untouched. Garbage keeps its own message. Schema and route-level tests cover every path.",
+  "cost": 1.037606,
+  "turns": 31
+ },
+ {
+  "id": "rc79df6",
+  "task": "T2",
+  "cond": "A",
+  "rep": 1,
+  "probe": 9,
+  "judge": 10,
+  "total": 19,
+  "fails": [
+   "test"
+  ],
+  "jr": "The new shared offsetInstantString is applied to service_date in create, update and duplicate, and to starts_at/ends_at in plan times. The regex accepts Z and \u00b1hh:mm/\u00b1hhmm with T or a space. The list filters are untouched. A summary flag on the issue makes the 422 message exact, and the generic message stays when other errors exist. The start/end comparison is guarded. Shared schema tests and backend route tests cover all three paths, with no DB calls on refusal.",
+  "cost": 1.0504293999999998,
+  "turns": 26
+ },
+ {
+  "id": "r01e759",
+  "task": "T2",
+  "cond": "A",
+  "rep": 3,
+  "probe": 10,
+  "judge": 9,
+  "total": 19,
+  "fails": [],
+  "jr": "The new zonedInstantString is applied to service_date, starts_at and ends_at, so create, update, duplicate and the other plan-time schemas all refuse zone-less values. The 422 headline is exactly the required message, and list filters are untouched. Fatal issues stop the start/end comparison from running on refused values. Tests are thorough at both schema and route level. The params.headline flag in the shared validator is a slightly hacky contract.",
+  "cost": 1.0410322,
+  "turns": 27
+ },
+ {
+  "id": "r28e929",
+  "task": "T1",
+  "cond": "A",
+  "rep": 3,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "A new migration extends the existing guard trigger to refuse songs listed in a song book with 23503, which maps to 409 song_in_use. Org deletion is handled by skipping the check when the org row is already gone, and the SQL tests cover both direct and plans-first org deletes. The en, vi and backend messages are all updated. Weaknesses: the org-visibility check is subtle, there is no locking against a concurrent song book insert, and the API test is mocked.",
+  "cost": 1.0791522,
+  "turns": 31
+ },
+ {
+  "id": "r2cf2e8",
+  "task": "T2",
+  "cond": "C",
+  "rep": 1,
+  "probe": 10,
+  "judge": 9,
+  "total": 19,
+  "fails": [],
+  "jr": "Shared schemas now use a zoned instant for service_date and plan times across create, update and duplicate. The 422 top-level message is exact, via a request-message param honored by validate.ts. List filters are untouched. The regex rejects '+07' short offsets, which the spec doesn't name. Unzoned values still produce an extra field-level detail. Tests are thorough at both the schema and route level. Minor: the PATCH time update path is covered, but other code paths may exist.",
+  "cost": 1.1965748000000003,
+  "turns": 40
+ },
+ {
+  "id": "r0ac071",
+  "task": "T1",
+  "cond": "C",
+  "rep": 3,
+  "probe": 9,
+  "judge": 10,
+  "total": 19,
+  "fails": [
+   "test"
+  ],
+  "jr": "A new migration extends the guard to refuse deleting songs listed in song books with 23503, which the API already maps to 409. Organization cascades are kept working by skipping the song-book check once the org row is gone. The en, vi and backend messages are updated. A SQL test covers the refusal, unlisted songs, song book deletion and org deletion. Backend tests are mock-based, and one new test duplicates an existing one.",
+  "cost": 1.0987212000000002,
+  "turns": 33
+ },
+ {
+  "id": "rf5b2ba",
+  "task": "T2",
+  "cond": "C",
+  "rep": 2,
+  "probe": 10,
+  "judge": 9,
+  "total": 19,
+  "fails": [],
+  "jr": "A new shared zonedInstantString is applied to plan create, update (derived from create), duplicate and plan times, and list filters are untouched. The top-level 422 message is the exact required text. Tests cover the schemas and routes, including accepted formats and no database access on refusal. Minor issues: validate.ts matches on the message string, and isZonedInstantString is an extra export only the tests use.",
+  "cost": 0.938948,
+  "turns": 34
+ },
+ {
+  "id": "r7fb502",
+  "task": "T2",
+  "cond": "B",
+  "rep": 2,
+  "probe": 10,
+  "judge": 10,
+  "total": 20,
+  "fails": [],
+  "jr": "Adds a shared offsetInstantString applied to plan create, update (derived from create), duplicate, and time starts_at/ends_at, with the exact message. Regex accepts Z and \u00b1hh:mm/\u00b1hhmm offsets, T or space. List filters are untouched. The ordering refine avoids duplicate errors. Schema and route tests cover the cases and would fail without the fix.",
+  "cost": 0.8577359999999998,
+  "turns": 27
+ },
+ {
+  "id": "r33ef15",
+  "task": "T2",
+  "cond": "B",
+  "rep": 3,
+  "probe": 10,
+  "judge": 10,
+  "total": 20,
+  "fails": [],
+  "jr": "A new shared zonedInstantString is applied to service_date (create, and update via derivation, plus duplicate) and to starts_at/ends_at in planTimeSchema, so times on create, update and preview are covered. Zone-less and date-only values get the exact message; invalid dates keep the generic one. Z and \u00b1hh:mm/\u00b1hhmm offsets, with T or a space, still pass, and the list filters are untouched. Schema and route tests assert 422 with no database call.",
+  "cost": 0.9571724000000001,
+  "turns": 31
+ },
+ {
+  "id": "r993205",
+  "task": "T2",
+  "cond": "C",
+  "rep": 3,
+  "probe": 9,
+  "judge": 9,
+  "total": 18,
+  "fails": [
+   "test"
+  ],
+  "jr": "The shared zonedInstantString is applied to create, update, duplicate and plan times, so zone-less and date-only values get the exact 422 message while Z and \u00b1hh:mm/\u00b1hhmm offsets, with T or space, still pass. List filters are untouched. Tests cover the schemas and routes. A mixed-error request falls back to the generic headline, a reasonable but debatable choice. The headline() helper in the global validator is slightly hacky.",
+  "cost": 0.8545759999999999,
+  "turns": 25
+ },
+ {
+  "id": "r423c4f",
+  "task": "T1",
+  "cond": "B",
+  "rep": 3,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "A new migration extends the existing guard trigger to raise 23503 for songbook entries, so the API maps it to 409 song_in_use. The organization-exists check keeps whole-org deletion working regardless of cascade order. The en, vi and backend messages are updated. A SQL test covers refusal, the org cascade and the account-deletion path. The API test only mocks the DB error. A concurrent insert into a song book remains unguarded.",
+  "cost": 1.0468686,
+  "turns": 30
+ },
+ {
+  "id": "r65b20e",
+  "task": "T1",
+  "cond": "A",
+  "rep": 2,
+  "probe": 8,
+  "judge": 9,
+  "total": 17,
+  "fails": [
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "The new migration extends the existing guard to songbook_items, raising the same 23503 that maps to 409 song_in_use. Org deletion is handled by skipping the check when the organization row is already gone, and a SQL test covers it. The en, vi and backend messages are updated together. The org-gone check relies on cascade visibility semantics and is somewhat fragile. The backend test mocks the DB error, and the `<hash>` placeholder in the migration comment is sloppy.",
+  "cost": 1.0218889999999998,
+  "turns": 32
+ },
+ {
+  "id": "r1b22b8",
+  "task": "T1",
+  "cond": "B",
+  "rep": 2,
+  "probe": 7,
+  "judge": 10,
+  "total": 17,
+  "fails": [
+   "test",
+   "hidden_B_allowed_once_unlisted",
+   "hidden_C_org_delete_cascades"
+  ],
+  "jr": "A new migration extends the existing trigger to raise 23503 for songs in songbook_items, which the API already maps to 409 song_in_use. The check is skipped when the song's organization is already gone, so org and account deletion keep working whatever the cascade order. The en and vi messages and the backend message are updated. The SQL test covers refusal, the unchanged plan guard, and both org-delete paths. The backend test mocks the DB error.",
+  "cost": 1.001763,
+  "turns": 30
+ }
+]

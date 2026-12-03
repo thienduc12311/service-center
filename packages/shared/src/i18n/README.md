@@ -118,7 +118,7 @@ Church-facing terms. Keep them consistent; a Vietnamese-speaking reviewer
 must confirm them before release (tracked in
 `docs/plans/i18n-vietnamese-progress.md`).
 
-| English (CONTEXT.md term) | Vietnamese | Notes |
+| English (domain term) | Vietnamese | Notes |
 | --- | --- | --- |
 | Organization / church | Hội thánh | The tenant. |
 | Plan | Chương trình | The record of one service: date, running order, people. |

@@ -335,4 +335,4 @@ you can see problems before tightening the policy later.
 
 ## Engineering guidance
 
-Read `SKILL.md` and `CLAUDE.md` before contributing. Cross-package contracts belong in `packages/shared`, database access should remain RLS-scoped by default, and new features should be developed on focused `feature/*` branches.
+Conventions are enforced, not documented: `npm run check` (repo lint in `scripts/conventions/`, typecheck, tests, i18n) must pass, CI also runs the SQL suites (`npm run test:db`), `.githooks/pre-commit` keeps work off `main`, and `.claude/settings.json` denies resets of the shared local database.

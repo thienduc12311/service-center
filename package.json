@@ -16,6 +16,7 @@
     "admin"
   ],
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks 2>/dev/null || true",
     "build:shared": "npm run build -w @service-center/shared",
     "dev:shared": "npm run dev -w @service-center/shared",
     "dev:backend": "npm run build:shared && npm run dev -w @service-center/backend",
@@ -33,7 +34,8 @@
     "db:reset": "supabase db reset",
     "db:diff": "supabase db diff -f",
     "db:push": "supabase db push",
-    "i18n:check": "npm run i18n:check -w @service-center/shared"
+    "i18n:check": "npm run i18n:check -w @service-center/shared",
+    "test:db": "supabase/tests/run-all.sh"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
