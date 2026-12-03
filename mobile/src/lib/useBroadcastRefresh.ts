@@ -59,7 +59,6 @@ export const useBroadcastRefresh = (
         const current = latestFilters.current;
         if (client.isFetching(current)) {
           await client.refetchQueries({ ...current, type: 'active', fetchStatus: 'fetching' }, { cancelRefetch: false });
-          return;
         }
         if (active) await client.invalidateQueries(current, { cancelRefetch: false });
       },

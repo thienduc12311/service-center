@@ -31,8 +31,10 @@ import {
 } from './live-run';
 import { useAuth } from '../providers/AuthProvider';
 
-/** How often the displayed timers are recomputed from the last state (memory only). */
+/** How often the displayed timers are recomputed during active runs (memory only). */
 const TICK_MS = 250;
+/** Slower freshness tick when a run is not actively counting, so connection staleness and age still advance. */
+const IDLE_FRESHNESS_TICK_MS = 1000;
 
 export interface LiveRunHandle {
   /** The last authoritative state; null before the first read or once access is lost. */
@@ -107,13 +109,14 @@ export const useLiveRun = (runId: string | null): LiveRunHandle => {
   });
 
   const runStatus = query.data?.state.run.status;
-  const shouldTick = visible && (runStatus === 'live' || runStatus === 'paused');
+  const activeRun = runStatus === 'live' || runStatus === 'paused';
+  const tickIntervalMs = activeRun ? TICK_MS : IDLE_FRESHNESS_TICK_MS;
   useEffect(() => {
-    if (!shouldTick) return undefined;
+    if (!visible) return undefined;
     setLocalNow(Date.now());
-    const tick = setInterval(() => setLocalNow(Date.now()), TICK_MS);
+    const tick = setInterval(() => setLocalNow(Date.now()), tickIntervalMs);
     return () => clearInterval(tick);
-  }, [shouldTick]);
+  }, [tickIntervalMs, visible]);
 
   const { refetch } = query;
   const revoked = isLiveAccessLoss(query.error) || (runId !== null && revokedRunId === runId);

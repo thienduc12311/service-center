@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,6 +14,7 @@ import {
   liveRunSchedule,
   type LiveCountdownPolicy,
   type LivePlanRuns,
+  type LiveRunCorrectionRow,
   type LiveRunHistory,
   type LiveRunState,
   type LiveRunWarningCode,
@@ -758,10 +759,10 @@ const HistoryCard = ({ runId, revision }: HistoryCardProps) => {
     if (!data) {
       return {
         effective: new Map<number, number>(),
-        correctionsByTransitionId: new Map<number, typeof data extends undefined ? never : never[]>(),
+        correctionsByTransitionId: new Map<number, LiveRunCorrectionRow[]>(),
       };
     }
-    const byId = new Map<number, typeof data.corrections>();
+    const byId = new Map<number, LiveRunCorrectionRow[]>();
     for (const c of data.corrections) {
       const bucket = byId.get(c.transition_id);
       if (bucket) bucket.push(c);

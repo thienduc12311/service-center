@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { SectionList, StyleSheet, Text, View, type SectionListData, type SectionListRenderItemInfo } from 'react-native';
+import { SectionList, StyleSheet, Text, View, type SectionListProps, type SectionListRenderItemInfo } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import {
   OPTION_CHIP_LIMIT,
@@ -19,6 +19,10 @@ import { Icon } from './icons';
 import { PressableScale } from './motion';
 import { SearchField } from './SearchField';
 import { Button, Chip } from './ui';
+
+type OptionSectionHeaderRenderer = NonNullable<
+  SectionListProps<SearchableOption, OptionSection>['renderSectionHeader']
+>;
 
 export interface SearchableOptionSheetProps {
   visible: boolean;
@@ -72,8 +76,8 @@ export const SearchableOptionSheet = ({
     },
     [close, mode, onChange, selected],
   );
-  const renderSectionHeader = useCallback(
-    ({ section }: { section: SectionListData<SearchableOption, OptionSection> }) =>
+  const renderSectionHeader = useCallback<OptionSectionHeaderRenderer>(
+    ({ section }) =>
       section.title ? <Text style={styles.sectionTitle}>{section.title}</Text> : null,
     [styles.sectionTitle],
   );

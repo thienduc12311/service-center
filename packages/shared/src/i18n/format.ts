@@ -99,6 +99,9 @@ export interface InstantFormatOptions {
 
 const toInstant = (value: string | number | Date): Date => (value instanceof Date ? new Date(value.getTime()) : new Date(value));
 
+const effectiveTimeZone = (explicit?: string): string =>
+  explicit ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+
 /** The date part of an instant in a zone (organization zone for schedules). */
 export const formatInstantDate = (
   value: string | number | Date,
@@ -109,10 +112,10 @@ export const formatInstantDate = (
   const date = toInstant(value);
   if (Number.isNaN(date.getTime())) return '';
   const resolved = intlLocale(locale);
-  const tz = options.timeZone ?? '';
+  const tz = effectiveTimeZone(options.timeZone);
   return getDateTimeFormatter(resolved, `date:${style}:${tz}`, {
     ...DATE_OPTIONS[style],
-    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+    ...(tz ? { timeZone: tz } : {}),
   }).format(date);
 };
 
@@ -121,11 +124,11 @@ export const formatInstantTime = (value: string | number | Date, locale: Display
   const date = toInstant(value);
   if (Number.isNaN(date.getTime())) return '';
   const resolved = intlLocale(locale);
-  const tz = options.timeZone ?? '';
+  const tz = effectiveTimeZone(options.timeZone);
   return getDateTimeFormatter(resolved, `time:${tz}`, {
     hour: 'numeric',
     minute: '2-digit',
-    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+    ...(tz ? { timeZone: tz } : {}),
   }).format(date);
 };
 

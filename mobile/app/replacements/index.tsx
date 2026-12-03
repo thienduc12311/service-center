@@ -1,7 +1,7 @@
 import { memo, useCallback, useMemo, useState } from 'react';
-import { RefreshControl, SectionList, StyleSheet, Text, View, type SectionListData, type SectionListRenderItemInfo } from 'react-native';
+import { RefreshControl, SectionList, StyleSheet, Text, View, type SectionListProps, type SectionListRenderItemInfo } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { type PlanDetail, type ReplacementRequestDetail, type ServiceCenterAccentName, type TeamWithPositions } from '@service-center/shared';
 import { api } from '../../src/lib/api';
@@ -87,6 +87,16 @@ const ReplacementRow = memo(({
 
 const requestKeyExtractor = (request: ReplacementRequestDetail): string => request.id;
 
+const combinePlanQueries = (results: readonly UseQueryResult<PlanDetail, Error>[]): PlanDetail[] => {
+  const loaded: PlanDetail[] = [];
+  for (const result of results) if (result.data) loaded.push(result.data);
+  return loaded;
+};
+
+type ReplacementSectionHeaderRenderer = NonNullable<
+  SectionListProps<ReplacementRequestDetail, ReplacementSectionData>['renderSectionHeader']
+>;
+
 /**
  * MOB-010 Pass B: every replacement request this Person may see (RLS: their
  * own, ones they were asked to fill, and ones on teams they schedule), grouped
@@ -108,18 +118,19 @@ export default function ReplacementsScreen() {
     enabled: Boolean(queryScope),
   });
   const planIds = useMemo(() => [...new Set((requests.data ?? []).map((request) => request.plan_id))], [requests.data]);
-  const planById = useQueries({
+  const loadedPlans = useQueries({
     queries: planIds.map((planId) => ({
       queryKey: queryKeys.plan(queryScope, planId),
       queryFn: () => api.getPlan(planId),
       enabled: Boolean(queryScope),
     })),
-    combine: (results) => {
-      const map = new Map<string, PlanDetail>();
-      for (const result of results) if (result.data) map.set(result.data.id, result.data);
-      return map;
-    },
+    combine: combinePlanQueries,
   });
+  const planById = useMemo(() => {
+    const map = new Map<string, PlanDetail>();
+    for (const plan of loadedPlans) map.set(plan.id, plan);
+    return map;
+  }, [loadedPlans]);
 
   const { teamNameById, positionNameById } = useMemo(() => {
     const teamNames = new Map<string, string>();
@@ -157,8 +168,8 @@ export default function ReplacementsScreen() {
   );
   const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.list], [styles.list, theme]);
 
-  const renderSectionHeader = useCallback(
-    ({ section }: { section: SectionListData<ReplacementRequestDetail, ReplacementSectionData> }) => (
+  const renderSectionHeader = useCallback<ReplacementSectionHeaderRenderer>(
+    ({ section }) => (
       <View style={styles.sectionHeader}>
         <SectionHeader title={t(`replacements.sections.${section.key}`)} count={section.data.length} />
       </View>
@@ -195,7 +206,7 @@ export default function ReplacementsScreen() {
       <Stack.Screen options={{ title: t('replacements.title') }} />
       <SectionList
         {...VIRTUALIZED_LIST_PROPS}
-        sections={sections}
+        sections={requests.error ? [] : sections}
         keyExtractor={requestKeyExtractor}
         renderSectionHeader={renderSectionHeader}
         renderItem={renderItem}

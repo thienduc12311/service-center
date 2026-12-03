@@ -101,7 +101,7 @@ export default function CalendarScreen() {
   );
   const canRunReports = canAnywhere('scheduling.manage');
 
-  const today = useMemo(() => toISODate(new Date()), []);
+  const today = toISODate(new Date());
   const eventCount = useMemo(() => days.reduce((total, day) => total + day.events.length, 0), [days]);
   const openPlan = useCallback((planId: string) => router.push(`/plan/${planId}`), [router]);
   const keyExtractor = useCallback((day: AgendaDay) => day.isoDate, []);

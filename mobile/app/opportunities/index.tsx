@@ -97,7 +97,7 @@ export default function OpenPositionsScreen() {
   );
   const contentContainerStyle = useMemo(() => [screenPadding(theme), styles.gap], [styles.gap, theme]);
 
-  const data = openings.data ?? [];
+  const data = openings.error ? [] : (openings.data ?? []);
 
   return (
     <Screen>
