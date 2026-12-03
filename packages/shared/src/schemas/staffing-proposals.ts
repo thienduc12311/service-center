@@ -89,6 +89,7 @@ const checkRotation = (value: z.infer<typeof rotationBody>, ctx: z.RefinementCtx
 
 export const createTeamRotationSchema = rotationBody.extend({ team_id: uuid }).superRefine(checkRotation);
 export const updateTeamRotationSchema = rotationBody.extend({ expected_revision: z.number().int().min(0) }).superRefine(checkRotation);
+export const archiveTeamRotationSchema = z.object({ expected_revision: z.number().int().min(0) });
 
 export const rotationPreviewQuerySchema = z.object({
   from: z.string().datetime({ offset: true }),
@@ -103,6 +104,7 @@ export type RecomputeStaffingProposalInput = z.infer<typeof recomputeStaffingPro
 export type CommitStaffingProposalInput = z.infer<typeof commitStaffingProposalSchema>;
 export type CreateTeamRotationInput = z.infer<typeof createTeamRotationSchema>;
 export type UpdateTeamRotationInput = z.infer<typeof updateTeamRotationSchema>;
+export type ArchiveTeamRotationInput = z.infer<typeof archiveTeamRotationSchema>;
 export type RotationPreviewQuery = z.infer<typeof rotationPreviewQuerySchema>;
 
 // ---------------------------------------------- stored proposal payloads --

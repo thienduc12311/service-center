@@ -1,0 +1,14 @@
+#!/bin/sh
+# Work happens on a branch (feature/<name>, fix/<name>, ...), never directly on main.
+# Installed by `npm install` (prepare: git config core.hooksPath .githooks).
+branch=$(git symbolic-ref --short -q HEAD)
+case "$branch" in
+  main|master|develop)
+    if [ -z "$ALLOW_MAIN_COMMIT" ]; then
+      echo "pre-commit: refusing to commit on '$branch'. Create a branch first: git checkout -b feature/<name>" >&2
+      echo "            (set ALLOW_MAIN_COMMIT=1 for a deliberate exception)" >&2
+      exit 1
+    fi
+    ;;
+esac
+exit 0

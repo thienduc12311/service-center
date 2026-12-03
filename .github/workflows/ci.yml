@@ -1,0 +1,46 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  branch-name:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Feature work happens on a prefixed branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if ! [[ "$HEAD_REF" =~ ^(feature|fix|chore|docs|refactor|test|perf|codex)/[a-z0-9._/-]+$ ]]; then
+            echo "Branch '$HEAD_REF' must be <feature|fix|chore|docs|refactor|test|perf|codex>/<kebab-name> (new features: feature/<name>)."
+            exit 1
+          fi
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # migration immutability compares against main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: cp backend/.env.example backend/.env # unit tests only need well-formed placeholders
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npm run i18n:check
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
+      - run: supabase db start # applies every migration, then seed.sql
+      - run: supabase/tests/run-all.sh # rolled-back suites, incl. trigger-functions-check.sql

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
+  archiveTeamRotationSchema,
   commitStaffingProposalSchema,
   createStaffingProposalSchema,
   createTeamRotationSchema,
@@ -8,6 +9,7 @@ import {
   rotationPreviewQuerySchema,
   updateTeamRotationSchema,
   uuid,
+  type ArchiveTeamRotationInput,
   type CommitStaffingProposalInput,
   type CreateStaffingProposalInput,
   type CreateTeamRotationInput,
@@ -61,18 +63,17 @@ staffingProposalsRouter.post('/:proposalId/commit', validateBody(commitStaffingP
   res.json(await commitProposal(req, param(req, 'proposalId'), req.body as CommitStaffingProposalInput));
 });
 
-const listRotationsQuery = z.object({
+const listRotationsQuerySchema = z.object({
   team_id: uuid.optional(),
   include_archived: z.enum(['true', 'false']).optional(),
 });
-type ListRotationsQuery = z.infer<typeof listRotationsQuery>;
-const archiveRotationBody = z.object({ expected_revision: z.number().int().min(0) });
+type ListRotationsQuery = z.infer<typeof listRotationsQuerySchema>;
 
 /** F06 `/rotations`: versioned team rotation patterns (suggestions only). */
 export const rotationsRouter: Router = Router();
 rotationsRouter.use(requireCapability('scheduling.manage'));
 
-rotationsRouter.get('/', validateQuery(listRotationsQuery), async (req, res) => {
+rotationsRouter.get('/', validateQuery(listRotationsQuerySchema), async (req, res) => {
   const query = parsedQuery<ListRotationsQuery>(res);
   res.json(await listRotations(req, query.team_id ?? null, query.include_archived === 'true'));
 });
@@ -89,8 +90,8 @@ rotationsRouter.put('/:rotationId', validateBody(updateTeamRotationSchema), asyn
   res.json(await updateRotation(req, param(req, 'rotationId'), req.body as UpdateTeamRotationInput));
 });
 
-rotationsRouter.post('/:rotationId/archive', validateBody(archiveRotationBody), async (req, res) => {
-  await archiveRotation(req, param(req, 'rotationId'), (req.body as z.infer<typeof archiveRotationBody>).expected_revision);
+rotationsRouter.post('/:rotationId/archive', validateBody(archiveTeamRotationSchema), async (req, res) => {
+  await archiveRotation(req, param(req, 'rotationId'), (req.body as ArchiveTeamRotationInput).expected_revision);
   res.status(204).end();
 });
 

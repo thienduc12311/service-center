@@ -1,0 +1,7 @@
+transcripts/
+probes/
+judge/
+build/
+*.tar
+plan.txt
+grade-order.txt

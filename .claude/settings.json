@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npm run db:reset:*)",
+      "Bash(npm run db:push:*)",
+      "Bash(supabase db reset)",
+      "Bash(supabase db reset --local:*)",
+      "Bash(supabase db push:*)",
+      "Bash(supabase migration up:*)",
+      "Bash(supabase/tests/run-all.sh --concurrency:*)"
+    ]
+  }
+}
