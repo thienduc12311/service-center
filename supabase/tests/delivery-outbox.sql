@@ -13,9 +13,10 @@ create temporary table fixture on commit drop as
 select gen_random_uuid() as plan_id;
 grant select on fixture to authenticated, service_role;
 
--- Published: a draft plan sends no assignment email (ADR-0006).
+-- Published: a draft plan sends no assignment email (ADR-0006). 03:00 UTC keeps
+-- it clear of the seed's now-relative Friday rehearsals and Sunday services.
 insert into public.plans (id, organization_id, title, service_date, created_by, status)
-select plan_id, 'aaaaaaaa-0000-4000-8000-000000000001', 'Outbox test', now() + interval '7 days',
+select plan_id, 'aaaaaaaa-0000-4000-8000-000000000001', 'Outbox test', date_trunc('day', now()) + interval '7 days 3 hours',
        '22222222-2222-4222-8222-222222222222', 'published'
   from fixture;
 
