@@ -371,7 +371,7 @@ export const PlanDetailPage = () => {
     setEditingNeeds(true);
   };
 
-  const songBook = dialog === 'song-book' ? serviceSongBookDocumentFromPlan({ plan: detail, organizationName, locale }) : null;
+  const songBook = dialog === 'song-book' ? serviceSongBookDocumentFromPlan({ plan: detail, organizationName, timeZone, locale }) : null;
   const exportSongBook = (attachments: SongBookAttachmentsByItem) => {
     if (!songBook || songBookPdf.isExporting) return;
     songBookPdf.download({ book: songBook, attachments });

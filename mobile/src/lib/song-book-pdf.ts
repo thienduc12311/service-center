@@ -2,11 +2,13 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, degrees, type PDFPage } from 'pdf-lib';
 import {
   serviceSongBookChartDocument,
   serviceSongBookTitle,
   songBookImagePlacement,
+  songBookLabelPlacement,
+  songBookPageLabel,
   type ServiceSongBookSong,
   type SkippedSongBookFile,
   type SongBookAttachment,
@@ -18,6 +20,7 @@ import { newIdempotencyKey } from './idempotency';
 import {
   embeddableImageType,
   songBookCoverPrintOptions,
+  songBookLabelPrintOptions,
   songBookPdfName,
   songBookTextPrintOptions,
   type SongBookPdfFile,
@@ -29,6 +32,8 @@ import {
  * cover, then each song's chart (printed exactly as the song's own PDF is),
  * followed by the files chosen for it — PDFs page for page, images one to a
  * page, documents (text, Markdown, in-app documents, Word) as text pages.
+ * Every page copied from a PDF or made from an image is labelled with its
+ * song and file at the top-left; text pages carry the same words as a heading.
  *
  * The OS web view prints the cover, charts and text pages; pdf-lib merges them
  * with the downloaded files. Everything lives in a private temporary folder
@@ -81,21 +86,35 @@ const docxText = async (bytes: Uint8Array): Promise<string> => {
   return result.value;
 };
 
-/** What a chosen file contributes, ready to be merged. */
+/**
+ * What a chosen file contributes, ready to be merged. Pages copied from a PDF
+ * or made from an image carry `label`, a strip naming the song and file; text
+ * pages already open with the same words as a heading.
+ */
 type PreparedAttachment =
-  | { kind: 'pdf'; bytes: Uint8Array }
-  | { kind: 'image'; bytes: Uint8Array; type: 'png' | 'jpeg' };
+  | { kind: 'pdf'; bytes: Uint8Array; label: Uint8Array | null }
+  | { kind: 'image'; bytes: Uint8Array; type: 'png' | 'jpeg'; label: Uint8Array | null };
 
-const prepareImage = async (file: File): Promise<PreparedAttachment> => {
+/** The page label strip; without it the file still goes in, just unlabelled. */
+const labelOrNull = async (label: string): Promise<Uint8Array | null> => {
+  try {
+    return await printPart(songBookLabelPrintOptions(label));
+  } catch (error) {
+    console.warn('Song book: a page label could not be written', error);
+    return null;
+  }
+};
+
+const prepareImage = async (file: File, label: Uint8Array | null): Promise<PreparedAttachment> => {
   const bytes = await file.bytes();
   const type = embeddableImageType(bytes);
-  if (type) return { kind: 'image', bytes, type };
+  if (type) return { kind: 'image', bytes, type, label };
   // WebP and GIF cannot go into a PDF as they are; the OS re-encodes them as PNG.
   const rendered = await ImageManipulator.manipulate(file.uri).renderAsync();
   const png = await rendered.saveAsync({ format: SaveFormat.PNG });
   const converted = new File(png.uri);
   try {
-    return { kind: 'image', bytes: await converted.bytes(), type: 'png' };
+    return { kind: 'image', bytes: await converted.bytes(), type: 'png', label };
   } finally {
     if (converted.exists) converted.delete();
   }
@@ -103,44 +122,77 @@ const prepareImage = async (file: File): Promise<PreparedAttachment> => {
 
 const prepare = async (folder: Directory, attachment: SongBookAttachment, songTitle: string): Promise<PreparedAttachment> => {
   const { material, format } = attachment;
-  const textTitle = `${songTitle} — ${material.title}`;
+  const textTitle = songBookPageLabel(songTitle, material.title);
   switch (format) {
-    case 'pdf':
-      return { kind: 'pdf', bytes: await (await download(folder, attachment)).bytes() };
-    case 'image':
-      return prepareImage(await download(folder, attachment));
+    case 'pdf': {
+      const bytes = await (await download(folder, attachment)).bytes();
+      return { kind: 'pdf', bytes, label: await labelOrNull(textTitle) };
+    }
+    case 'image': {
+      const file = await download(folder, attachment);
+      return prepareImage(file, await labelOrNull(textTitle));
+    }
     case 'text': {
       const body = await (await download(folder, attachment)).text();
-      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })) };
+      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })), label: null };
     }
     case 'document': {
       const document = await api.fileDocument(material.file_id, material.version_id ?? undefined);
-      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body: document.body })) };
+      const bytes = await printPart(songBookTextPrintOptions({ title: textTitle, body: document.body }));
+      return { kind: 'pdf', bytes, label: null };
     }
     case 'docx': {
       const body = await docxText(await (await download(folder, attachment)).bytes());
-      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })) };
+      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })), label: null };
     }
     case 'unsupported':
       throw new UnsupportedAttachmentError(`${material.filename ?? material.title} cannot be converted on this device.`);
   }
 };
 
-/** Copies every page of a PDF onto the end of `book`; false for an encrypted or unreadable file. */
-const appendPdf = async (book: PDFDocument, bytes: Uint8Array): Promise<boolean> => {
+/** Copies every page of a PDF onto the end of `book`; null for an encrypted file. */
+const appendPdf = async (book: PDFDocument, bytes: Uint8Array): Promise<PDFPage[] | null> => {
   const part = await PDFDocument.load(bytes, { ignoreEncryption: true });
   // An encrypted file loads, but its pages would copy across unreadable.
-  if (part.isEncrypted) return false;
+  if (part.isEncrypted) return null;
   const pages = await book.copyPages(part, part.getPageIndices());
   for (const page of pages) book.addPage(page);
-  return true;
+  return pages;
+};
+
+/** Stamps the song/file label at the shown top-left of each page, upright whatever its rotation. */
+const stampLabel = async (book: PDFDocument, pages: readonly PDFPage[], label: Uint8Array): Promise<void> => {
+  const [strip] = await book.embedPdf(label);
+  if (!strip) return;
+  for (const page of pages) {
+    // Fence the page's own drawing in a saved graphics state first, so a
+    // transform it leaves behind (common in scans) cannot move the label.
+    page.translateContent(0, 0);
+    const crop = page.getCropBox();
+    const { rotate, ...box } = songBookLabelPlacement({
+      cropX: crop.x,
+      cropY: crop.y,
+      cropWidth: crop.width,
+      cropHeight: crop.height,
+      rotation: page.getRotation().angle,
+    });
+    page.drawPage(strip, { ...box, rotate: degrees(rotate) });
+  }
 };
 
 const appendPrepared = async (book: PDFDocument, prepared: PreparedAttachment): Promise<boolean> => {
-  if (prepared.kind === 'pdf') return appendPdf(book, prepared.bytes);
-  const image = prepared.type === 'png' ? await book.embedPng(prepared.bytes) : await book.embedJpg(prepared.bytes);
-  const { pageWidth, pageHeight, ...placement } = songBookImagePlacement(image.width, image.height);
-  book.addPage([pageWidth, pageHeight]).drawImage(image, placement);
+  let pages: PDFPage[] | null;
+  if (prepared.kind === 'pdf') {
+    pages = await appendPdf(book, prepared.bytes);
+  } else {
+    const image = prepared.type === 'png' ? await book.embedPng(prepared.bytes) : await book.embedJpg(prepared.bytes);
+    const { pageWidth, pageHeight, ...placement } = songBookImagePlacement(image.width, image.height);
+    const page = book.addPage([pageWidth, pageHeight]);
+    page.drawImage(image, placement);
+    pages = [page];
+  }
+  if (!pages) return false;
+  if (prepared.label) await stampLabel(book, pages, prepared.label);
   return true;
 };
 

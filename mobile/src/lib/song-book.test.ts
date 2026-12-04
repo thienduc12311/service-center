@@ -3,6 +3,7 @@ import type { ServiceSongBookDocument } from '@service-center/shared';
 import {
   embeddableImageType,
   songBookCoverPrintOptions,
+  songBookLabelPrintOptions,
   songBookPdfName,
   songBookTextHtml,
   songBookTextPrintOptions,
@@ -32,6 +33,14 @@ describe('song book print parts', () => {
     expect(page.html).not.toContain('<script>');
     expect(page.html).toContain('&lt;script&gt;');
     expect(songBookTextHtml({ title: 'A & B', body: '' })).toContain('<h1>A &amp; B</h1>');
+  });
+
+  it('prints the page label as a one-line strip, text only, escaped', () => {
+    const strip = songBookLabelPrintOptions('Chúa Là <Tình Yêu>\n — Lead sheet');
+    expect([strip.width, strip.height]).toEqual([468, 12]);
+    expect(strip.html).toContain('Chúa Là &lt;Tình Yêu&gt; — Lead sheet');
+    expect(strip.html).toContain('background: transparent');
+    expect(strip.html).toContain('white-space: nowrap');
   });
 
   it('is named as the website names the same book', () => {

@@ -21,7 +21,7 @@ import { CHART_PAGE, chartFormattingFromRow, escapeHtml } from './chart-html.js'
 import { renderChartContext, resolvePlanItemChartContext } from './chart-context.js';
 import { formatDuration } from './dates.js';
 import { translatorFor, type FixedTranslator } from '../i18n/engine.js';
-import { formatCalendarDate } from '../i18n/format.js';
+import { formatInstantDate } from '../i18n/format.js';
 import type { SupportedLocale } from '../i18n/locales.js';
 
 type SongsTranslator = FixedTranslator<'songs'>;
@@ -60,6 +60,11 @@ export interface ServiceSongBookDocument {
 export interface ServiceSongBookDocumentInput {
   plan: PlanDetail;
   organizationName: string;
+  /**
+   * The organization's IANA zone. `service_date` is an instant, so the day on
+   * the cover is the day the service happens there, not the UTC day.
+   */
+  timeZone: string;
   /** Defaults to English. */
   locale?: SupportedLocale;
 }
@@ -68,14 +73,16 @@ export interface ServiceSongBookDocumentInput {
 export const serviceSongBookDocumentFromPlan = ({
   plan,
   organizationName,
+  timeZone,
   locale = 'en',
 }: ServiceSongBookDocumentInput): ServiceSongBookDocument => {
   const t = translatorFor(locale, 'songs');
   return {
   locale,
   title: plan.title,
-  // A calendar date: formatted without shifting it through the viewer's zone.
-  dateLabel: formatCalendarDate(plan.service_date, locale, 'longDate'),
+  // The service's own day, in the organization's zone (an evening service
+  // west of UTC is already the next day in UTC).
+  dateLabel: formatInstantDate(plan.service_date, locale, 'longDate', { timeZone }),
   organizationName,
   location: plan.location,
   songs: plan.items.flatMap((item): ServiceSongBookSong[] => {
@@ -502,4 +509,76 @@ export const songBookImagePlacement = (imageWidth: number, imageHeight: number):
   const width = imageWidth * scale;
   const height = imageHeight * scale;
   return { pageWidth, pageHeight, x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height };
+};
+
+/**
+ * The label stamped on every page that comes from an attached PDF or image,
+ * so a loose printed page still says which song it belongs to. Text pages
+ * already carry the same words as their heading.
+ */
+export const songBookPageLabel = (songTitle: string, fileTitle: string): string => `${songTitle} — ${fileTitle}`;
+
+/**
+ * The label is drawn once as a small strip (by each app's own text renderer,
+ * so any script prints) and stamped onto the pages. Sizes in PDF points.
+ */
+export const SONG_BOOK_LABEL = {
+  /** The strip's own size: a single line, clipped to fit. */
+  widthPt: 468,
+  heightPt: 12,
+  fontSizePt: 8,
+  /** Distance from the page's visible top and left edges. */
+  insetPt: 14,
+} as const;
+
+/** A page as pdf-lib reports it: its crop box (what a reader shows) and `/Rotate`. */
+export interface SongBookLabelTarget {
+  cropX: number;
+  cropY: number;
+  cropWidth: number;
+  cropHeight: number;
+  /** Degrees clockwise, as stored; anything but a multiple of 90 counts as 0. */
+  rotation: number;
+}
+
+/** Where to draw the strip in the page's own (unrotated) space, and how to turn it. */
+export interface SongBookLabelPlacement {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Counter-clockwise degrees, as pdf-lib's `rotate` takes them. */
+  rotate: 0 | 90 | 180 | 270;
+}
+
+/**
+ * Places the strip at the top-left of the page as it is displayed, reading
+ * left to right, whatever the page's `/Rotate` — a scanned sheet stored
+ * sideways still gets an upright label. A page narrower than the strip
+ * shrinks it to fit.
+ */
+export const songBookLabelPlacement = (page: SongBookLabelTarget): SongBookLabelPlacement => {
+  const turn = ((Math.round(page.rotation / 90) % 4) + 4) % 4;
+  const { cropX, cropY, cropWidth: w, cropHeight: h } = page;
+  const shownWidth = turn % 2 === 0 ? w : h;
+  const shownHeight = turn % 2 === 0 ? h : w;
+  const inset = SONG_BOOK_LABEL.insetPt;
+  const scale = Math.max(0, Math.min(1, (shownWidth - inset * 2) / SONG_BOOK_LABEL.widthPt));
+  const width = SONG_BOOK_LABEL.widthPt * scale;
+  const height = SONG_BOOK_LABEL.heightPt * scale;
+
+  // The strip's bottom-left corner as displayed (origin bottom-left).
+  const u = inset;
+  const v = shownHeight - inset - height;
+  // Back into the page's own space: a reader turns the page clockwise by `/Rotate`.
+  switch (turn) {
+    case 1:
+      return { x: cropX + w - v, y: cropY + u, width, height, rotate: 90 };
+    case 2:
+      return { x: cropX + w - u, y: cropY + h - v, width, height, rotate: 180 };
+    case 3:
+      return { x: cropX + v, y: cropY + h - u, width, height, rotate: 270 };
+    default:
+      return { x: cropX + u, y: cropY + v, width, height, rotate: 0 };
+  }
 };

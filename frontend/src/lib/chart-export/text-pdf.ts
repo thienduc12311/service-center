@@ -7,7 +7,7 @@
  * fallback: a Vietnamese lyric sheet comes out readable, not as boxes.
  */
 
-import { CHART_PAGE } from '@service-center/shared';
+import { CHART_PAGE, SONG_BOOK_LABEL } from '@service-center/shared';
 import { loadUnicodeChartFonts, unicodeChartFamilies } from './fonts';
 import type { ChartPdfDocument, ChartPdfPage, ChartPdfText, ChartPdfTextStyle } from './types';
 
@@ -113,6 +113,41 @@ export const layoutTextPdf = ({ title, body }: TextPdfInput, measure: MeasureTex
 /** The text as PDF bytes, written by the chart PDF writer. */
 export const textPdfBytes = async (input: TextPdfInput): Promise<ArrayBuffer> => {
   const laidOut = layoutTextPdf(input);
+  const fonts = await loadUnicodeChartFonts(unicodeChartFamilies(laidOut));
+  const { writeChartPdf } = await import('./pdf');
+  return writeChartPdf(laidOut, fonts).output('arraybuffer');
+};
+
+const LABEL_INK = { r: 85, g: 85, b: 85 };
+const labelStyle: ChartPdfTextStyle = { family: 'helvetica', bold: false, size: SONG_BOOK_LABEL.fontSizePt, color: LABEL_INK };
+
+/** Cuts the text back, word by word if it can, until it fits with an ellipsis. */
+const fitOnOneLine = (text: string, width: number, measure: (value: string) => number): string => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  if (measure(line) <= width) return line;
+  let cut = line.length;
+  while (cut > 0 && measure(`${line.slice(0, cut).trimEnd()}…`) > width) cut -= 1;
+  return `${line.slice(0, cut).trimEnd()}…`;
+};
+
+/**
+ * The song book's page label (`Song — File`) as a one-line strip the size of
+ * `SONG_BOOK_LABEL`, to be stamped onto pages copied from attached files.
+ */
+export const layoutLabelPdf = (label: string, measure: MeasureText = canvasMeasure()): ChartPdfDocument => {
+  const text = fitOnOneLine(label, SONG_BOOK_LABEL.widthPt, (value) => measure(value, SONG_BOOK_LABEL.fontSizePt, false));
+  return {
+    title: label,
+    widthPt: SONG_BOOK_LABEL.widthPt,
+    heightPt: SONG_BOOK_LABEL.heightPt,
+    // A baseline that leaves room for descenders inside the strip.
+    pages: [{ boxes: [], texts: [{ text, x: 0, baseline: SONG_BOOK_LABEL.fontSizePt, width: 0, style: labelStyle }] }],
+  };
+};
+
+/** The label strip as PDF bytes, with the same Unicode fonts as every other page. */
+export const labelPdfBytes = async (label: string): Promise<ArrayBuffer> => {
+  const laidOut = layoutLabelPdf(label);
   const fonts = await loadUnicodeChartFonts(unicodeChartFamilies(laidOut));
   const { writeChartPdf } = await import('./pdf');
   return writeChartPdf(laidOut, fonts).output('arraybuffer');

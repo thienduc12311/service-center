@@ -10,6 +10,9 @@ import {
   selectSongBookAttachments,
   setSongBookKeysIncluded,
   songBookImagePlacement,
+  songBookLabelPlacement,
+  songBookPageLabel,
+  SONG_BOOK_LABEL,
   songBookAttachmentKey,
   songBookSelectableKeys,
   songBookAttachments,
@@ -103,6 +106,7 @@ describe('serviceSongBookDocumentFromPlan', () => {
     const document = serviceSongBookDocumentFromPlan({
       plan: plan([header, songItem()]),
       organizationName: 'Grace Church',
+      timeZone: 'UTC',
     });
 
     expect(document.songs).toHaveLength(1);
@@ -121,6 +125,7 @@ describe('serviceSongBookDocumentFromPlan', () => {
     const document = serviceSongBookDocumentFromPlan({
       plan: plan([songItem({ arrangement: null, arrangement_id: null })]),
       organizationName: 'Grace Church',
+      timeZone: 'UTC',
     });
 
     expect(document.songs[0]).toMatchObject({
@@ -153,6 +158,7 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
     const book = serviceSongBookDocumentFromPlan({
       plan: plan([songItem({ arrangement_id: 'arrangement-c', arrangement: inC, key_override: 'D' })]),
       organizationName: 'Grace Church',
+      timeZone: 'UTC',
     });
     expect(book.songs[0]).toMatchObject({ key: 'D', arrangementName: 'Acoustic in C', hasChart: true });
     expect(book.songs[0]?.chordpro).toBe('[D]Amazing [A]grace');
@@ -160,7 +166,7 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
 
   it('uses the item sequence override and leaves the arrangement sequence alone', () => {
     const item = songItem({ sequence_override: ['C', 'V1', 'C'] });
-    const book = serviceSongBookDocumentFromPlan({ plan: plan([item]), organizationName: 'x' });
+    const book = serviceSongBookDocumentFromPlan({ plan: plan([item]), organizationName: 'x', timeZone: 'UTC' });
     expect(book.songs[0]?.sequence).toEqual(['C', 'V1', 'C']);
     expect(item.arrangement?.sequence).toEqual(['Intro', 'V1', 'C1']);
   });
@@ -169,6 +175,7 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
     const book = serviceSongBookDocumentFromPlan({
       plan: plan([songItem({ arrangement_id: null, arrangement: null, key_override: 'E', default_arrangement: { ...inC, is_default: true } })]),
       organizationName: 'x',
+      timeZone: 'UTC',
     });
     expect(book.songs[0]).toMatchObject({ key: 'E', arrangementName: 'Acoustic in C', hasChart: true });
     expect(book.songs[0]?.chordpro).toBe('[E]Amazing [B]grace');
@@ -178,6 +185,7 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
     const book = serviceSongBookDocumentFromPlan({
       plan: plan([songItem({ arrangement: { ...inC, id: 'arrangement-1', song_id: 'song-2' } })]),
       organizationName: 'x',
+      timeZone: 'UTC',
     });
     expect(book.songs[0]).toMatchObject({ hasChart: false, chordpro: '' });
     expect(book.songs[0]?.unavailableMessage).toMatch(/no longer available/);
@@ -187,6 +195,7 @@ describe('serviceSongBookDocumentFromPlan — F11 effective chart context', () =
     const book = serviceSongBookDocumentFromPlan({
       plan: plan([songItem({ arrangement: { ...inC, id: 'arrangement-1', song_key: null }, song: { ...songItem().song!, default_key: null } })]),
       organizationName: 'x',
+      timeZone: 'UTC',
     });
     expect(book.songs[0]).toMatchObject({ hasChart: false, chordpro: '' });
     expect(book.songs[0]?.unavailableMessage).toMatch(/cannot be shown in D/);
@@ -203,6 +212,7 @@ const document = (): ServiceSongBookDocument => ({
   songs: serviceSongBookDocumentFromPlan({
     plan: plan([songItem()]),
     organizationName: 'Grace Church',
+    timeZone: 'UTC',
   }).songs,
 });
 
@@ -382,5 +392,56 @@ describe('songBookImagePlacement', () => {
     const wide = songBookImagePlacement(3000, 1000);
     expect([wide.pageWidth, wide.pageHeight]).toEqual([792, 612]);
     expect(songBookImagePlacement(100, 50)).toMatchObject({ width: 100, height: 50, x: 346, y: 281 });
+  });
+});
+
+describe('serviceSongBookDocumentFromPlan — service date', () => {
+  // 7:30 PM on Tuesday, December 8 in Los Angeles is already Wednesday in UTC.
+  const evening = { ...plan([songItem()]), service_date: '2026-12-09T03:30:00Z' };
+
+  it("dates the cover by the organization's own day, not the UTC day", () => {
+    expect(
+      serviceSongBookDocumentFromPlan({ plan: evening, organizationName: 'x', timeZone: 'America/Los_Angeles' }).dateLabel,
+    ).toBe('December 8, 2026');
+    expect(serviceSongBookDocumentFromPlan({ plan: evening, organizationName: 'x', timeZone: 'Asia/Ho_Chi_Minh' }).dateLabel).toBe(
+      'December 9, 2026',
+    );
+  });
+});
+
+describe('songBookLabelPlacement', () => {
+  /** Where a point of the page's own space appears once a reader applies `/Rotate` (origin bottom-left). */
+  const shown = (turn: number, w: number, h: number, px: number, py: number): [number, number] => {
+    if (turn === 90) return [py, w - px];
+    if (turn === 180) return [w - px, h - py];
+    if (turn === 270) return [h - py, px];
+    return [px, py];
+  };
+  const radians = (degrees: number) => (degrees * Math.PI) / 180;
+
+  it.each([0, 90, 180, 270])('puts an upright strip at the shown top-left of a page stored at /Rotate %i', (rotation) => {
+    const [w, h, cropX, cropY] = [612, 792, 10, 20];
+    const placed = songBookLabelPlacement({ cropX, cropY, cropWidth: w, cropHeight: h, rotation });
+    const shownHeight = rotation % 180 === 0 ? h : w;
+    const inset = SONG_BOOK_LABEL.insetPt;
+
+    // The strip's corner lands inset from the shown top-left...
+    const [u, v] = shown(rotation, w, h, placed.x - cropX, placed.y - cropY);
+    expect(u).toBeCloseTo(inset);
+    expect(v).toBeCloseTo(shownHeight - inset - placed.height);
+    // ...and its text runs left to right, its top facing up.
+    const along = shown(rotation, w, h, Math.cos(radians(placed.rotate)), Math.sin(radians(placed.rotate)));
+    const origin = shown(rotation, w, h, 0, 0);
+    expect(along[0] - origin[0]).toBeCloseTo(1);
+    expect(along[1] - origin[1]).toBeCloseTo(0);
+  });
+
+  it('shrinks the strip on a page narrower than it, and keeps it whole on a wide one', () => {
+    expect(songBookLabelPlacement({ cropX: 0, cropY: 0, cropWidth: 248, cropHeight: 400, rotation: 0 }).width).toBeCloseTo(220);
+    expect(songBookLabelPlacement({ cropX: 0, cropY: 0, cropWidth: 792, cropHeight: 612, rotation: 0 }).width).toBe(SONG_BOOK_LABEL.widthPt);
+  });
+
+  it('names the song and the file', () => {
+    expect(songBookPageLabel('Amazing Grace', 'Lead sheet')).toBe('Amazing Grace — Lead sheet');
   });
 });

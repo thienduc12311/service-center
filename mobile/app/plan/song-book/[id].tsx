@@ -39,10 +39,13 @@ export default function SongBookScreen() {
     refetchInterval: REHEARSAL_MANIFEST_TTL_SECONDS * 1000,
   });
 
-  const organizationName = user?.memberships.find((item) => item.organization.id === organizationId)?.organization.name ?? '';
+  const organization = user?.memberships.find((item) => item.organization.id === organizationId)?.organization;
+  const organizationName = organization?.name ?? '';
+  // The plan screen's zone: the service's day where the organization is.
+  const timeZone = organization?.timezone ?? 'UTC';
   const book = useMemo(
-    () => (plan.data ? serviceSongBookDocumentFromPlan({ plan: plan.data, organizationName, locale }) : null),
-    [plan.data, organizationName, locale],
+    () => (plan.data ? serviceSongBookDocumentFromPlan({ plan: plan.data, organizationName, timeZone, locale }) : null),
+    [plan.data, organizationName, timeZone, locale],
   );
   const attachments = useMemo(
     () => (manifest.data ? songBookAttachmentsFromManifest(manifest.data) : null),

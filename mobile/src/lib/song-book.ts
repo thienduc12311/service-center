@@ -1,6 +1,7 @@
 import {
   CHART_PAGE,
   SONG_BOOK_COVER_PAGE,
+  SONG_BOOK_LABEL,
   chartPdfFilename,
   escapeHtml,
   renderServiceSongBookCoverHtml,
@@ -81,6 +82,44 @@ export const songBookTextPrintOptions = (page: SongBookTextPage): SongBookPrintO
     margins: { top: margin, right: margin, bottom: margin, left: margin },
   };
 };
+
+/**
+ * The page label (`Song — File`) as a one-line strip the size of
+ * `SONG_BOOK_LABEL`, stamped onto pages copied from attached PDFs and images.
+ * No background, so only the words are drawn over the page; a label too long
+ * for the strip ends in an ellipsis.
+ */
+export const songBookLabelHtml = (label: string): string => `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'" />
+    <style>
+      @page { size: ${SONG_BOOK_LABEL.widthPt}pt ${SONG_BOOK_LABEL.heightPt}pt; margin: 0; }
+      html, body { margin: 0; padding: 0; background: transparent; }
+      body {
+        width: ${SONG_BOOK_LABEL.widthPt}pt;
+        height: ${SONG_BOOK_LABEL.heightPt}pt;
+        overflow: hidden;
+        color: #555555;
+        font-family: Helvetica, Arial, sans-serif;
+        font-size: ${SONG_BOOK_LABEL.fontSizePt}pt;
+        line-height: ${SONG_BOOK_LABEL.heightPt}pt;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+    </style>
+  </head>
+  <body>${escapeHtml(label.replace(/\s+/g, ' ').trim())}</body>
+</html>
+`;
+
+export const songBookLabelPrintOptions = (label: string): SongBookPrintOptions => ({
+  html: songBookLabelHtml(label),
+  width: SONG_BOOK_LABEL.widthPt,
+  height: SONG_BOOK_LABEL.heightPt,
+  margins: NO_MARGINS,
+});
 
 /** The image encodings a PDF can embed as they are. */
 export type EmbeddableImageType = 'png' | 'jpeg';
