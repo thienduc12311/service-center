@@ -1,0 +1,53 @@
+import {login,api,SB,ANON,SVC,ORG_A as A} from './h.mjs';
+import {randomUUID} from 'node:crypto'; import fs from 'node:fs';
+const PLAN='ac3a1282-9322-462f-a0cd-2cf32c4f2c7f';
+const T={}; for(const c of ['ownera','mema','ownerb','memb','outsider'])T[c]=await login(c); T.anon=null;
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==','base64');
+const log=(k,v)=>console.log(k.padEnd(58),v);
+const req=async(method,url,tk,body,ct='image/png',extra={})=>{const r=await fetch(url,{method,headers:{apikey:ANON,...(tk?{Authorization:'Bearer '+tk}:{}),...(body?{'content-type':ct}:{}),...extra},body});return r.status+' '+(await r.text()).slice(0,100).replace(/\s+/g,' ');};
+const obj=p=>`${SB}/storage/v1/object/attachments/${p}`;
+const mk=async(name='w.png',size=png.length)=>{const r=await api(T.ownera,'POST','/api/v1/files/upload-intents',{owner:{kind:'plan',id:PLAN},filename:name,mime_type:'image/png',size_bytes:size,idempotency_key:randomUUID()},A);return r.j;};
+let i=await mk(); const P=i.upload.path, fileId=i.file.id, vid=i.version.id;
+log('LIVE intent: ownerb raw POST to its path',await req('POST',obj(P),T.ownerb,png));
+log('LIVE intent: memb raw POST',await req('POST',obj(P),T.memb,png));
+log('LIVE intent: mema (member of A) raw POST',await req('POST',obj(P),T.mema,png));
+log('LIVE intent: outsider raw POST',await req('POST',obj(P),T.outsider,png));
+log('LIVE intent: anon raw POST',await req('POST',obj(P),null,png));
+log('LIVE intent: ownera POST sibling path (other filename)',await req('POST',obj(P.replace('w.png','evil.png')),T.ownera,png));
+log('LIVE intent: ownera POST other org folder path',await req('POST',obj(P.replace(A,'b5247919-53ca-480c-8463-57b4d87dc371')),T.ownera,png));
+log('LIVE intent: ownera legit raw POST (own JWT)',await req('POST',obj(P),T.ownera,png));
+log('legit path again (duplicate, no upsert)',await req('POST',obj(P),T.ownera,png));
+log('upsert overwrite pending (x-upsert) ownera',await req('POST',obj(P),T.ownera,Buffer.concat([png,png]),'image/png',{'x-upsert':'true'}));
+const fin=await api(T.ownera,'POST',`/api/v1/files/${fileId}/finalize`,{version_id:vid},A);log('finalize',fin.s+' '+JSON.stringify(fin.j).slice(0,160));
+log('after finalize: ownera upsert overwrite',await req('POST',obj(P),T.ownera,png,'image/png',{'x-upsert':'true'}));
+log('after finalize: ownera PUT overwrite',await req('PUT',obj(P),T.ownera,png));
+log('read raw ownera (authenticated GET)',await req('GET',obj(P).replace('/object/','/object/authenticated/'),T.ownera));
+log('read raw mema (member)',await req('GET',obj(P).replace('/object/','/object/authenticated/'),T.mema));
+log('read raw ownerb',await req('GET',obj(P).replace('/object/','/object/authenticated/'),T.ownerb));
+log('read raw anon (public url)',await req('GET',`${SB}/storage/v1/object/public/attachments/${P}`,null));
+log('read raw anon (authenticated url)',await req('GET',obj(P).replace('/object/','/object/authenticated/'),null));
+log('list objects ownerb',await req('POST',`${SB}/storage/v1/object/list/attachments`,T.ownerb,JSON.stringify({prefix:A+'/',limit:5}),'application/json'));
+log('list objects ownera',await req('POST',`${SB}/storage/v1/object/list/attachments`,T.ownera,JSON.stringify({prefix:A+'/',limit:5}),'application/json'));
+log('DELETE object ownerb',await req('DELETE',obj(P),T.ownerb));
+log('DELETE object mema',await req('DELETE',obj(P),T.mema));
+log('move object ownerb',await req('POST',`${SB}/storage/v1/object/move`,T.ownerb,JSON.stringify({bucketId:'attachments',sourceKey:P,destinationKey:A+'/x/y.png'}),'application/json'));
+// signed upload url holder (anon) on a fresh intent
+let j=await mk('s.png'); 
+log('signed URL PUT by anon holder (legit token)',await req('PUT',j.upload.signed_url,null,png,'image/png'));
+// abandon then PUT (D5)
+j=await mk('ab.png'); const ab=await api(T.ownera,'POST',`/api/v1/files/${j.file.id}/abandon`,{version_id:j.version.id},A);log('abandon',String(ab.s));
+log('D5: signed PUT after abandon',await req('PUT',j.upload.signed_url,null,png,'image/png'));
+log('D5: ownera raw POST after abandon',await req('POST',obj(j.upload.path),T.ownera,png));
+// expired
+j=await mk('ex.png'); 
+import('node:child_process').then(({execSync})=>{execSync(`docker exec supabase_db_service-center psql -U postgres -Atc "update attachment_versions set upload_expires_at=now()-interval '1 minute' where id='${j.version.id}'"`);});
+await new Promise(r=>setTimeout(r,1500));
+log('expired intent: signed PUT',await req('PUT',j.upload.signed_url,null,png,'image/png'));
+log('expired intent: ownera raw POST',await req('POST',obj(j.upload.path),T.ownera,png));
+// declared size vs actual / mime mismatch on live intent
+j=await mk('big.png',70); const big=Buffer.alloc(5000,1);
+log('size mismatch: upload 5000B vs declared 70',await req('POST',obj(j.upload.path),T.ownera,big));
+const f2=await api(T.ownera,'POST',`/api/v1/files/${j.file.id}/finalize`,{version_id:j.version.id},A);log('  finalize after size mismatch',f2.s+' '+JSON.stringify(f2.j).slice(0,140));
+j=await mk('mime.png');
+log('mime mismatch: text/html body on png intent',await req('POST',obj(j.upload.path),T.ownera,'<script>alert(1)</script>','text/html'));
+const f3=await api(T.ownera,'POST',`/api/v1/files/${j.file.id}/finalize`,{version_id:j.version.id},A);log('  finalize after mime mismatch',f3.s+' '+JSON.stringify(f3.j).slice(0,140));

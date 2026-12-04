@@ -1,0 +1,17 @@
+﻿Report,Staffing and follow-up
+Generated at (UTC),2026-12-04T17:31:41.457Z
+Timezone,America/Toronto
+Dates,2026-01-01 to 2026-12-31
+Plan statuses,published
+Responses,confirmed; unconfirmed; declined
+Service types,all permitted
+Teams,all permitted
+Archived people,included
+Rehearsals,excluded
+Definition: Needed,People the plan asks for in that position (plan position needs).
+Definition: Confirmed,"Released requests the person accepted. Planned participation, not attendance."
+Definition: Pending,Released requests not yet answered.
+Definition: Declined,Released requests the person declined.
+Definition: Vacancies,"Needed minus (confirmed + pending), never below zero. Prepared (unreleased) requests never fill a need here."
+
+Date,Plan,Service type,Team,Position,Needed,Confirmed,Pending,Declined,Vacancies

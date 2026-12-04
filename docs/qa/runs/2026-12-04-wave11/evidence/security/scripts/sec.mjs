@@ -1,0 +1,30 @@
+import {login,apiAt,pg,SB,ANON,ORG_A as A,ORG_B as B} from './h.mjs'; import {randomUUID} from 'node:crypto'; import {execSync} from 'node:child_process';
+const Q=q=>execSync(`docker exec supabase_db_service-center psql -U postgres -Atc "${q}"`).toString().trim();
+const S='http://localhost:4300';const log=(k,v)=>console.log(k.padEnd(66),v);
+const own=await login('ownera'),mem=await login('mema'),ob=await login('ownerb');
+const PLAN='ac3a1282-9322-462f-a0cd-2cf32c4f2c7f';
+// SEC-01 hostile strings stored verbatim as data, never as markup in JSON responses
+const x='<script>alert(1)</script><img src=x onerror=alert(1)>"\'`${7*7}{{7*7}}';
+let r=await apiAt(S,own,'POST','/api/v1/songs',{title:'W11 '+x,author:x},A);log('SEC-01 song with hostile title/author',r.s+' stored verbatim='+(r.j.title==='W11 '+x));
+const sid=r.j.id;
+r=await apiAt(S,own,'GET',`/api/v1/songs/${sid}`,undefined,A);log('  response content-type / nosniff',(r.h.get('content-type')||'')+' / '+r.h.get('x-content-type-options'));
+for(const u of ['javascript:alert(1)','data:text/html,<script>alert(1)</script>','file:///etc/passwd','vbscript:x','//evil.example/x','http://user:pw@example.com/x','HTTP://EXAMPLE.COM/ok','https://example.com/ok']){r=await apiAt(S,own,'POST','/api/v1/files/links',{owner:{kind:'plan',id:PLAN},title:'l',url:u,idempotency_key:randomUUID()},A);log('SEC-01 file link '+u.slice(0,34),String(r.s));}
+for(const [n,b] of [['mime image/svg+xml',{mime_type:'image/svg+xml',size_bytes:10}],['mime text/html',{mime_type:'text/html',size_bytes:10}],['mime application/x-msdownload',{mime_type:'application/x-msdownload',size_bytes:10}],['size 0',{mime_type:'image/png',size_bytes:0}],['size 25MB+1',{mime_type:'image/png',size_bytes:25*1024*1024+1}],['size NaN',{mime_type:'image/png',size_bytes:'big'}],['filename traversal',{mime_type:'image/png',size_bytes:10,filename:'../../etc/passwd.png'}],['filename NUL/long',{mime_type:'image/png',size_bytes:10,filename:'a\u0000b.png'}]]){r=await apiAt(S,own,'POST','/api/v1/files/upload-intents',{owner:{kind:'plan',id:PLAN},filename:'x.png',idempotency_key:randomUUID(),...b},A);log('SEC-01 upload intent '+n,r.s+' '+String(r.j.code||'')+(r.s===201?' path='+r.j.upload?.path?.split('/').pop():''));}
+// notes / chat bodies
+r=await apiAt(S,own,'GET','/health');log('SEC-02 API security headers',['x-content-type-options','x-frame-options','strict-transport-security','content-security-policy','referrer-policy','cross-origin-resource-policy'].map(h=>h+'='+(r.h.get(h)||'-')).join(' | ').slice(0,300));
+// CORS
+for(const o of ['https://evil.example','http://localhost:5190','null']){const p=await fetch(S+'/api/v1/plans',{method:'OPTIONS',headers:{Origin:o,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization,x-organization-id'}});log('SEC-02 CORS preflight origin '+o,p.status+' ACAO='+p.headers.get('access-control-allow-origin')+' creds='+p.headers.get('access-control-allow-credentials'));}
+const g=await fetch(S+'/api/v1/plans?page=1',{headers:{Origin:'https://evil.example',Authorization:'Bearer '+own,'X-Organization-Id':A}});log('SEC-02 simple GET from evil origin: ACAO header',String(g.headers.get('access-control-allow-origin')));
+// public tokens
+for(const p of ['/api/v1/calendar-feed/'+'A'.repeat(43)+'.ics','/api/v1/calendar-feed/scoped/'+'A'.repeat(43)+'.ics','/api/v1/assignment-responses/'+'A'.repeat(43),'/api/v1/invitations/'+'A'.repeat(43),'/api/v1/public/plans/nope','/api/v1/public/set-lists/nope']){const q=await fetch(S+p);log('SEC-02 public token '+p.slice(0,46),q.status);}
+// timing: valid-format vs malformed token
+const t=async(p)=>{const a=[];for(let i=0;i<15;i++){const t0=performance.now();await fetch(S+p);a.push(performance.now()-t0);}a.sort((x,y)=>x-y);return a[7].toFixed(1);};
+log('SEC-02 feed token timing p50 ms: well-formed unknown vs malformed',(await t('/api/v1/calendar-feed/'+'B'.repeat(43)+'.ics'))+' vs '+(await t('/api/v1/calendar-feed/x.ics')));
+// rate limiting on unauthenticated routes
+const st={};for(let i=0;i<150;i++){const q=await fetch(S+'/api/v1/invitations/'+randomUUID().replace(/-/g,''));st[q.status]=(st[q.status]||0)+1;}log('SEC-02 150 rapid GET /invitations/<bad> statuses',JSON.stringify(st));
+const st2={};for(let i=0;i<40;i++){const q=await fetch(SB+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:ANON,'content-type':'application/json'},body:JSON.stringify({email:'nobody@example.test',password:'x'+i})});st2[q.status]=(st2[q.status]||0)+1;}log('SEC-02 40 rapid bad password logins (GoTrue)',JSON.stringify(st2));
+// forged foreign IDs in mutations
+const bPlan=Q(`select id from plans where organization_id='${B}' limit 1`),bSong=Q(`select id from songs where organization_id='${B}' limit 1`),bTeam=Q(`select id from teams where organization_id='${B}' limit 1`),bPerson=Q(`select id from people where organization_id='${B}' limit 1`);
+const tests=[['PATCH /plans/<B plan>','PATCH',`/api/v1/plans/${bPlan}`,{title:'x'}],['DELETE /plans/<B plan>','DELETE',`/api/v1/plans/${bPlan}`],['GET /plans/<B plan>','GET',`/api/v1/plans/${bPlan}`],['PATCH /songs/<B song>','PATCH',`/api/v1/songs/${bSong}`,{title:'x'}],['DELETE /songs/<B song>','DELETE',`/api/v1/songs/${bSong}`],['GET /teams/<B team>','GET',`/api/v1/teams/${bTeam}`],['GET /people/<B person>','GET',`/api/v1/people/${bPerson}`],['POST plan item w/ B song',`POST`,`/api/v1/plans/${PLAN}/items`,{item_type:'song',title:'x',song_id:bSong}],['POST position w/ B team','POST',`/api/v1/plans/${PLAN}/positions`,{team_id:bTeam,name:'x',needed:1}],['POST file link on B plan','POST','/api/v1/files/links',{owner:{kind:'plan',id:bPlan},title:'l',url:'https://example.com',idempotency_key:randomUUID()}],['GET /plans/<B>/files','GET',`/api/v1/plans/${bPlan}/files`]];
+for(const [n,m,p,b] of tests){r=await apiAt(S,own,m,p,b,A);log('SEC-02 ownerA (hdr A) '+n,r.s+' '+String(r.j.code||r.j.error||'').slice(0,40));}
+console.log('B rows intact:',Q(`select (select count(*) from plans where id='${bPlan}'),(select title from songs where id='${bSong}')`));
