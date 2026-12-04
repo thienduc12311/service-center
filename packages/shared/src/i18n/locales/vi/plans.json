@@ -470,6 +470,48 @@
     "notesHint": "Chỉ hiện những ghi chú bạn được đọc. Bất kỳ ai nhận bản in đều sẽ thấy những gì bạn in kèm.",
     "frameTitle": "Xem trước bản in thứ tự chương trình"
   },
+  "songBookExport": {
+    "title": "Xuất sách bài hát",
+    "intro": "Hợp âm của mỗi bài hát được in trước, sau đó là các tệp đính kèm bạn chọn ở đây. Có thể thêm PDF, hình ảnh (PNG, JPEG, WebP, GIF) và tài liệu (Word, văn bản, Markdown và tài liệu soạn trong ứng dụng) vào sách.",
+    "selectAll": "Chọn tất cả",
+    "deselectAll": "Bỏ chọn tất cả",
+    "selectAllFor": "Chọn tất cả tệp của {{title}}",
+    "deselectAllFor": "Bỏ chọn tất cả tệp của {{title}}",
+    "selectAllEverywhere": "Chọn tất cả tệp của mọi bài hát",
+    "deselectAllEverywhere": "Bỏ chọn tất cả tệp của mọi bài hát",
+    "songSelected_other": "Đã chọn {{selected}}/{{count}} tệp",
+    "totalSelected_other": "Sẽ thêm {{count}} tệp đính kèm",
+    "noFiles": "Không có tệp đính kèm.",
+    "noChart": "Chưa có hợp âm: bài hát này chỉ in các tệp bạn chọn.",
+    "noSongs": "Chương trình này không có bài hát, nên sách chỉ gồm thứ tự chương trình.",
+    "loading": "Đang tải tệp đính kèm…",
+    "unsupported": "Không thể thêm vào PDF",
+    "export": "Xuất",
+    "format": {
+      "pdf": "PDF",
+      "image": "Hình ảnh",
+      "text": "Văn bản",
+      "document": "Tài liệu",
+      "docx": "Word",
+      "unsupported": "Không hỗ trợ"
+    },
+    "source": {
+      "item": "Trong mục này",
+      "song": "Trong bài hát",
+      "arrangement": "Trong bản phối"
+    }
+  },
+  "mobileSongBook": {
+    "open": "Sách bài hát",
+    "title": "Sách bài hát",
+    "share": "Chia sẻ PDF",
+    "print": "In",
+    "shareTitle": "Chia sẻ sách bài hát",
+    "preparing": "Đang tạo sách bài hát… Có thể mất một lúc nếu có nhiều tệp.",
+    "done_other": "Sách bài hát đã sẵn sàng: {{count}} trang.",
+    "failed": "Không thể tạo sách bài hát. Hãy kiểm tra kết nối và thử lại.",
+    "planLoading": "Đang tải chương trình…"
+  },
   "share": {
     "heading": "Chia sẻ công khai",
     "state": {

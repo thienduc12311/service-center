@@ -10,9 +10,14 @@
  */
 
 import type { PlanDetail } from '../types/domain.js';
-import type { RehearsalManifestItem, RehearsalMaterial, RehearsalMaterialSource } from '../types/rehearsal.js';
+import type {
+  RehearsalManifest,
+  RehearsalManifestItem,
+  RehearsalMaterial,
+  RehearsalMaterialSource,
+} from '../types/rehearsal.js';
 import type { ChartDocument, ChartFormatting } from './chart-html.js';
-import { chartFormattingFromRow, escapeHtml } from './chart-html.js';
+import { CHART_PAGE, chartFormattingFromRow, escapeHtml } from './chart-html.js';
 import { renderChartContext, resolvePlanItemChartContext } from './chart-context.js';
 import { formatDuration } from './dates.js';
 import { translatorFor, type FixedTranslator } from '../i18n/engine.js';
@@ -187,6 +192,9 @@ const coverStyles = (): string => `
       background: #ffffff;
       break-after: page;
     }
+
+    /* A print renderer (the phone's) would otherwise add a blank last page. */
+    .cover-page:last-child { break-after: auto; }
 
     .cover-header h1 { margin: 0; font-size: 26pt; font-weight: 500; line-height: 1.12; letter-spacing: 0.01em; }
     .cover-header h2 { margin: 0.04in 0 0; font-size: 17pt; font-weight: 700; line-height: 1.15; }
@@ -386,4 +394,112 @@ export const songBookAttachments = (item: Pick<RehearsalManifestItem, 'materials
     seen.add(material.file_id);
     return [{ material, format }];
   });
+};
+
+/**
+ * Identifies one attached file under one scheduled song. The same file can
+ * hang off a song that is scheduled twice, and each time it is chosen apart.
+ */
+export const songBookAttachmentKey = (itemId: string, attachment: SongBookAttachment): string =>
+  `${itemId}:${attachment.material.file_id}`;
+
+/** Whether the book can print this file at all; the rest are shown but cannot be chosen. */
+export const isSongBookAttachmentIncludable = (attachment: SongBookAttachment): boolean =>
+  attachment.format !== 'unsupported';
+
+/** The keys of the files under one song that can actually be chosen. */
+export const songBookSelectableKeys = (itemId: string, files: readonly SongBookAttachment[]): string[] =>
+  files.filter(isSongBookAttachmentIncludable).map((file) => songBookAttachmentKey(itemId, file));
+
+/** Ticks or unticks one file: its key leaves or joins the exclusions. */
+export const toggleSongBookExclusion = (excludedKeys: ReadonlySet<string>, key: string): Set<string> => {
+  const next = new Set(excludedKeys);
+  if (next.has(key)) next.delete(key);
+  else next.add(key);
+  return next;
+};
+
+/** Select all (`included`) or deselect all of the given files, leaving every other choice alone. */
+export const setSongBookKeysIncluded = (
+  excludedKeys: ReadonlySet<string>,
+  keys: readonly string[],
+  included: boolean,
+): Set<string> => {
+  const next = new Set(excludedKeys);
+  for (const key of keys) {
+    if (included) next.delete(key);
+    else next.add(key);
+  }
+  return next;
+};
+
+/** The printable files attached to each scheduled song, keyed by plan item id. */
+export type SongBookAttachmentsByItem = ReadonlyMap<string, readonly SongBookAttachment[]>;
+
+/** Every item's printable files, read from the plan's rehearsal manifest. */
+export const songBookAttachmentsFromManifest = (manifest: Pick<RehearsalManifest, 'items'>): SongBookAttachmentsByItem =>
+  new Map(manifest.items.map((item) => [item.item_id, songBookAttachments(item)]));
+
+/** What a song book is built from, on the website and the phone alike. */
+export interface SongBookExportInput {
+  book: ServiceSongBookDocument;
+  /**
+   * The attached files chosen to follow each song, keyed by plan item id
+   * (see `selectSongBookAttachments`). A song missing here gets its chart only.
+   */
+  attachments: SongBookAttachmentsByItem;
+}
+
+/** An attached file that could not be put in the book. */
+export interface SkippedSongBookFile {
+  songTitle: string;
+  fileTitle: string;
+}
+
+/**
+ * The files that go into the book: every includable file attached to each
+ * song except those the reader left out (by `songBookAttachmentKey`). Choices
+ * are recorded as exclusions so a file is in the book unless somebody
+ * unticked it, and a song with no files left keeps no entry.
+ */
+export const selectSongBookAttachments = (
+  attachments: SongBookAttachmentsByItem,
+  excludedKeys: ReadonlySet<string>,
+): Map<string, SongBookAttachment[]> => {
+  const selected = new Map<string, SongBookAttachment[]>();
+  for (const [itemId, files] of attachments) {
+    const chosen = files.filter(
+      (attachment) =>
+        isSongBookAttachmentIncludable(attachment) && !excludedKeys.has(songBookAttachmentKey(itemId, attachment)),
+    );
+    if (chosen.length > 0) selected.set(itemId, chosen);
+  }
+  return selected;
+};
+
+/** Where an image goes on its own page of the book, in PDF points (origin bottom-left). */
+export interface SongBookImagePlacement {
+  pageWidth: number;
+  pageHeight: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const PT_PER_IN = 72;
+
+/**
+ * One image to a letter page, turned to suit it (landscape for a wide image)
+ * and scaled down, never up, to fit inside the chart's own margins, centred.
+ */
+export const songBookImagePlacement = (imageWidth: number, imageHeight: number): SongBookImagePlacement => {
+  const portrait = imageHeight >= imageWidth;
+  const pageWidth = (portrait ? CHART_PAGE.widthIn : CHART_PAGE.heightIn) * PT_PER_IN;
+  const pageHeight = (portrait ? CHART_PAGE.heightIn : CHART_PAGE.widthIn) * PT_PER_IN;
+  const margin = CHART_PAGE.marginIn * PT_PER_IN;
+  const scale = Math.min((pageWidth - margin * 2) / imageWidth, (pageHeight - margin * 2) / imageHeight, 1);
+  const width = imageWidth * scale;
+  const height = imageHeight * scale;
+  return { pageWidth, pageHeight, x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height };
 };

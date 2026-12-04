@@ -7,7 +7,14 @@ import {
   serviceSongBookChartDocument,
   serviceSongBookDocumentFromPlan,
   serviceSongBookTitle,
+  selectSongBookAttachments,
+  setSongBookKeysIncluded,
+  songBookImagePlacement,
+  songBookAttachmentKey,
+  songBookSelectableKeys,
   songBookAttachments,
+  songBookAttachmentsFromManifest,
+  toggleSongBookExclusion,
   type ServiceSongBookDocument,
 } from './service-song-book.js';
 
@@ -320,5 +327,60 @@ describe('songBookAttachments', () => {
         material({ file_id: 'pending', version_id: null }),
       ]),
     ).toEqual([]);
+  });
+
+  describe('choosing which files go in', () => {
+    const attachments = songBookAttachmentsFromManifest({
+      items: [
+        { item_id: 'opener', materials: [material({ file_id: 'lead' }), material({ file_id: 'photo', mime_type: 'image/png', filename: 'chart.png' })] },
+        { item_id: 'closer', materials: [material({ file_id: 'lead' }), material({ file_id: 'slides', mime_type: 'application/vnd.ms-powerpoint', filename: 'x.ppt' })] },
+      ] as Parameters<typeof songBookAttachmentsFromManifest>[0]['items'],
+    });
+    const chosen = (excluded: string[]) =>
+      [...selectSongBookAttachments(attachments, new Set(excluded))].map(([itemId, files]) => [itemId, files.map((file) => file.material.file_id)]);
+
+    it('keeps every printable file when nothing was unticked, and never an unconvertible one', () => {
+      expect(chosen([])).toEqual([
+        ['opener', ['lead', 'photo']],
+        ['closer', ['lead']],
+      ]);
+    });
+
+    it('drops an unticked file from that song only, and a song with nothing left', () => {
+      const [lead] = attachments.get('opener') ?? [];
+      expect(lead && songBookAttachmentKey('opener', lead)).toBe('opener:lead');
+      expect(chosen(['opener:lead'])).toEqual([
+        ['opener', ['photo']],
+        ['closer', ['lead']],
+      ]);
+      expect(chosen(['closer:lead'])).toEqual([['opener', ['lead', 'photo']]]);
+    });
+
+    it("selects and deselects one song's files without touching another song's choices", () => {
+      const opener = songBookSelectableKeys('opener', attachments.get('opener') ?? []);
+      const closer = songBookSelectableKeys('closer', attachments.get('closer') ?? []);
+      expect(opener).toEqual(['opener:lead', 'opener:photo']);
+      expect(closer).toEqual(['closer:lead']);
+
+      const noneForOpener = setSongBookKeysIncluded(new Set(['closer:lead']), opener, false);
+      expect([...noneForOpener].sort()).toEqual(['closer:lead', 'opener:lead', 'opener:photo']);
+      expect([...setSongBookKeysIncluded(noneForOpener, opener, true)]).toEqual(['closer:lead']);
+      expect([...toggleSongBookExclusion(noneForOpener, 'opener:photo')].sort()).toEqual(['closer:lead', 'opener:lead']);
+    });
+  });
+});
+
+describe('songBookImagePlacement', () => {
+  it('puts a tall image on a portrait letter page, scaled into the margins and centred', () => {
+    const placed = songBookImagePlacement(1000, 2000);
+    expect([placed.pageWidth, placed.pageHeight]).toEqual([612, 792]);
+    expect(placed.height).toBeCloseTo(792 - 72);
+    expect(placed.x).toBeCloseTo((612 - placed.width) / 2);
+  });
+
+  it('turns the page for a wide image and never enlarges a small one', () => {
+    const wide = songBookImagePlacement(3000, 1000);
+    expect([wide.pageWidth, wide.pageHeight]).toEqual([792, 612]);
+    expect(songBookImagePlacement(100, 50)).toMatchObject({ width: 100, height: 50, x: 346, y: 281 });
   });
 });
