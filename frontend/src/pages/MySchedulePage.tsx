@@ -46,10 +46,13 @@ export const MySchedulePage = () => {
             return (
               <li
                 key={entry.assignment.id}
-                className={`card p-3 sm:p-4 ${past ? 'opacity-70' : ''} ${
-                  awaiting ? 'border-amber-200 dark:border-amber-500/30' : ''
+                className={`card relative overflow-hidden p-3.5 sm:p-4 ${past ? 'opacity-70' : ''} ${
+                  awaiting ? 'border-amber-300/80 bg-gradient-to-r from-amber-50/45 via-app-surface to-app-surface pl-4 sm:pl-5 dark:border-amber-400/30 dark:from-amber-500/[0.08]' : ''
                 }`}
               >
+                {awaiting && (
+                  <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-amber-400 dark:bg-amber-400/80" />
+                )}
                 <div className="flex flex-wrap items-start gap-4">
                   <DateTile value={entry.plan.service_date} muted={past} />
                   <div className="min-w-0 flex-1">

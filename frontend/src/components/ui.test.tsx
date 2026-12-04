@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ChoiceSelect, ListErrorNotice, Menu, MenuItem, Modal, Tabs, listFailed, listOffline, overflowMask } from './ui';
+import { ChoiceSelect, ListErrorNotice, Menu, MenuItem, Modal, Select, Tabs, listFailed, listOffline, overflowMask, useConfirmDialog, usePromptDialog } from './ui';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -401,8 +401,9 @@ describe('Tabs overflow cue (W2-PLANS-D11)', () => {
   });
 });
 
-describe('ChoiceSelect', () => {
+describe('ChoiceSelect and Select', () => {
   it('reports the chosen option with its listed value', async () => {
+    const user = userEvent.setup();
     const onChange = vi.fn();
     render(
       <ChoiceSelect
@@ -413,7 +414,108 @@ describe('ChoiceSelect', () => {
         onChange={onChange}
       />,
     );
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Size' }), 'LARGE');
+    await user.click(screen.getByRole('combobox', { name: 'Size' }));
+    await user.click(screen.getByRole('option', { name: 'LARGE' }));
     expect(onChange).toHaveBeenCalledWith('large');
+  });
+
+  it('supports keyboard navigation and closes only the listbox on Escape inside a Modal', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const Harness = () => {
+      const [value, setValue] = useState('a');
+      return (
+        <Modal open title="Pick option" onClose={onClose}>
+          <label htmlFor="modal-select">Letter</label>
+          <Select
+            id="modal-select"
+            value={value}
+            onChange={setValue}
+            options={[
+              { value: 'a', label: 'Alpha', group: 'First' },
+              { value: 'b', label: 'Beta', group: 'First' },
+              { value: 'c', label: 'Gamma', group: 'Second' },
+            ]}
+          />
+        </Modal>
+      );
+    };
+    render(<Harness />);
+    const trigger = screen.getByRole('combobox', { name: 'Letter' });
+    trigger.focus();
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(trigger.textContent).toContain('Beta');
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Pick option' })).toBeTruthy();
+  });
+});
+
+describe('useConfirmDialog and usePromptDialog', () => {
+  it('resolves confirm dialog true on confirm and false on cancel', async () => {
+    const user = userEvent.setup();
+    const results: boolean[] = [];
+    const Harness = () => {
+      const confirm = useConfirmDialog();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => void confirm.ask({ title: 'Remove item', message: 'Are you sure?', confirmLabel: 'Remove' }).then((ok) => results.push(ok))}
+          >
+            Trigger confirm
+          </button>
+          {confirm.dialog}
+        </>
+      );
+    };
+
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Trigger confirm' }));
+    expect(screen.getByRole('dialog', { name: 'Remove item' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'actions.cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(results).toEqual([false]);
+
+    await user.click(screen.getByRole('button', { name: 'Trigger confirm' }));
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(results).toEqual([false, true]);
+  });
+
+  it('resolves prompt dialog with trimmed input or null on cancel', async () => {
+    const user = userEvent.setup();
+    const results: Array<string | null> = [];
+    const Harness = () => {
+      const prompt = usePromptDialog();
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => void prompt.ask({ title: 'Template name', submitLabel: 'Save template' }).then((value) => results.push(value))}
+          >
+            Trigger prompt
+          </button>
+          {prompt.dialog}
+        </>
+      );
+    };
+
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Trigger prompt' }));
+    const input = screen.getByRole('textbox', { name: 'Template name' });
+    await user.type(input, '  Sunday Reminder  ');
+    await user.click(screen.getByRole('button', { name: 'Save template' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(results).toEqual(['Sunday Reminder']);
+
+    await user.click(screen.getByRole('button', { name: 'Trigger prompt' }));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(results).toEqual(['Sunday Reminder', null]);
   });
 });

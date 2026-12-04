@@ -4,7 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { RosterPerson, TeamWithPositions } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { usePeople } from '../../hooks/queries';
-import { Avatar, Button, ErrorNotice, IconButton, Modal } from '../ui';
+import { Avatar, Button, ErrorNotice, IconButton, Modal, Select } from '../ui';
 import { MemberCombobox, type MemberOption } from '../settings/MemberCombobox';
 
 export interface AddTeamMembersModalProps {
@@ -189,12 +189,15 @@ const PositionPicker = ({ team, value, onChange, disabled }: PositionPickerProps
     return (
       <label className="block">
         <span className="label">{label}</span>
-        <select className="input" value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value || null)}>
-          <option value="">{t('teamsPage.addMember.noPosition')}</option>
-          {team.positions.map((position) => (
-            <option key={position.id} value={position.id}>{position.name}</option>
-          ))}
-        </select>
+        <Select
+          value={value ?? ''}
+          disabled={disabled}
+          onChange={(next) => onChange(next || null)}
+          options={[
+            { value: '', label: t('teamsPage.addMember.noPosition') },
+            ...team.positions.map((position) => ({ value: position.id, label: position.name })),
+          ]}
+        />
       </label>
     );
   }

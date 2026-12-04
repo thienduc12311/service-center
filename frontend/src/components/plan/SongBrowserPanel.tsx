@@ -15,7 +15,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useSongPages } from '../../hooks/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { Button, ErrorNotice, IconButton, Notice, Segmented, tabbableElements } from '../ui';
+import { Button, ErrorNotice, IconButton, Notice, Segmented, Select, tabbableElements } from '../ui';
 import { SongSearchList, songListSource, type SongRowState } from './SongSearchList';
 import {
   EMPTY_SONG_BROWSER_FILTERS,
@@ -268,18 +268,39 @@ export const SongBrowserPanel = ({ plan, insertPoint, onInsertPointChange, onAdd
         </p>
       )}
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('songBrowser.filters.label')}>
-        <select aria-label={t('songBrowser.filters.key')} className={chipClass(Boolean(filters.key))} value={filters.key} onChange={(event) => setFilter('key', event.target.value)}>
-          <option value="">{t('songBrowser.filters.anyKey')}</option>
-          {MUSICAL_KEYS.map((key) => <option key={key} value={key}>{key}</option>)}
-        </select>
-        <select aria-label={t('songBrowser.filters.tempo')} className={chipClass(Boolean(filters.speed))} value={filters.speed} onChange={(event) => setFilter('speed', event.target.value)}>
-          <option value="">{t('songBrowser.filters.anyTempo')}</option>
-          {SONG_SPEEDS.map((speed) => <option key={speed} value={speed}>{vocabularyLabel(speed)}</option>)}
-        </select>
-        <select aria-label={t('songBrowser.filters.type')} className={chipClass(Boolean(filters.songType))} value={filters.songType} onChange={(event) => setFilter('songType', event.target.value)}>
-          <option value="">{t('songBrowser.filters.anyType')}</option>
-          {SONG_TYPES.map((type) => <option key={type} value={type}>{vocabularyLabel(type)}</option>)}
-        </select>
+        <Select
+          aria-label={t('songBrowser.filters.key')}
+          size="sm"
+          className={`!w-auto !rounded-lg !px-2.5 !text-xs ${filters.key ? '!border-brand-300 !bg-brand-50 !text-brand-700 dark:!border-brand-500/40 dark:!bg-brand-500/15 dark:!text-brand-200' : ''}`}
+          value={filters.key}
+          onChange={(value) => setFilter('key', value)}
+          options={[
+            { value: '', label: t('songBrowser.filters.anyKey') },
+            ...MUSICAL_KEYS.map((key) => ({ value: key, label: key })),
+          ]}
+        />
+        <Select
+          aria-label={t('songBrowser.filters.tempo')}
+          size="sm"
+          className={`!w-auto !rounded-lg !px-2.5 !text-xs ${filters.speed ? '!border-brand-300 !bg-brand-50 !text-brand-700 dark:!border-brand-500/40 dark:!bg-brand-500/15 dark:!text-brand-200' : ''}`}
+          value={filters.speed}
+          onChange={(value) => setFilter('speed', value)}
+          options={[
+            { value: '', label: t('songBrowser.filters.anyTempo') },
+            ...SONG_SPEEDS.map((speed) => ({ value: speed, label: vocabularyLabel(speed) })),
+          ]}
+        />
+        <Select
+          aria-label={t('songBrowser.filters.type')}
+          size="sm"
+          className={`!w-auto !rounded-lg !px-2.5 !text-xs ${filters.songType ? '!border-brand-300 !bg-brand-50 !text-brand-700 dark:!border-brand-500/40 dark:!bg-brand-500/15 dark:!text-brand-200' : ''}`}
+          value={filters.songType}
+          onChange={(value) => setFilter('songType', value)}
+          options={[
+            { value: '', label: t('songBrowser.filters.anyType') },
+            ...SONG_TYPES.map((type) => ({ value: type, label: vocabularyLabel(type) })),
+          ]}
+        />
         <input
           aria-label={t('songBrowser.filters.theme')}
           placeholder={t('songBrowser.filters.theme')}

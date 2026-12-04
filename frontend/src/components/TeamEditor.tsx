@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { TeamPositionRow, TeamWithPositions } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useInvalidateOrg } from '../hooks/queries';
-import { Button, ErrorNotice, IconButton, Modal } from './ui';
+import { Button, ErrorNotice, IconButton, Modal, useConfirmDialog } from './ui';
 
 export interface TeamEditorProps {
   team: TeamWithPositions;
@@ -30,6 +30,7 @@ interface RenamePositionVariables {
 export const TeamEditor = ({ team, onClose }: TeamEditorProps) => {
   const { t } = useTranslation(['teams', 'common']);
   const invalidate = useInvalidateOrg();
+  const confirm = useConfirmDialog();
 
   const [details, setDetails] = useState<TeamDetailsDraft>({
     name: team.name,
@@ -88,8 +89,12 @@ export const TeamEditor = ({ team, onClose }: TeamEditorProps) => {
 
   const confirmRemove = (position: TeamPositionRow) => {
     if (removePosition.isPending) return;
-    const message = t('teamEditor.removeConfirm', { position: position.name });
-    if (window.confirm(message)) removePosition.mutate(position.id);
+    void confirm.ask({
+      title: t('common:actions.remove'),
+      message: t('teamEditor.removeConfirm', { position: position.name }),
+      confirmLabel: t('common:actions.remove'),
+      onConfirm: () => removePosition.mutate(position.id),
+    });
   };
 
   return (
@@ -215,6 +220,7 @@ export const TeamEditor = ({ team, onClose }: TeamEditorProps) => {
 
         <ErrorNotice error={addPosition.error ?? renamePosition.error ?? removePosition.error} />
       </div>
+      {confirm.dialog}
     </Modal>
   );
 };

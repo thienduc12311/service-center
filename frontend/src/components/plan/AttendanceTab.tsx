@@ -22,7 +22,7 @@ import {
 import { api } from '../../lib/api';
 import { keys } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Badge, Button, ErrorNotice, Loading, Modal, Segmented, type TabItem } from '../ui';
+import { Badge, Button, ErrorNotice, Loading, Modal, Segmented, Select, type TabItem } from '../ui';
 import { Icon } from '../icons';
 import { assignmentTone } from '../../lib/format';
 import { groupBy } from '../../lib/grouping';
@@ -190,18 +190,16 @@ export const AttendanceTab = ({ plan }: AttendanceTabProps) => {
         </div>
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
           {t('attendance.time')}
-          <select
-            className="input w-auto"
+          <Select
+            className="w-auto"
             value={data.time.id}
-            onChange={(event) => setTimeId(event.target.value)}
+            onChange={setTimeId}
             aria-label={t('attendance.planTime')}
-          >
-            {data.times.map((time) => (
-              <option key={time.id} value={time.id}>
-                {t('attendance.timeOption', { name: time.name ?? timeKindLabel(time.kind), time: formatters.dateTime(time.starts_at) })}
-              </option>
-            ))}
-          </select>
+            options={data.times.map((time) => ({
+              value: time.id,
+              label: t('attendance.timeOption', { name: time.name ?? timeKindLabel(time.kind), time: formatters.dateTime(time.starts_at) }),
+            }))}
+          />
         </label>
       </div>
 

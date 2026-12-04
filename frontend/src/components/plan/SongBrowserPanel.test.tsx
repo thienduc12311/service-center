@@ -282,7 +282,8 @@ it('sends the search and filter chips to the server', async () => {
   const user = renderPanel();
   await screen.findByText('Goodness of God');
   await user.type(screen.getByRole('searchbox', { name: 'Search songs' }), 'chua');
-  await user.selectOptions(screen.getByRole('combobox', { name: 'Key' }), 'G');
+  await user.click(screen.getByRole('combobox', { name: 'Key' }));
+  await user.click(screen.getByRole('option', { name: 'G' }));
   await user.click(screen.getByRole('checkbox', { name: 'Hide songs used in the last 3 weeks' }));
   await waitFor(() =>
     expect(vi.mocked(api.listSongs).mock.calls.at(-1)?.[0]).toMatchObject({

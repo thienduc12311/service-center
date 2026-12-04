@@ -9,7 +9,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useInvalidateOrg } from '../../hooks/queries';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ErrorNotice, Modal, Select } from '../ui';
 import { KeySelect } from '../KeySelect';
 import {
   NEW_ARRANGEMENT_NAME_KEY,
@@ -113,19 +113,15 @@ export const ArrangementModal = ({
           </div>
           <div>
             <label className="label" htmlFor="arrangement-capo">{t('arrangement.fields.capo')}</label>
-            <select
+            <Select
               id="arrangement-capo"
-              className="input"
-              value={form.capo ?? ''}
-              onChange={(event) =>
-                update('capo', event.target.value ? Number(event.target.value) : null)
-              }
-            >
-              <option value="">{t('common:states.none')}</option>
-              {CAPO_POSITIONS.map((fret) => (
-                <option key={fret} value={fret}>{fret}</option>
-              ))}
-            </select>
+              value={form.capo !== null ? String(form.capo) : ''}
+              onChange={(value) => update('capo', value ? Number(value) : null)}
+              options={[
+                { value: '', label: t('common:states.none') },
+                ...CAPO_POSITIONS.map((fret) => ({ value: String(fret), label: String(fret) })),
+              ]}
+            />
           </div>
         </div>
 

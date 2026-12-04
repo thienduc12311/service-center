@@ -7,7 +7,8 @@ import { supabase } from '../lib/supabase';
 import { clearAccountDeleted, wasAccountDeleted } from '../lib/account-deleted-notice';
 import { LocaleSwitcher } from '../i18n';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, ErrorNotice, Notice } from '../components/ui';
+import { Button, ErrorNotice, Notice, Segmented } from '../components/ui';
+import { Icon } from '../components/icons';
 import { AuthLayout, BrandMark } from '../components/AuthLayout';
 
 type Mode = 'sign-in' | 'sign-up';
@@ -61,12 +62,19 @@ export const LoginPage = () => {
   const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (session) return <Navigate to={returnPathFrom(location.state) ?? '/'} replace />;
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -99,7 +107,9 @@ export const LoginPage = () => {
     <AuthLayout corner={<LocaleSwitcher />} hideBrand>
       <div className="mb-8 flex flex-col items-center text-center">
         <BrandMark size="lg" />
-        <h1 className="mt-5 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{t('common:app.name')}</h1>
+        <h1 className="mt-5 font-display text-[26px] font-bold tracking-tight text-slate-900 dark:text-white">
+          {t('common:app.name')}
+        </h1>
         <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">{t('brand.tagline')}</p>
       </div>
 
@@ -107,57 +117,87 @@ export const LoginPage = () => {
         <Notice tone="success" className="mb-4">{t('login.accountDeleted')}</Notice>
       )}
 
-      <form onSubmit={submit} className="card space-y-5 p-6 shadow-xl shadow-slate-900/5 sm:p-8 dark:shadow-none">
-        <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
-          {mode === 'sign-in' ? t('login.submitSignIn') : t('login.submitSignUp')}
-        </h2>
+      <form
+        onSubmit={submit}
+        className="card space-y-5 p-6 shadow-[0_20px_50px_-20px_rgb(15_23_42/0.16)] sm:p-8 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_24px_60px_-20px_rgb(0_0_0/0.65)]"
+      >
+        <Segmented<Mode>
+          label={t('common:app.name')}
+          value={mode}
+          onChange={switchMode}
+          className="grid w-full grid-cols-2"
+          items={[
+            { value: 'sign-in', label: t('login.modes.signIn') },
+            { value: 'sign-up', label: t('login.modes.signUp') },
+          ]}
+        />
 
         {mode === 'sign-up' && (
           <div>
             <label className="label" htmlFor="full-name">{t('login.fields.fullName')}</label>
-            <input
-              id="full-name"
-              className="input h-11"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              autoComplete="name"
-              required
-            />
+            <div className="relative">
+              <Icon name="person" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="full-name"
+                className="input h-11 pl-10"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={t('login.fields.fullNamePlaceholder')}
+                autoComplete="name"
+                required
+              />
+            </div>
           </div>
         )}
 
         <div>
           <label className="label" htmlFor="email">{t('login.fields.email')}</label>
-          <input
-            id="email"
-            type="email"
-            className="input h-11"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-            required
-          />
+          <div className="relative">
+            <Icon name="mail" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="email"
+              type="email"
+              className="input h-11 pl-10"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t('login.fields.emailPlaceholder')}
+              autoComplete="email"
+              required
+            />
+          </div>
         </div>
 
         <div>
           <div className="flex items-baseline justify-between gap-3">
             <label className="label" htmlFor="password">{t('login.fields.password')}</label>
             {mode === 'sign-in' && (
-              <Link to="/forgot-password" className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-200">
+              <Link to="/forgot-password" className="text-xs font-medium text-brand-600 hover:text-brand-700 hover:underline dark:text-brand-300 dark:hover:text-brand-200">
                 {t('passwordReset.forgot.link')}
               </Link>
             )}
           </div>
-          <input
-            id="password"
-            type="password"
-            className="input h-11"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-            minLength={8}
-            required
-          />
+          <div className="relative">
+            <Icon name="lock" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              className="input h-11 pr-11 pl-10"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+              minLength={8}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={t('login.fields.password')}
+              aria-pressed={showPassword}
+              className="absolute top-1/2 right-2 inline-grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-2 focus-visible:outline-brand-500 dark:hover:bg-white/[0.06] dark:hover:text-slate-200"
+            >
+              <Icon name={showPassword ? 'eyeOff' : 'eye'} className="size-4" />
+            </button>
+          </div>
         </div>
 
         <ErrorNotice error={error} />
@@ -172,20 +212,20 @@ export const LoginPage = () => {
         {mode === 'sign-in' ? t('login.noAccount') : t('login.haveAccount')}{' '}
         <button
           type="button"
-          className="font-medium text-brand-600 hover:underline dark:text-brand-200"
-          onClick={() => {
-            setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in');
-            setError(null);
-            setNotice(null);
-          }}
+          className="cursor-pointer font-semibold text-brand-600 hover:underline dark:text-brand-300"
+          onClick={() => switchMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
         >
           {mode === 'sign-in' ? t('login.switchToSignUp') : t('login.switchToSignIn')}
         </button>
       </p>
 
-      <nav className="mt-4 flex justify-center gap-5 text-xs text-slate-500 dark:text-slate-400">
-        <Link className="hover:underline" to="/privacy">{t('legal:nav.privacy')}</Link>
-        <Link className="hover:underline" to="/support">{t('legal:nav.support')}</Link>
+      <nav className="mt-5 flex justify-center gap-6 text-xs text-slate-400 dark:text-slate-500">
+        <Link className="transition hover:text-slate-700 hover:underline dark:hover:text-slate-300" to="/privacy">
+          {t('legal:nav.privacy')}
+        </Link>
+        <Link className="transition hover:text-slate-700 hover:underline dark:hover:text-slate-300" to="/support">
+          {t('legal:nav.support')}
+        </Link>
       </nav>
     </AuthLayout>
   );

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PlanItemType, PlanTemplateItem } from '@service-center/shared';
 import { useSong, useSongPages } from '../../hooks/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
-import { Button, Modal, Notice } from '../ui';
+import { Button, Modal, Notice, Select } from '../ui';
 import { KeySelect } from '../KeySelect';
 import { SongSearchList, songListSource } from '../plan/SongSearchList';
 import {
@@ -130,22 +130,21 @@ export const TemplateItemModal = ({ item, initialType = 'item', serviceTypeId, o
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="label" htmlFor="template-item-arrangement">{t('plans:editItem.arrangement')}</label>
-                  <select
+                  <Select
                     id="template-item-arrangement"
-                    className="input"
                     value={draft.arrangementId ?? ''}
                     disabled={song.isLoading}
-                    onChange={(event) => set('arrangementId', event.target.value || null)}
-                  >
-                    <option value="">{t('plans:editItem.songDefault')}</option>
-                    {arrangements.map((arrangement) => (
-                      <option key={arrangement.id} value={arrangement.id}>
-                        {arrangement.song_key
+                    onChange={(value) => set('arrangementId', value || null)}
+                    options={[
+                      { value: '', label: t('plans:editItem.songDefault') },
+                      ...arrangements.map((arrangement) => ({
+                        value: arrangement.id,
+                        label: arrangement.song_key
                           ? t('plans:editItem.arrangementWithKey', { name: arrangement.name, key: arrangement.song_key })
-                          : arrangement.name}
-                      </option>
-                    ))}
-                  </select>
+                          : arrangement.name,
+                      })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="label" htmlFor="template-item-key">{t('plans:editItem.serviceKey')}</label>

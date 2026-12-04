@@ -209,7 +209,6 @@ describe('web chat thread history and search', () => {
     });
     const historyRefresh = deferred<Awaited<ReturnType<typeof api.conversationMessages>>>();
     const threadRefresh = deferred<ConversationDetail>();
-    vi.stubGlobal('confirm', vi.fn(() => true));
     vi.mocked(api.conversationMessages)
       .mockResolvedValueOnce({ data: [blocked, kept], next_before: null })
       .mockReturnValue(historyRefresh.promise);
@@ -225,6 +224,8 @@ describe('web chat thread history and search', () => {
 
     await user.click(within(blockedEntry).getByRole('button', { name: /Dana/ }));
     await user.click(within(blockedEntry).getByRole('menuitem', { name: 'Block Dana' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Block' }));
 
     await waitFor(() => expect(screen.queryByText(/Private older message/)).toBeNull());
     expect(api.blockUser).toHaveBeenCalledWith(blocked.author_id);

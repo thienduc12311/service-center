@@ -7,7 +7,7 @@ import { LocalizedError, isOneOf, parseImportCsv, importFieldNames, importPrevie
 import { api } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
 import { useInvalidateOrg } from '../hooks/queries';
-import { Button, ChoiceSelect, EmptyState, ErrorNotice, Notice, PageHeader, SectionHeader, SkeletonList } from '../components/ui';
+import { Button, ChoiceSelect, EmptyState, ErrorNotice, Notice, PageHeader, SectionHeader, Select, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 
 type Resolutions = ImportPreviewRequest['resolutions'];
@@ -110,9 +110,23 @@ const ImportWorkspace = () => {
       </div>
       {file && <><p className="surface-inset px-4 py-3">{t('imports.fileSummary', { filename: file.filename, count: headers.length })} {t('imports.mappingHelp')}</p>
         <div className="grid gap-3 sm:grid-cols-2">{importFieldNames[kind].map((field) => <label key={field} className="field">{fieldLabel(field, idLabel)}
-          <select className="input" value={mapping[field] ?? ''} disabled={busy} onChange={(event) => {
-            setMapping((current) => { const next = { ...current }; if (event.target.value) next[field] = event.target.value; else delete next[field]; return next; }); change();
-          }}><option value="">{t('imports.doNotImport')}</option>{headers.map((header) => <option key={header} value={header}>{header}</option>)}</select>
+          <Select
+            value={mapping[field] ?? ''}
+            disabled={busy}
+            onChange={(value) => {
+              setMapping((current) => {
+                const next = { ...current };
+                if (value) next[field] = value;
+                else delete next[field];
+                return next;
+              });
+              change();
+            }}
+            options={[
+              { value: '', label: t('imports.doNotImport') },
+              ...headers.map((header) => ({ value: header, label: header })),
+            ]}
+          />
         </label>)}</div>
         <div className="flex justify-end border-t border-app-border pt-4"><Button loading={review.isPending} disabled={busy || !permitted} onClick={() => review.mutate()}>{preview ? t('imports.refreshPreview') : t('imports.previewRows')}</Button></div>
       </>}
@@ -127,19 +141,33 @@ const ImportWorkspace = () => {
         <ul className="text-sm">{Object.entries(row.data).map(([field, value]) => <li key={field}>{row.before
           ? t('imports.fieldChange', { field: fieldLabel(field, idLabel), before: display(row.before[field], none), after: display(value, none) })
           : t('imports.fieldValue', { field: fieldLabel(field, idLabel), value: display(value, none) })}</li>)}</ul>
-        <label className="field">{t('imports.resolution')}<select className="input" disabled={busy} value={resolutions.find((r) => r.row === row.row)?.action === 'update'
-          ? `update:${resolutions.find((r) => r.row === row.row)?.target_id}` : resolutions.find((r) => r.row === row.row)?.action ?? ''}
-          onChange={(event) => {
-            const value = event.target.value;
-            const action: ResolutionAction | null = value.startsWith('update:') ? 'update' : isOneOf(DIRECT_RESOLUTIONS, value) ? value : null;
-            setResolutions((current) => [...current.filter((r) => r.row !== row.row), ...(action ? [{ row: row.row,
-              action,
-              ...(action === 'update' ? { target_id: value.slice(7) } : {}) }] : [])]);
-            setReviewedSource(null);
-          }}>
-          <option value="">{t('imports.resolutionDefault')}</option><option value="create">{t('imports.resolutionCreate')}</option><option value="skip">{t('imports.resolutionSkip')}</option>
-          {row.candidates.map((candidate) => <option key={candidate.id} value={`update:${candidate.id}`}>{t(candidate.archived ? 'imports.updateCandidateArchived' : 'imports.updateCandidate', { label: candidate.label, id: candidate.id })}</option>)}
-        </select></label>
+        <label className="field">
+          {t('imports.resolution')}
+          <Select
+            disabled={busy}
+            value={resolutions.find((r) => r.row === row.row)?.action === 'update'
+              ? `update:${resolutions.find((r) => r.row === row.row)?.target_id}`
+              : resolutions.find((r) => r.row === row.row)?.action ?? ''}
+            onChange={(value) => {
+              const action: ResolutionAction | null = value.startsWith('update:') ? 'update' : isOneOf(DIRECT_RESOLUTIONS, value) ? value : null;
+              setResolutions((current) => [...current.filter((r) => r.row !== row.row), ...(action ? [{
+                row: row.row,
+                action,
+                ...(action === 'update' ? { target_id: value.slice(7) } : {}),
+              }] : [])]);
+              setReviewedSource(null);
+            }}
+            options={[
+              { value: '', label: t('imports.resolutionDefault') },
+              { value: 'create', label: t('imports.resolutionCreate') },
+              { value: 'skip', label: t('imports.resolutionSkip') },
+              ...row.candidates.map((candidate) => ({
+                value: `update:${candidate.id}`,
+                label: t(candidate.archived ? 'imports.updateCandidateArchived' : 'imports.updateCandidate', { label: candidate.label, id: candidate.id }),
+              })),
+            ]}
+          />
+        </label>
         {row.candidate_count > 10 && <p>{t('imports.candidatesTruncated', { count: row.candidate_count })}</p>}
       </div>)}
       {!reviewedSource && <Notice tone="warning">{t('imports.resolutionChanged')}</Notice>}

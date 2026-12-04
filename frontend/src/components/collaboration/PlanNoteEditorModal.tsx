@@ -20,7 +20,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useInvalidateOrg } from '../../hooks/queries';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ErrorNotice, Modal, Select, useConfirmDialog } from '../ui';
 
 export interface PlanNoteEditorModalProps {
   planId: string;
@@ -37,6 +37,7 @@ export interface PlanNoteEditorModalProps {
 export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, teams, onClose }: PlanNoteEditorModalProps) => {
   const { t } = useTranslation(['messages', 'common']);
   const invalidate = useInvalidateOrg();
+  const confirm = useConfirmDialog();
   // Shared with the native editor (`plan-notes`), so both save the same note.
   const [draft, setDraft] = useState<PlanNoteDraft>(() => planNoteDraftFrom(note, planItemId));
   const { categoryId, audience, teamIds, body } = draft;
@@ -90,13 +91,15 @@ export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, team
       >
         <label className="block">
           <span className="label">{t('noteEditor.category')}</span>
-          <select className="input" value={categoryId ?? ''} onChange={(event) => chooseCategory(event.target.value)}>
-            <option value="">{t('noteEditor.general')}</option>
-            {archivedCategory && categoryId && <option value={categoryId}>{t('noteEditor.categoryUnavailable')}</option>}
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>{category.name}</option>
-            ))}
-          </select>
+          <Select
+            value={categoryId ?? ''}
+            onChange={chooseCategory}
+            options={[
+              { value: '', label: t('noteEditor.general') },
+              ...(archivedCategory && categoryId ? [{ value: categoryId, label: t('noteEditor.categoryUnavailable') }] : []),
+              ...categories.map((category) => ({ value: category.id, label: category.name })),
+            ]}
+          />
         </label>
 
         <fieldset className="text-sm">
@@ -154,7 +157,12 @@ export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, team
                 className="text-rose-600"
                 loading={remove.isPending}
                 onClick={() => {
-                  if (window.confirm(t('noteEditor.deleteConfirm'))) remove.mutate(note);
+                  void confirm.ask({
+                    title: t('common:actions.delete'),
+                    message: t('noteEditor.deleteConfirm'),
+                    confirmLabel: t('common:actions.delete'),
+                    onConfirm: () => remove.mutate(note),
+                  });
                 }}
               >
                 {t('common:actions.delete')}
@@ -167,6 +175,7 @@ export const PlanNoteEditorModal = ({ planId, note, planItemId, categories, team
           </div>
         </div>
       </form>
+      {confirm.dialog}
     </Modal>
   );
 };

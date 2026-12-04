@@ -20,7 +20,7 @@ import { groupBy } from '../lib/grouping';
 import { matchesSearch } from '../lib/search';
 import { useAuth } from '../providers/AuthProvider';
 import { useFormatters } from '../i18n';
-import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Loading, Notice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Loading, Notice, PageHeader, Select, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 import { useTemplateNames } from '../components/templates/useTemplateNames';
 import { NewTemplateModal } from '../components/templates/NewTemplateModal';
@@ -513,24 +513,22 @@ export const PlanTemplatesPage = () => {
                 <div className="flex flex-wrap items-center gap-3 border-b border-app-border pb-4">
                   <h2 className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white">{detail.data.name}</h2>
                   <Badge tone={MUTED_TONE}>{t(`kind.${detail.data.kind}`)}</Badge>
-                  <select
+                  <Select
                     aria-label={t('library.revisionLabel')}
-                    className="input w-full sm:ml-auto sm:w-auto"
-                    value={revision ?? detail.data.current_revision}
-                    onChange={(event) => {
-                      const value = Number(event.target.value);
+                    className="w-full sm:ml-auto sm:w-auto"
+                    value={String(revision ?? detail.data.current_revision)}
+                    onChange={(next) => {
+                      const value = Number(next);
                       setRevision(value === detail.data?.current_revision ? null : value);
                     }}
-                  >
-                    {detail.data.revisions.map((info) => (
-                      <option key={info.id} value={info.revision}>
-                        {t(info.source_plan_id ? 'library.revisionOptionFromPlan' : 'library.revisionOption', {
-                          revision: info.revision,
-                          date: fmt.dateTime(info.created_at),
-                        })}
-                      </option>
-                    ))}
-                  </select>
+                    options={detail.data.revisions.map((info) => ({
+                      value: String(info.revision),
+                      label: t(info.source_plan_id ? 'library.revisionOptionFromPlan' : 'library.revisionOption', {
+                        revision: info.revision,
+                        date: fmt.dateTime(info.created_at),
+                      }),
+                    }))}
+                  />
                 </div>
                 {revision !== null && (
                   <Notice tone="warning">{t('library.viewingOld')}</Notice>

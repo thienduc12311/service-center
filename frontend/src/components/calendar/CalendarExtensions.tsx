@@ -13,7 +13,7 @@ import {
 import { api } from '../../lib/api';
 import { keys, useServiceTypes, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice, Modal } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal, Select } from '../ui';
 import { Icon } from '../icons';
 
 /** Where a scoped feed draws its plans from. */
@@ -163,18 +163,26 @@ export const ScopedFeedsPanel = () => {
           {draft.scope_type === 'team' ? (
             <label className="field">
               {t('feeds.teamLabel')}
-              <select className="input" value={draft.team_id ?? ''} onChange={(e) => setDraft({ ...draft, team_id: e.target.value })}>
-                <option value="">{t('feeds.choose')}</option>
-                {(teams.data ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-              </select>
+              <Select
+                value={draft.team_id ?? ''}
+                onChange={(team_id) => setDraft({ ...draft, team_id })}
+                options={[
+                  { value: '', label: t('feeds.choose') },
+                  ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+                ]}
+              />
             </label>
           ) : (
             <label className="field">
               {t('feeds.serviceTypeLabel')}
-              <select className="input" value={draft.service_type_id ?? ''} onChange={(e) => setDraft({ ...draft, service_type_id: e.target.value })}>
-                <option value="">{t('feeds.choose')}</option>
-                {(serviceTypes.data ?? []).map((st) => <option key={st.id} value={st.id}>{st.name}</option>)}
-              </select>
+              <Select
+                value={draft.service_type_id ?? ''}
+                onChange={(service_type_id) => setDraft({ ...draft, service_type_id })}
+                options={[
+                  { value: '', label: t('feeds.choose') },
+                  ...(serviceTypes.data ?? []).map((st) => ({ value: st.id, label: st.name })),
+                ]}
+              />
             </label>
           )}
           <label className="flex items-center gap-2 text-slate-700 dark:text-slate-200">

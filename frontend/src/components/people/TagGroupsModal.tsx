@@ -5,7 +5,7 @@ import type { RosterTagCatalog } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { keys, useTagCatalog } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Loading, Modal } from '../ui';
+import { Button, ErrorNotice, Loading, Modal, Select } from '../ui';
 import { Icon } from '../icons';
 
 export interface TagGroupsModalProps {
@@ -104,19 +104,17 @@ export const TagGroupsModal = ({ open, onClose }: TagGroupsModalProps) => {
                     {t('common:count.people', { count: entry.people })}
                   </span>
                 </span>
-                <select
+                <Select
                   aria-label={t('tagGroups.groupFor', { tag: entry.tag })}
-                  className="input w-40"
+                  size="sm"
+                  className="w-40"
                   value={entry.group_id ?? ''}
-                  onChange={(e) => setGroup.mutate({ tag: entry.tag, groupId: e.target.value || null })}
-                >
-                  <option value="">{t('tagGroups.noGroup')}</option>
-                  {groups.map((group) => (
-                    <option key={group.id} value={group.id}>
-                      {group.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => setGroup.mutate({ tag: entry.tag, groupId: value || null })}
+                  options={[
+                    { value: '', label: t('tagGroups.noGroup') },
+                    ...groups.map((group) => ({ value: group.id, label: group.name })),
+                  ]}
+                />
               </li>
             ))}
           </ul>

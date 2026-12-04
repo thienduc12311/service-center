@@ -9,7 +9,7 @@ import { useChartPdfExport } from '../hooks/chart-export';
 import { useInvalidateOrg, useSong } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../i18n';
-import { Button, EmptyState, ErrorNotice, Loading } from '../components/ui';
+import { Button, EmptyState, ErrorNotice, Loading, useConfirmDialog } from '../components/ui';
 import { Icon } from '../components/icons';
 import { ChartNotationSelect, ORIGINAL_KEY_VIEW, type ChartView } from '../components/ChartNotationSelect';
 import { ChartSourceEditor } from '../components/chart-editor/ChartSourceEditor';
@@ -42,6 +42,7 @@ export const ChartEditorPage = () => {
   const { locale } = useLanguage();
   const { songId, arrangementId } = useParams<{ songId: string; arrangementId: string }>();
   const { canAnywhere } = useAuth();
+  const confirm = useConfirmDialog();
   // The song library is organization-wide; leading a team never implies it.
   const canManage = canAnywhere('songs.manage');
   const navigate = useNavigate();
@@ -118,8 +119,17 @@ export const ChartEditorPage = () => {
   const dirty = chartEditorIsDirty(form, saved);
 
   const leave = () => {
-    if (dirty && !window.confirm(t('chartEditor.leaveConfirm'))) return;
-    navigate(`/songs/${songId}`);
+    if (!dirty) {
+      navigate(`/songs/${songId}`);
+      return;
+    }
+    void confirm.ask({
+      title: t('common:actions.back'),
+      message: t('chartEditor.leaveConfirm'),
+      confirmLabel: t('common:actions.confirm'),
+      tone: 'danger',
+      onConfirm: () => navigate(`/songs/${songId}`),
+    });
   };
 
   const openInTab = () => {
@@ -242,6 +252,7 @@ export const ChartEditorPage = () => {
         onClose={() => setDialog(null)}
         onSave={(formatting: ChartFormatting) => update('formatting', formatting)}
       />
+      {confirm.dialog}
     </div>
   );
 };

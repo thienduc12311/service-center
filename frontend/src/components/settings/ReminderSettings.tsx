@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { type DeliveryChannel, type ReminderPreferences } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useMyReminderPreferences, useServiceTypes } from '../../hooks/queries';
-import { ErrorNotice, Spinner } from '../ui';
+import { ErrorNotice, Select, Spinner } from '../ui';
 import { ReminderPolicyEditor } from './ReminderPolicyEditor';
 
 const CHANNELS: readonly DeliveryChannel[] = ['in_app', 'push', 'email'];
@@ -26,12 +26,14 @@ export const ReminderPolicySettings = () => {
       <p className="mb-4 text-sm text-slate-500">{t('reminders.description')}</p>
       <label className="field mb-4">
         {t('reminders.scope')}
-        <select className="input" value={serviceTypeId} onChange={(e) => setServiceTypeId(e.target.value)}>
-          <option value="">{t('reminders.wholeOrganization')}</option>
-          {(serviceTypes.data ?? []).map((type) => (
-            <option key={type.id} value={type.id}>{type.name}</option>
-          ))}
-        </select>
+        <Select
+          value={serviceTypeId}
+          onChange={setServiceTypeId}
+          options={[
+            { value: '', label: t('reminders.wholeOrganization') },
+            ...(serviceTypes.data ?? []).map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
       </label>
       <ReminderPolicyEditor
         key={serviceTypeId || 'organization'}

@@ -8,7 +8,7 @@ import {
   type FileVersionSummary,
 } from '@service-center/shared';
 import { api } from '../../lib/api';
-import { Badge, Button, Menu, MenuItem } from '../ui';
+import { Badge, Button, Menu, MenuItem, useConfirmDialog } from '../ui';
 import { Icon, type IconName } from '../icons';
 import { DocumentModal } from './DocumentModal';
 import { FileDetailsModal } from './FileDetailsModal';
@@ -49,6 +49,7 @@ export const FileRow = ({ file, version, planId = null, badges, extraActions, on
   const [error, setError] = useState<string | null>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const replace = useFileUpload(() => onChanged());
+  const confirm = useConfirmDialog();
 
   const archive = useMutation({
     mutationFn: () => api.archiveFile(file.id, { archived: !file.archived_at, expected_revision: file.revision }),
@@ -146,7 +147,12 @@ export const FileRow = ({ file, version, planId = null, badges, extraActions, on
                     tone="danger"
                     onClick={() => {
                       close();
-                      if (window.confirm(t('files.deleteConfirm', { title: file.title }))) remove.mutate();
+                      void confirm.ask({
+                        title: t('files.menu.delete'),
+                        message: t('files.deleteConfirm', { title: file.title }),
+                        confirmLabel: t('files.menu.delete'),
+                        onConfirm: () => remove.mutate(),
+                      });
                     }}
                   >
                     {t('files.menu.delete')}
@@ -235,6 +241,7 @@ export const FileRow = ({ file, version, planId = null, badges, extraActions, on
           onSaved={onChanged}
         />
       )}
+      {confirm.dialog}
     </li>
   );
 };

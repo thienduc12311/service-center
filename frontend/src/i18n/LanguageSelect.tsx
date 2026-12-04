@@ -1,6 +1,7 @@
-import { useId, type ChangeEvent } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { localeRegistry, type SupportedLocale } from '@service-center/shared';
+import { Select } from '../components/ui';
 import { useLanguage } from './LanguageProvider';
 
 const AUTOMATIC = '';
@@ -28,11 +29,17 @@ export const LanguageSelect = ({ organizationName, className = '' }: LanguageSel
   const automaticLabel = t('language.automaticWithCurrent', { language: localeRegistry.definition(automaticLocale).nativeName });
   const linkMissing = member && state.personLinked === false;
 
-  const onChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    const choice = toChoice(event.target.value);
+  const onChange = (value: string) => {
+    const choice = toChoice(value);
     if (member) void save(choice);
     else void setAnonymousChoice(choice);
   };
+
+  const options = [
+    { value: AUTOMATIC, label: automaticLabel },
+    ...localeRegistry.options().map((option) => ({ value: option.code, label: option.label })),
+    ...(unsupported ? [{ value: unsupported, label: t('language.unsupportedSaved', { code: unsupported }), disabled: true }] : []),
+  ];
 
   const hintId = `${id}-hint`;
   const statusId = `${id}-status`;
@@ -42,27 +49,15 @@ export const LanguageSelect = ({ organizationName, className = '' }: LanguageSel
         {t('language.bilingualLabel')}
       </label>
       <div className="flex items-center gap-2">
-        <select
+        <Select
           id={id}
-          className="input max-w-xs"
+          className="max-w-xs"
           value={selected ?? AUTOMATIC}
           onChange={onChange}
           disabled={saving || linkMissing}
           aria-describedby={`${hintId} ${statusId}`}
-          aria-busy={saving}
-        >
-          <option value={AUTOMATIC}>{automaticLabel}</option>
-          {localeRegistry.options().map((option) => (
-            <option key={option.code} value={option.code} lang={option.lang}>
-              {option.label}
-            </option>
-          ))}
-          {unsupported && (
-            <option value={unsupported} disabled>
-              {t('language.unsupportedSaved', { code: unsupported })}
-            </option>
-          )}
-        </select>
+          options={options}
+        />
         {saving && <span className="text-sm text-slate-500">{t('language.saving')}</span>}
       </div>
       <p id={hintId} className="mt-1 text-xs text-slate-500">

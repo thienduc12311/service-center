@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { renderRunSheetHtml, runSheetDocumentFromPlan, type PlanDetail } from '@service-center/shared';
 import { usePlanNotes } from '../../hooks/queries';
 import { printDocument } from '../../lib/print-document';
-import { Button, ErrorNotice, Loading, Modal } from '../ui';
+import { Button, ErrorNotice, Loading, Modal, Select } from '../ui';
 import { useFormatters, useLanguage } from '../../i18n';
 
 export interface PrintOrderModalProps {
@@ -68,11 +68,15 @@ export const PrintOrderModal = ({ plan, organizationName, timeZone, serviceTimes
         {serviceTimes.length > 0 ? (
           <div>
             <label className="label" htmlFor="print-time">{t('printOrder.serviceTime')}</label>
-            <select id="print-time" className="input" value={timeId ?? ''} onChange={(event) => setTimeId(event.target.value)}>
-              {serviceTimes.map((time) => (
-                <option key={time.id} value={time.id}>{t('printOrder.serviceTimeOption', { name: time.name ?? t('timeKind.service'), time: clock(time.starts_at) })}</option>
-              ))}
-            </select>
+            <Select
+              id="print-time"
+              value={timeId ?? ''}
+              onChange={setTimeId}
+              options={serviceTimes.map((time) => ({
+                value: time.id,
+                label: t('printOrder.serviceTimeOption', { name: time.name ?? t('timeKind.service'), time: clock(time.starts_at) }),
+              }))}
+            />
           </div>
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">{t('printOrder.noServiceTime')}</p>

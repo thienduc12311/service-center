@@ -9,7 +9,6 @@ import {
   DateTile,
   EmptyState,
   ErrorNotice,
-  PageHeader,
   SectionHeader,
   SkeletonList,
   StatCard,
@@ -36,22 +35,39 @@ export const DashboardPage = () => {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        eyebrow={f.date(openedAt, 'long')}
-        title={firstName ? t('dashboard.greeting', { name: firstName }) : t('dashboard.greetingNoName')}
-        subtitle={t('dashboard.subtitle')}
-        actions={
-          canManage && (
+      <section className="card relative overflow-hidden p-6 sm:p-7">
+        <div
+          aria-hidden="true"
+          className="bg-dot-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_at_85%_20%,#000_10%,transparent_72%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-[radial-gradient(circle,rgb(99_102_241/0.16),transparent_70%)] dark:bg-[radial-gradient(circle,rgb(99_102_241/0.24),transparent_70%)]"
+        />
+        <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="min-w-0 max-w-2xl">
+            <p className="mb-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-brand-700 ring-1 ring-inset ring-brand-200/75 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-400/25">
+              <Icon name="calendar" className="size-3" />
+              {f.date(openedAt, 'long')}
+            </p>
+            <h1 className="font-display text-2xl font-bold tracking-[-0.025em] text-balance text-slate-900 sm:text-[32px] sm:leading-10 dark:text-white">
+              {firstName ? t('dashboard.greeting', { name: firstName }) : t('dashboard.greetingNoName')}
+            </h1>
+            <p className="mt-1.5 text-sm leading-relaxed text-pretty text-slate-500 sm:text-[15px] dark:text-slate-400">
+              {t('dashboard.subtitle')}
+            </p>
+          </div>
+          {canManage && (
             <Link to="/plans">
-              <Button icon="plus" tabIndex={-1}>
+              <Button icon="plus" size="md" tabIndex={-1}>
                 {t('dashboard.newPlan')}
               </Button>
             </Link>
-          )
-        }
-      />
+          )}
+        </div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <StatCard
           label={t('dashboard.upcoming')}
           value={upcoming.data ? upcoming.data.total : statPlaceholder}
@@ -75,7 +91,7 @@ export const DashboardPage = () => {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <div className="min-w-0 space-y-8">
           {awaitingReply.length > 0 && (
             <section aria-labelledby="dashboard-waiting">
@@ -84,13 +100,14 @@ export const DashboardPage = () => {
                 {awaitingReply.map((entry) => (
                   <li
                     key={entry.assignment.id}
-                    className="card flex flex-wrap items-center gap-4 border-amber-200 p-3 sm:p-4 dark:border-amber-500/30"
+                    className="card relative flex flex-wrap items-center gap-4 overflow-hidden border-amber-300/80 bg-gradient-to-r from-amber-50/50 via-app-surface to-app-surface p-3.5 pl-4 sm:p-4 sm:pl-5 dark:border-amber-400/30 dark:from-amber-500/[0.08]"
                   >
+                    <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-amber-400 dark:bg-amber-400/80" />
                     <DateTile value={entry.plan.service_date} />
                     <div className="min-w-0 flex-1">
                       <Link
                         to={`/plans/${entry.plan.id}`}
-                        className="font-semibold text-slate-900 hover:text-brand-700 hover:underline dark:text-white dark:hover:text-brand-200"
+                        className="font-display font-semibold text-slate-900 transition-colors hover:text-brand-700 hover:underline dark:text-white dark:hover:text-brand-200"
                       >
                         {entry.plan.title}
                       </Link>
@@ -141,10 +158,10 @@ export const DashboardPage = () => {
               action={
                 <Link
                   to="/plans"
-                  className="inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200"
+                  className="group inline-flex items-center gap-0.5 text-sm font-semibold text-brand-600 transition hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200"
                 >
                   {t('dashboard.allPlans')}
-                  <Icon name="chevronRight" className="size-4" />
+                  <Icon name="chevronRight" className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
                 </Link>
               }
             />
@@ -185,10 +202,10 @@ export const DashboardPage = () => {
             action={
               <Link
                 to="/my-schedule"
-                className="inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200"
+                className="group inline-flex items-center gap-0.5 rounded-lg p-1 text-sm font-medium text-brand-600 transition hover:bg-brand-50 hover:text-brand-700 dark:text-brand-300 dark:hover:bg-brand-500/15 dark:hover:text-brand-200"
                 aria-label={t('common:nav.mySchedule')}
               >
-                <Icon name="chevronRight" className="size-4" />
+                <Icon name="chevronRight" className="size-4 transition-transform duration-150 group-hover:translate-x-0.5" />
               </Link>
             }
           />
@@ -199,26 +216,26 @@ export const DashboardPage = () => {
               {mine.data.slice(0, 6).map((entry) => {
                 const rehearsal = entry.times.find((time) => time.kind === 'rehearsal');
                 return (
-                  <li key={entry.assignment.id} className="flex items-start gap-3 px-4 py-3">
+                  <li key={entry.assignment.id} className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
                     <span
-                      className="mt-1.5 size-2.5 shrink-0 rounded-full ring-2 ring-white dark:ring-slate-900"
+                      className="mt-1.5 size-2.5 shrink-0 rounded-full ring-2 ring-white shadow-xs dark:ring-slate-900"
                       style={{ backgroundColor: entry.team?.color ?? '#94a3b8' }}
                       aria-hidden="true"
                     />
                     <div className="min-w-0 flex-1">
                       <Link
                         to={`/plans/${entry.plan.id}`}
-                        className="block truncate text-sm font-medium text-slate-900 hover:underline dark:text-white"
+                        className="block truncate text-sm font-semibold text-slate-900 transition-colors hover:text-brand-700 hover:underline dark:text-white dark:hover:text-brand-200"
                       >
                         {entry.plan.title}
                       </Link>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                         {f.date(entry.plan.service_date)}
                         {entry.position ? ` · ${entry.position.name}` : ''}
                       </p>
                       {rehearsal && (
-                        <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <Icon name="music" className="size-3" />
+                        <p className="mt-1 inline-flex items-center gap-1 rounded-md bg-slate-100/80 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                          <Icon name="music" className="size-3 text-brand-500" />
                           {t('dashboard.rehearsalAt', { time: f.dateTime(rehearsal.starts_at) })}
                         </p>
                       )}

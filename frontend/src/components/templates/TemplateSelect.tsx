@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { PlanTemplateSummary } from '@service-center/shared';
 import { SearchableSelect } from '../SearchableSelect';
 import type { SearchComboboxOption } from '../SearchCombobox';
+import { Select } from '../ui';
 
 /** Templates under one service type heading. */
 export interface TemplateGroup {
@@ -70,16 +71,21 @@ export const TemplateSelect = ({ id, label, templates, value, onChange, optionLa
   return (
     <div>
       <label className="label" htmlFor={id}>{label}</label>
-      <select id={id} className="input" value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{placeholder}</option>
-        {groups.map((group) => (
-          <optgroup key={group.key} label={group.label}>
-            {group.templates.map((template) => (
-              <option key={template.id} value={template.id}>{optionLabel(template)}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+      <Select
+        id={id}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: '', label: placeholder },
+          ...groups.flatMap((group) =>
+            group.templates.map((template) => ({
+              value: template.id,
+              label: optionLabel(template),
+              group: group.label,
+            })),
+          ),
+        ]}
+      />
     </div>
   );
 };

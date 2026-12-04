@@ -41,7 +41,7 @@ export const LocaleSwitcher = () => {
       </button>
 
       {menu.open && (
-        <div {...menu.menuProps} role="menu" className="card absolute right-0 z-50 mt-2 w-48 overflow-hidden py-1 text-sm">
+        <div {...menu.menuProps} role="menu" className="popover-surface animate-pop-in absolute right-0 z-50 mt-2 w-48 overflow-hidden p-1 text-sm">
           {localeRegistry.options().map((option) => {
             const active = option.code === locale;
             return (
@@ -53,8 +53,8 @@ export const LocaleSwitcher = () => {
                 aria-checked={active}
                 lang={option.lang}
                 onClick={() => choose(option.code)}
-                className={`flex w-full items-center gap-3 px-4 py-2 text-left hover:bg-slate-50 focus-visible:bg-slate-50 dark:focus-visible:bg-slate-800 dark:hover:bg-slate-800 ${
-                  active ? 'font-semibold text-brand-700 dark:text-brand-200' : 'text-slate-700 dark:text-slate-200'
+                className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-slate-100/90 focus-visible:bg-slate-100/90 dark:focus-visible:bg-white/[0.07] dark:hover:bg-white/[0.07] ${
+                  active ? 'bg-brand-50/70 font-semibold text-brand-700 dark:bg-brand-500/15 dark:text-brand-200' : 'text-slate-700 dark:text-slate-200'
                 }`}
               >
                 <LocaleFlag locale={option.code} />
@@ -64,7 +64,7 @@ export const LocaleSwitcher = () => {
             );
           })}
           {member && (
-            <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-800">
+            <p className="mt-1 border-t border-app-border px-3 py-2 text-xs text-slate-500 dark:text-slate-400">
               {t('language.displayOnlyHint')}
             </p>
           )}

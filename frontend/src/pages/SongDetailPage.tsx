@@ -6,7 +6,7 @@ import type { ArrangementRow, SongRow } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useSong, useInvalidateOrg } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, EmptyState, ErrorNotice, Notice, SkeletonList } from '../components/ui';
+import { Button, EmptyState, ErrorNotice, Notice, SkeletonList, useConfirmDialog } from '../components/ui';
 import { SongWorkspaceHeader } from '../components/song/SongWorkspaceHeader';
 import { SongArrangementSidebar } from '../components/song/SongArrangementSidebar';
 import { ArrangementCurationPanel } from '../components/song/ArrangementCurationPanel';
@@ -25,9 +25,10 @@ import { ALL_ARRANGEMENTS, resolveArrangement, type SongPane } from '../componen
 type SongDialog = 'song-information' | 'arrangement';
 
 export const SongDetailPage = () => {
-  const { t } = useTranslation('songs');
+  const { t } = useTranslation(['songs', 'common']);
   const { songId } = useParams<{ songId: string }>();
   const { canAnywhere } = useAuth();
+  const confirm = useConfirmDialog();
   // The song library is organization-wide; leading a team never implies it.
   const navigate = useNavigate();
   const invalidate = useInvalidateOrg();
@@ -93,9 +94,12 @@ export const SongDetailPage = () => {
         deleting={removeSong.isPending}
         onDelete={() => {
           if (removeSong.isPending) return;
-          if (window.confirm(t('songDetail.deleteSongConfirm', { title: detail.title }))) {
-            removeSong.mutate(detail.id);
-          }
+          void confirm.ask({
+            title: t('common:actions.delete'),
+            message: t('songDetail.deleteSongConfirm', { title: detail.title }),
+            confirmLabel: t('common:actions.delete'),
+            onConfirm: () => removeSong.mutate(detail.id),
+          });
         }}
       />
 
@@ -136,11 +140,12 @@ export const SongDetailPage = () => {
               deleting={removeArrangement.isPending}
               onDelete={() => {
                 if (removeArrangement.isPending) return;
-                if (
-                  window.confirm(t('songDetail.deleteArrangementConfirm', { name: arrangement.name }))
-                ) {
-                  removeArrangement.mutate(arrangement.id);
-                }
+                void confirm.ask({
+                  title: t('common:actions.delete'),
+                  message: t('songDetail.deleteArrangementConfirm', { name: arrangement.name }),
+                  confirmLabel: t('common:actions.delete'),
+                  onConfirm: () => removeArrangement.mutate(arrangement.id),
+                });
               }}
             />
           ) : (
@@ -188,6 +193,7 @@ export const SongDetailPage = () => {
         onClose={() => setDialog(null)}
         onSaved={(saved) => setPane({ kind: 'arrangement', arrangementId: saved.id })}
       />
+      {confirm.dialog}
     </div>
   );
 };

@@ -75,37 +75,41 @@ export const PlanWorkspaceHeader = ({
     <header className="space-y-4">
       <Link
         to="/plans"
-        className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-200"
+        className="group inline-flex items-center gap-1 text-sm font-medium text-slate-500 transition hover:text-brand-700 dark:text-slate-400 dark:hover:text-brand-200"
       >
-        <Icon name="chevronLeft" className="size-4" />
+        <Icon name="chevronLeft" className="size-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
         {t('common:nav.plans')}
       </Link>
 
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+      <div className="card relative p-5 sm:p-6">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]">
+          <div className="absolute -top-16 -right-16 size-56 rounded-full bg-[radial-gradient(circle,rgb(99_102_241/0.12),transparent_70%)] dark:bg-[radial-gradient(circle,rgb(99_102_241/0.18),transparent_70%)]" />
+        </div>
+        <div className="relative flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 items-start gap-4">
           <DateTile value={plan.service_date} className="hidden sm:flex" />
           <div className="min-w-0">
-            <p className="section-label text-brand-600 dark:text-brand-200">{organizationName}</p>
+            <p className="section-label text-brand-600 dark:text-brand-300">{organizationName}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 className="text-2xl font-semibold tracking-tight text-balance text-slate-900 sm:text-[28px] sm:leading-9 dark:text-white">
+              <h1 className="font-display text-2xl font-bold tracking-tight text-balance text-slate-900 sm:text-[28px] sm:leading-9 dark:text-white">
                 {plan.title}
               </h1>
               <Badge tone={planTone[plan.status]}>{t(`common:planStatus.${plan.status}`)}</Badge>
             </div>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-1.5">
-                <Icon name="calendar" className="size-4" />
+                <Icon name="calendar" className="size-4 text-slate-400" />
                 {format.date(plan.service_date, 'long')}
               </span>
               {plan.location && (
                 <span className="inline-flex items-center gap-1.5">
-                  <Icon name="mapPin" className="size-4" />
+                  <Icon name="mapPin" className="size-4 text-slate-400" />
                   {plan.location}
                 </span>
               )}
               {plan.service_type && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Icon name="plans" className="size-4" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100/90 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-white/[0.06] dark:text-slate-300">
+                  <Icon name="plans" className="size-3.5 text-slate-400" />
                   {plan.service_type.name}
                 </span>
               )}
@@ -114,7 +118,7 @@ export const PlanWorkspaceHeader = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex divide-x divide-slate-200 overflow-hidden rounded-xl bg-white shadow-sm shadow-slate-900/5 ring-1 ring-inset ring-slate-300 dark:divide-slate-700 dark:bg-slate-900 dark:ring-slate-700">
+          <div className="inline-flex divide-x divide-slate-200 overflow-hidden rounded-xl bg-app-surface shadow-xs ring-1 ring-inset ring-slate-300/90 dark:divide-white/10 dark:bg-slate-900/90 dark:ring-white/[0.12]">
             <PlanNavLink planId={previousPlanId} label={t('header.previousPlan')}>
               <Icon name="chevronLeft" className="size-4" />
             </PlanNavLink>
@@ -132,7 +136,7 @@ export const PlanWorkspaceHeader = ({
                     ? t('header.addNextPlanOfType', { serviceType: plan.service_type.name })
                     : t('header.addNextPlan')
                 }
-                className={`${NAV_BUTTON} disabled:opacity-30`}
+                className={`${NAV_BUTTON} cursor-pointer disabled:opacity-30`}
               >
                 <Icon name="plus" className="size-4" />
               </button>
@@ -147,7 +151,7 @@ export const PlanWorkspaceHeader = ({
             icon="document"
             label={t('header.printPlan')}
             onClick={() => window.print()}
-            className="ring-1 ring-inset ring-slate-300 dark:ring-slate-700"
+            className="ring-1 ring-inset ring-slate-300/90 dark:ring-white/[0.12]"
           />
           {(canManage || canNotify) && (
             <Menu label={t('header.actions')}>
@@ -204,6 +208,7 @@ export const PlanWorkspaceHeader = ({
             </Menu>
           )}
         </div>
+      </div>
       </div>
     </header>
   );

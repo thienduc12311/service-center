@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { LocalizedError, type BlockoutSeriesRow, type MaintainBlockoutSeriesInput, type PreviewBlockoutSeriesInput } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice, Loading, PageHeader } from '../components/ui';
+import { Button, ChoiceSelect, ErrorNotice, Loading, PageHeader, Select } from '../components/ui';
 import { Icon } from '../components/icons';
 import { keys } from '../hooks/queries';
 import { useFormatters } from '../i18n';
@@ -109,7 +109,29 @@ export const BlockoutSeriesPage = () => {
     <PageHeader back={{ to: '/settings', label: t('blockoutSeries.backToSettings') }} title={t('blockoutSeries.title')} subtitle={t(`blockoutSeries.subtitle.${series.frequency}`, { timezone: series.timezone })} />
     <section className="card overflow-hidden"><form className="space-y-4 p-5 sm:p-6" onSubmit={submitUpdate}>
       <label className="label">{t('blockoutSeries.changeLabel')}<ChoiceSelect className="input mt-1" value={scope} options={SCOPE_OPTIONS} optionLabel={(value) => t(`blockoutSeries.scope.${value}`)} onChange={setScope} /></label>
-      {scope !== 'series' && <label className="label">{t('blockoutSeries.occurrenceLabel')}<select className="input mt-1" value={occurrenceId} onChange={(e) => { const id = e.target.value; setOccurrenceId(id); const row = seriesRows.find((item) => item.id === id); if (row) { setStartDate(row.local_start_date ?? ''); setEndDate(row.local_end_date ?? ''); setStartTime(row.local_start_time?.slice(0,5) ?? '09:00'); setEndTime(row.local_end_time?.slice(0,5) ?? '17:00'); } }}>{seriesRows.map((row) => <option key={row.id} value={row.id}>{row.local_start_date ? f.calendarDate(row.local_start_date, 'medium') : ''}</option>)}</select></label>}
+      {scope !== 'series' && (
+        <label className="label">
+          {t('blockoutSeries.occurrenceLabel')}
+          <Select
+            className="mt-1"
+            value={occurrenceId}
+            onChange={(id) => {
+              setOccurrenceId(id);
+              const row = seriesRows.find((item) => item.id === id);
+              if (row) {
+                setStartDate(row.local_start_date ?? '');
+                setEndDate(row.local_end_date ?? '');
+                setStartTime(row.local_start_time?.slice(0, 5) ?? '09:00');
+                setEndTime(row.local_end_time?.slice(0, 5) ?? '17:00');
+              }
+            }}
+            options={seriesRows.map((row) => ({
+              value: row.id,
+              label: row.local_start_date ? f.calendarDate(row.local_start_date, 'medium') : '',
+            }))}
+          />
+        </label>
+      )}
       <div className="grid gap-3 sm:grid-cols-2"><label className="label">{t('blockoutSeries.startDate')}<input className="input mt-1" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></label><label className="label">{series.all_day ? t('blockoutSeries.endDateExclusive') : t('blockoutSeries.endDate')}<input className="input mt-1" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} /></label>{!series.all_day && <><label className="label">{t('blockoutSeries.startTime')}<input className="input mt-1" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} /></label><label className="label">{t('blockoutSeries.endTime')}<input className="input mt-1" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} /></label></>}</div>
       <label className="label">{t('blockoutSeries.reason')}<input className="input mt-1" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></label>
       <ErrorNotice error={change.error} />

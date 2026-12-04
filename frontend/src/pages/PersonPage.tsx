@@ -7,7 +7,7 @@ import { ORG_ROLES, type CreatePersonInput, type PersonDetail } from '@service-c
 import { api } from '../lib/api';
 import { usePerson, useInvalidateOrg } from '../hooks/queries';
 import { PersonPolicyPanel } from '../components/PersonPolicyPanel';
-import { Badge, Button, ChoiceSelect, ErrorNotice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, CopyButton, ErrorNotice, PageHeader, Select, SkeletonList } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { RosterHistoryPanel } from '../components/people/RosterHistoryPanel';
 import { useAuth } from '../providers/AuthProvider';
@@ -451,13 +451,12 @@ export const PersonPage = () => {
               />
             </Field>
             <Field id="invite-role" label={t('person.invite.role')}>
-              <select id="invite-role" className="input" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
-                {ORG_ROLES.filter((r) => r !== 'owner').map((r) => (
-                  <option key={r} value={r}>
-                    {t(`common:roles.${r}`)}
-                  </option>
-                ))}
-              </select>
+              <Select
+                id="invite-role"
+                value={inviteRole}
+                onChange={setInviteRole}
+                options={ORG_ROLES.filter((r) => r !== 'owner').map((r) => ({ value: r, label: t(`common:roles.${r}`) }))}
+              />
             </Field>
           </div>
 
@@ -467,10 +466,8 @@ export const PersonPage = () => {
             <div className="surface-inset space-y-2 p-3 text-sm">
               <span className="block text-slate-600 dark:text-slate-300">{t('person.invite.shareHint')}</span>
               <div className="flex items-center gap-2">
-              <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-2 py-1 text-xs ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-slate-700">{inviteUrl}</code>
-              <Button size="sm" variant="secondary" onClick={() => navigator.clipboard.writeText(inviteUrl)}>
-                {t('common:actions.copy')}
-              </Button>
+              <code className="min-w-0 flex-1 truncate rounded-lg bg-white px-2.5 py-1.5 font-mono text-xs ring-1 ring-slate-200 dark:bg-slate-950 dark:ring-white/10">{inviteUrl}</code>
+              <CopyButton value={inviteUrl} />
               </div>
             </div>
           )}

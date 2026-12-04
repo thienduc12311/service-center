@@ -193,9 +193,11 @@ describe('create from scratch', () => {
     expect((create as HTMLButtonElement).disabled).toBe(true);
 
     await user.type(within(dialog).getByLabelText('Name'), 'Midweek basics');
-    await waitFor(() => expect(within(dialog).getAllByRole('option').map((option) => option.textContent))
-      .toEqual(['Midweek Prayer', 'Sunday Morning', 'All service types']));
-    await user.selectOptions(within(dialog).getByLabelText('Service type'), 'Midweek Prayer');
+    await waitFor(() => expect(within(dialog).getByLabelText('Service type').hasAttribute('disabled')).toBe(false));
+    await user.click(within(dialog).getByLabelText('Service type'));
+    expect(screen.getAllByRole('option').map((option) => option.textContent))
+      .toEqual(['Midweek Prayer', 'Sunday Morning', 'All service types']);
+    await user.click(screen.getByRole('option', { name: 'Midweek Prayer' }));
     await user.type(within(dialog).getByLabelText('Description (optional)'), 'Short and simple');
     await user.click(create);
 
@@ -244,22 +246,28 @@ describe('authoring content', () => {
     await user.click(screen.getByRole('button', { name: 'Song' }));
     dialog = await screen.findByRole('dialog', { name: 'Add to the order' });
     await user.click(await within(dialog).findByRole('button', { name: 'Use Amazing Grace' }));
-    await waitFor(() => expect(within(dialog).getAllByRole('option', { name: /Acoustic/ })).toHaveLength(1));
-    await user.selectOptions(within(dialog).getByLabelText('Arrangement'), 'arr-acoustic');
+    await waitFor(() => expect(within(dialog).getByLabelText('Arrangement').hasAttribute('disabled')).toBe(false));
+    await user.click(within(dialog).getByLabelText('Arrangement'));
+    await user.click(await screen.findByRole('option', { name: /Acoustic/ }));
     await user.type(within(dialog).getByLabelText('Length (m:ss)'), '4:00');
     await user.click(within(dialog).getByRole('button', { name: 'Add to template' }));
 
     // A needed position.
-    await user.selectOptions(screen.getByLabelText('Team', { selector: '#template-need-team' }), 'team-band');
-    await user.selectOptions(screen.getByLabelText('Position', { selector: '#template-need-position' }), 'pos-keys');
+    await user.click(screen.getByLabelText('Team', { selector: '#template-need-team' }));
+    await user.click(screen.getByRole('option', { name: 'Worship Band' }));
+    await user.click(screen.getByLabelText('Position', { selector: '#template-need-position' }));
+    await user.click(screen.getByRole('option', { name: 'Keys' }));
     await user.clear(screen.getByLabelText('How many'));
     await user.type(screen.getByLabelText('How many'), '2');
     await user.click(screen.getByRole('button', { name: 'Add need' }));
     // Keys is now listed and cannot be added again.
+    await user.click(screen.getByLabelText('Position', { selector: '#template-need-position' }));
     expect(screen.getByRole('option', { name: 'Keys (already listed)' })).toBeTruthy();
+    await user.keyboard('{Escape}');
 
     // A roster entry, with the plan's person picker.
-    await user.selectOptions(screen.getByLabelText('Team', { selector: '#template-roster-team' }), 'team-band');
+    await user.click(screen.getByLabelText('Team', { selector: '#template-roster-team' }));
+    await user.click(screen.getByRole('option', { name: 'Worship Band' }));
     await user.type(screen.getByRole('combobox', { name: 'Person' }), 'sam');
     await user.click(await screen.findByRole('option', { name: /Sam Lee/ }));
     await user.click(screen.getByRole('button', { name: 'Add person' }));
@@ -364,11 +372,12 @@ describe('duplicate', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Duplicate Sunday standard' });
     expect(within(dialog).getByText('Copies revision 3 into a new template. The original does not change.')).toBeTruthy();
     expect((within(dialog).getByLabelText('Name of the copy') as HTMLInputElement).value).toBe('Sunday standard (copy)');
-    await waitFor(() => expect((within(dialog).getByLabelText('Service type') as HTMLSelectElement).value).toBe(SUNDAY.id));
+    await waitFor(() => expect(within(dialog).getByLabelText('Service type').textContent).toBe('Sunday Morning'));
 
     await user.clear(within(dialog).getByLabelText('Name of the copy'));
     await user.type(within(dialog).getByLabelText('Name of the copy'), 'Midweek standard');
-    await user.selectOptions(within(dialog).getByLabelText('Service type'), MIDWEEK.id);
+    await user.click(within(dialog).getByLabelText('Service type'));
+    await user.click(screen.getByRole('option', { name: 'Midweek Prayer' }));
     await user.click(within(dialog).getByRole('button', { name: 'Duplicate' }));
 
     expect(await within(dialog).findByText(

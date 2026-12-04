@@ -7,7 +7,7 @@ import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useCalendarFeed, useInvalidateOrg, useOrganizationStorage } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, ErrorNotice, PageHeader } from '../components/ui';
+import { Button, CopyButton, ErrorNotice, PageHeader } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { AvatarUpload } from '../components/AvatarUpload';
 import { DeliverySettings } from '../components/settings/DeliverySettings';
@@ -252,7 +252,7 @@ export const SettingsPage = () => {
                   <div className="space-y-3">
                     <div className="flex gap-2">
                       <input className="input min-w-0 flex-1 font-mono text-xs" readOnly value={feed.url} />
-                      <Button variant="secondary" onClick={() => { if (feed.url) void navigator.clipboard.writeText(feed.url); }}>{t('common:actions.copy')}</Button>
+                      <CopyButton value={feed.url} size="md" />
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <a className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline dark:text-brand-200" href={feed.webcal_url ?? undefined}>

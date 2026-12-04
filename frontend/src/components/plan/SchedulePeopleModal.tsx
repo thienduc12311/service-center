@@ -15,7 +15,7 @@ import { api } from '../../lib/api';
 import { keys, useDeliveryReadiness, useInvalidateOrg, usePeoplePage, usePlan, useTeams } from '../../hooks/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../providers/AuthProvider';
-import { Avatar, Button, ErrorNotice, IconButton, Modal, Segmented } from '../ui';
+import { Avatar, Button, ErrorNotice, IconButton, Modal, Segmented, Select } from '../ui';
 import { Icon } from '../icons';
 import { ListFooter } from '../ListFooter';
 import { SearchableSelect } from '../SearchableSelect';
@@ -247,14 +247,15 @@ export const SchedulePeopleModal = ({
             <label className="label" htmlFor="schedule-team">
               {t('schedulePeople.team')}
             </label>
-            <select id="schedule-team" className="input" value={teamId} onChange={(e) => changeTeam(e.target.value)}>
-              <option value="">{t('schedulePeople.chooseTeam')}</option>
-              {(teams.data ?? []).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              id="schedule-team"
+              value={teamId}
+              onChange={changeTeam}
+              options={[
+                { value: '', label: t('schedulePeople.chooseTeam') },
+                ...(teams.data ?? []).map((item) => ({ value: item.id, label: item.name, dotColor: item.color })),
+              ]}
+            />
           </div>
         )}
 
@@ -294,24 +295,21 @@ export const SchedulePeopleModal = ({
                 <label className="label" htmlFor="schedule-position">
                   {t('schedulePeople.position')}
                 </label>
-                <select id="schedule-position" className="input" value={positionId} onChange={(e) => choosePosition(e.target.value)}>
-                  <option value="">{t('schedulePeople.noSpecificPosition')}</option>
-                  {team.positions.map((position) => (
-                    <option key={position.id} value={position.id}>
-                      {position.name}
-                    </option>
-                  ))}
-                  {planPositions.length > 0 && (
-                    <optgroup label={t('schedulePeople.planOnlyGroup')}>
-                      {planPositions.map((position) => (
-                        <option key={position.id} value={position.id}>
-                          {position.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <option value={NEW_POSITION}>{t('schedulePeople.newPlanPosition')}</option>
-                </select>
+                <Select
+                  id="schedule-position"
+                  value={positionId}
+                  onChange={choosePosition}
+                  options={[
+                    { value: '', label: t('schedulePeople.noSpecificPosition') },
+                    ...team.positions.map((position) => ({ value: position.id, label: position.name })),
+                    ...planPositions.map((position) => ({
+                      value: position.id,
+                      label: position.name,
+                      group: t('schedulePeople.planOnlyGroup'),
+                    })),
+                    { value: NEW_POSITION, label: t('schedulePeople.newPlanPosition') },
+                  ]}
+                />
               </>
             )}
             {positionId === NEW_POSITION && (

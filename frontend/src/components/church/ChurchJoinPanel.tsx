@@ -13,7 +13,7 @@ import {
 import { api } from '../../lib/api';
 import { accountKeys, useMyChurchJoinRequests } from '../../hooks/queries';
 import { useFormatters } from '../../i18n/useFormatters';
-import { Button, ErrorNotice, Loading, Notice } from '../ui';
+import { Button, ErrorNotice, Loading, Notice, useConfirmDialog } from '../ui';
 
 /**
  * The requester's side of joining an existing church by its slug: find the
@@ -28,6 +28,7 @@ export const ChurchJoinPanel = () => {
   const requests = useMyChurchJoinRequests();
   // "Try another church" after a decision shows the form over it.
   const [askingAnother, setAskingAnother] = useState(false);
+  const confirm = useConfirmDialog();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: accountKeys.churchJoinRequests });
@@ -59,13 +60,17 @@ export const ChurchJoinPanel = () => {
           variant="secondary"
           loading={withdraw.isPending}
           onClick={() => {
-            if (window.confirm(t('churchJoin.pending.withdrawConfirm', { church: request.organization_name }))) {
-              withdraw.mutate(request);
-            }
+            void confirm.ask({
+              title: t('churchJoin.pending.withdraw'),
+              message: t('churchJoin.pending.withdrawConfirm', { church: request.organization_name }),
+              confirmLabel: t('churchJoin.pending.withdraw'),
+              onConfirm: () => withdraw.mutate(request),
+            });
           }}
         >
           {t('churchJoin.pending.withdraw')}
         </Button>
+        {confirm.dialog}
       </div>
     );
   }
