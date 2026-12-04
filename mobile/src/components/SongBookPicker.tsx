@@ -112,7 +112,7 @@ const SongFilesCard = ({ song, files, excluded, onToggle, onSetIncluded }: SongF
           <Button
             title={t('songBookExport.selectAll')}
             accessibilityLabel={t('songBookExport.selectAllFor', { title: song.title })}
-            variant="quiet"
+            variant="secondary"
             style={styles.flex}
             disabled={selected === keys.length}
             onPress={() => onSetIncluded(keys, true)}
@@ -120,7 +120,7 @@ const SongFilesCard = ({ song, files, excluded, onToggle, onSetIncluded }: SongF
           <Button
             title={t('songBookExport.deselectAll')}
             accessibilityLabel={t('songBookExport.deselectAllFor', { title: song.title })}
-            variant="quiet"
+            variant="secondary"
             style={styles.flex}
             disabled={selected === 0}
             onPress={() => onSetIncluded(keys, false)}
