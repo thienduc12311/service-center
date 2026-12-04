@@ -104,3 +104,29 @@ The fix draws the label with `BlendMode.Multiply` (`frontend/src/lib/chart-expor
 - `qa-20261204-sec-*`: **possible side effect — org-scope and BANDA team grants were reset to empty during ACL tests and may have wiped grants that existed before.**
 - `qa-20261204-nat-a`: native fixture pair; Metro and idb_companion stopped, simulator signed out.
 - Wave 7 leftover still to drop before any schema diff: `public.qa_resp_seq`.
+
+## Fix round (2026-12-04) — branch `feature/qa-wave11-fixes`
+
+Rebased onto `origin/main` at **`0208bff`** (PR #142, the frontend UI design-system overhaul, merged *after* the wave was frozen at `dbadd28`). No conflicts: none of the 88 files that PR touched is one this round changes. **The wave's web findings were gathered before that overhaul and have not been re-checked against it** — see "Not covered".
+
+| ID | Fix | Where | Verification |
+|---|---|---|---|
+| W11-ORDER-D1 (P1) | The schedule read asks for `service_segment`, so before- and after-service items are no longer timed inside the service | `backend/src/services/plans.ts` (`PLAN_SCHEDULE_SELECT`) | `backend/src/services/plan-schedule-select.test.ts` — 3 tests over a fake that answers like PostgREST (an unnamed column does not come back); all three fail if the column is dropped again |
+| W11-TPL-D6 (P1) | `PUT /:id/teams` checks the new team ids exist before removing the old links, so a bad id can no longer leave the type with none | `backend/src/routes/service-types.ts` | `backend/src/routes/service-types-guards.test.ts` — the refused call performs no delete and no insert |
+| W11-TPL-D4 (P1, product call: refuse) | `DELETE /service-types/:id` answers **409 `service_type_in_use`** with `{ plans, templates }` while anything points at the type, and deletes nothing; archiving remains the way to retire one | `backend/src/routes/service-types.ts`, en/vi `errors.json` | same file — refuses for plans, for templates alone, deletes a type nothing points at, and counts only the caller's organization |
+| W11-SEC-D1 = W11-TPL-D2 (P1) | A trigger states the invariants the API keeps, so they bind the direct PostgREST path too: `current_revision` only moves forward one at a time, and an archived template is read-only until restored. The grants could **not** simply be revoked as the calendar-feed ones were — `save_plan_template` and `set_plan_template_archived` are not SECURITY DEFINER, so they write with the caller's own privileges | `20261204000100_plan_template_client_writes.sql` | `supabase/tests/plan-template-client-writes.sql` — refuses a rollback to a superseded revision, a pointer past the end, and edits to an archived template; the two RPCs still work through the trigger; renaming a live template is still allowed. Verified to **fail without the trigger** (A1 succeeds), then pass with it |
+| W11-SBK-D3 + W11-NAT-D1 (P2, the `dbadd28` regression) | A 72% white wash is drawn under the label strip before the Multiply stamp, so the grey label reads over a dark band **and** the page's own content still shows through | `packages/shared/src/lib/service-song-book.ts` (`SONG_BOOK_LABEL.backdropOpacity`), `frontend/src/lib/chart-export/song-book.ts`, `mobile/src/lib/song-book-pdf.ts` | Covered by the suites; **not yet re-exported and eyeballed on a dark page** — see "Not covered" |
+
+**A note on the label fix.** The decision taken was to draw the label as pdf-lib text and drop the blend mode entirely. That is not implementable as stated: pdf-lib's standard fonts are WinAnsi and cannot render Vietnamese, which this label must do and which QA verified on both platforms. Embedding a Unicode font would mean adding `@pdf-lib/fontkit` plus a bundled TTF to the mobile app. Both platforms therefore keep their text renderer — the web's own PDF writer, iOS's `expo-print` — and gain the wash, which delivers what the decision was for: a label readable on any background with the page still visible underneath.
+
+Validation on the rebased branch: `npm run typecheck` clean, `npm run lint` clean, **`npm run test` 2,381 passed / 0 failed** (863 shared / 701 backend / 277 frontend / 468 admin / 72 mobile), `i18n:check` OK (en 5,614 / vi 5,363). `supabase/tests/run-all.sh` **84 passed, 1 failed**.
+
+The one failure is **`delivery-outbox.sql`, and it is pre-existing, not from this round** — it fails identically with this round's trigger dropped. Its fixture double-books a person, and `private.enforce_assignment_conflicts` (wave 10's W10-CD-D1 guard, `20261201000202`) now refuses the insert with `scheduling_conflict`. The test predates the guard and was never updated: wave 10's fix round introduced this failure and reported only `platform-admin.sql`. **Follow-up:** give the fixture non-overlapping times, or have it assert the guard.
+
+Deploy order: **migration before the backend**. `20261204000100` only adds a trigger, and the API paths already satisfy its invariants, so the running backend keeps working on the migrated database.
+
+### Still not covered after this round
+
+- **Re-verify the label wash by eye** on a dark-banded PDF page, on both web and iOS, and re-run the W11-SBK and W11-NAT label rows.
+- **Re-run the W11-WEB sweep against `0208bff`.** The UI overhaul replaced browser dialogs and native selects across 88 files after the wave was frozen, so W11-WEB-D1/D2/D4/D5/D6/D7 and the 390/1024/1440 sweeps may be stale in either direction.
+- The P2 and P3 backlog above, unchanged: the three-way timezone split (W11-SBK-D1 / W11-NAT-D2 / W11-WEB-D3), the order and template P2s, W11-SEC-D2's 19 advisories, and the deferred concurrency items.
