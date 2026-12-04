@@ -138,6 +138,7 @@ export const TeamsPage = () => {
   }, [focusedTeamId, teams.data]);
 
   const visibleTeams = useMemo(() => filterTeams(teams.data ?? [], search.query), [teams.data, search.query]);
+  const allExpanded = (teams.data ?? []).every((team) => expanded.has(team.id));
   const toggleExpanded = (teamId: string) =>
     setExpanded((current) => {
       const next = new Set(current);
@@ -174,8 +175,12 @@ export const TeamsPage = () => {
           <SectionHeader
             title={t('teamsPage.title')}
             meta={search.query ? t('teamsPage.search.shownOf', { shown: visibleTeams.length, total: teams.data.length }) : teams.data.length}
-            action={expanded.size > 0 && !search.query && (
-              <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>{t('teamsPage.collapseAll')}</Button>
+            action={!search.query && (
+              allExpanded ? (
+                <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set())}>{t('teamsPage.collapseAll')}</Button>
+              ) : (
+                <Button variant="ghost" size="sm" onClick={() => setExpanded(new Set(teams.data?.map((team) => team.id)))}>{t('teamsPage.expandAll')}</Button>
+              )
             )}
           />
           <div className="relative mb-4 min-w-0 sm:max-w-md">
@@ -277,8 +282,12 @@ export const TeamsPage = () => {
                       )}
                     </div>
 
-                    {open && (
-                      <div id={bodyId} className="flex flex-1 flex-col">
+                    <div
+                      id={bodyId}
+                      inert={!open}
+                      className={`grid flex-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+                    >
+                      <div className="flex min-h-0 flex-col overflow-hidden">
                         {team.description && (
                           <p className="-mt-1 px-4 pb-3 text-sm text-slate-500 sm:px-5 dark:text-slate-400">{team.description}</p>
                         )}
@@ -355,7 +364,7 @@ export const TeamsPage = () => {
                           </div>
                         )}
                       </div>
-                    )}
+                    </div>
                   </section>
                 );
               })}
