@@ -514,9 +514,24 @@ export const songBookImagePlacement = (imageWidth: number, imageHeight: number):
 /**
  * The label stamped on every page that comes from an attached PDF or image,
  * so a loose printed page still says which song it belongs to. Text pages
- * already carry the same words as their heading.
+ * open with `songBookFileHeading` instead.
  */
-export const songBookPageLabel = (songTitle: string, fileTitle: string): string => `${songTitle} — ${fileTitle}`;
+export const songBookPageLabel = (songTitle: string, fileTitle: string): string => {
+  // A long song title would fill the one-line label on its own, leaving two
+  // files of the same song indistinguishable; it gives way to the file title.
+  const characters = Array.from(songTitle.trim());
+  const song =
+    characters.length > SONG_BOOK_LABEL_SONG_CHARACTERS
+      ? `${characters.slice(0, SONG_BOOK_LABEL_SONG_CHARACTERS - 1).join('').trimEnd()}…`
+      : characters.join('');
+  return `${song} — ${fileTitle}`;
+};
+
+/** The heading a text page opens with: the song and file in full. */
+export const songBookFileHeading = (songTitle: string, fileTitle: string): string => `${songTitle} — ${fileTitle}`;
+
+/** How much of the song title a page label keeps before the file title. */
+const SONG_BOOK_LABEL_SONG_CHARACTERS = 40;
 
 /**
  * The label is drawn once as a small strip (by each app's own text renderer,

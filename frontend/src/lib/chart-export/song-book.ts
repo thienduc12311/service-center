@@ -23,6 +23,7 @@ import {
   serviceSongBookChartDocument,
   serviceSongBookTitle,
   songBookImagePlacement,
+  songBookFileHeading,
   songBookLabelPlacement,
   songBookPageLabel,
   type ServiceSongBookSong,
@@ -106,14 +107,15 @@ const labelOrNull = async (label: string): Promise<ArrayBuffer | null> => {
 
 const prepare = async (attachment: SongBookAttachment, songTitle: string): Promise<PreparedAttachment> => {
   const { material, format } = attachment;
-  const textTitle = songBookPageLabel(songTitle, material.title);
+  const heading = songBookFileHeading(songTitle, material.title);
+  const labelText = songBookPageLabel(songTitle, material.title);
   switch (format) {
     case 'pdf': {
-      const [bytes, label] = await Promise.all([fetchBytes(attachment), labelOrNull(textTitle)]);
+      const [bytes, label] = await Promise.all([fetchBytes(attachment), labelOrNull(labelText)]);
       return { kind: 'pdf', bytes, label };
     }
     case 'image': {
-      const [bytes, label] = await Promise.all([fetchBytes(attachment), labelOrNull(textTitle)]);
+      const [bytes, label] = await Promise.all([fetchBytes(attachment), labelOrNull(labelText)]);
       const type = material.mime_type?.toLowerCase() ?? '';
       if (type === 'image/png') return { kind: 'image', bytes, type: 'png', label };
       if (type === 'image/jpeg') return { kind: 'image', bytes, type: 'jpeg', label };
@@ -121,15 +123,15 @@ const prepare = async (attachment: SongBookAttachment, songTitle: string): Promi
     }
     case 'text': {
       const body = new TextDecoder().decode(await fetchBytes(attachment));
-      return { kind: 'pdf', bytes: await textPdfBytes({ title: textTitle, body }), label: null };
+      return { kind: 'pdf', bytes: await textPdfBytes({ title: heading, body }), label: null };
     }
     case 'document': {
       const document = await api.fileDocument(material.file_id, material.version_id ?? undefined);
-      return { kind: 'pdf', bytes: await textPdfBytes({ title: textTitle, body: document.body }), label: null };
+      return { kind: 'pdf', bytes: await textPdfBytes({ title: heading, body: document.body }), label: null };
     }
     case 'docx': {
       const body = await docxText(await fetchBytes(attachment));
-      return { kind: 'pdf', bytes: await textPdfBytes({ title: textTitle, body }), label: null };
+      return { kind: 'pdf', bytes: await textPdfBytes({ title: heading, body }), label: null };
     }
     case 'unsupported':
       throw new UnsupportedAttachmentError(`${material.filename ?? material.title} cannot be converted in the browser.`);
@@ -176,7 +178,9 @@ const stampLabel = async (pdfLib: PdfLib, book: PDFDocument, pages: readonly PDF
       cropHeight: crop.height,
       rotation: page.getRotation().angle,
     });
-    page.drawPage(strip, { ...box, rotate: pdfLib.degrees(rotate) });
+    // Multiply: the strip's own background (if a renderer painted one) leaves
+    // the page as it was, so only the label's words are added to it.
+    page.drawPage(strip, { ...box, rotate: pdfLib.degrees(rotate), blendMode: pdfLib.BlendMode.Multiply });
   }
 };
 

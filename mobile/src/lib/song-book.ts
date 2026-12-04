@@ -86,8 +86,9 @@ export const songBookTextPrintOptions = (page: SongBookTextPage): SongBookPrintO
 /**
  * The page label (`Song — File`) as a one-line strip the size of
  * `SONG_BOOK_LABEL`, stamped onto pages copied from attached PDFs and images.
- * No background, so only the words are drawn over the page; a label too long
- * for the strip ends in an ellipsis.
+ * iOS prints it on an opaque white page whatever the CSS says, so the strip
+ * is stamped with a Multiply blend (`stampLabel`); a label too long for the
+ * strip ends in an ellipsis.
  */
 export const songBookLabelHtml = (label: string): string => `<!doctype html>
 <html>

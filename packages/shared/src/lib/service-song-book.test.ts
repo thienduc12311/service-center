@@ -444,4 +444,10 @@ describe('songBookLabelPlacement', () => {
   it('names the song and the file', () => {
     expect(songBookPageLabel('Amazing Grace', 'Lead sheet')).toBe('Amazing Grace — Lead sheet');
   });
+
+  it('shortens a long song title so the file title still shows', () => {
+    const label = songBookPageLabel(`Chúa Là Tình Yêu ${'Đời Đời '.repeat(10)}`, 'Bản nhạc');
+    expect(label.endsWith('… — Bản nhạc')).toBe(true);
+    expect(Array.from(label.split(' — ')[0]!)).toHaveLength(40);
+  });
 });

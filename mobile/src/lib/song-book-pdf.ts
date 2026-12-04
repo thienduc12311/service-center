@@ -2,11 +2,12 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { PDFDocument, degrees, type PDFPage } from 'pdf-lib';
+import { BlendMode, PDFDocument, degrees, type PDFPage } from 'pdf-lib';
 import {
   serviceSongBookChartDocument,
   serviceSongBookTitle,
   songBookImagePlacement,
+  songBookFileHeading,
   songBookLabelPlacement,
   songBookPageLabel,
   type ServiceSongBookSong,
@@ -122,28 +123,29 @@ const prepareImage = async (file: File, label: Uint8Array | null): Promise<Prepa
 
 const prepare = async (folder: Directory, attachment: SongBookAttachment, songTitle: string): Promise<PreparedAttachment> => {
   const { material, format } = attachment;
-  const textTitle = songBookPageLabel(songTitle, material.title);
+  const heading = songBookFileHeading(songTitle, material.title);
+  const labelText = songBookPageLabel(songTitle, material.title);
   switch (format) {
     case 'pdf': {
       const bytes = await (await download(folder, attachment)).bytes();
-      return { kind: 'pdf', bytes, label: await labelOrNull(textTitle) };
+      return { kind: 'pdf', bytes, label: await labelOrNull(labelText) };
     }
     case 'image': {
       const file = await download(folder, attachment);
-      return prepareImage(file, await labelOrNull(textTitle));
+      return prepareImage(file, await labelOrNull(labelText));
     }
     case 'text': {
       const body = await (await download(folder, attachment)).text();
-      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })), label: null };
+      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: heading, body })), label: null };
     }
     case 'document': {
       const document = await api.fileDocument(material.file_id, material.version_id ?? undefined);
-      const bytes = await printPart(songBookTextPrintOptions({ title: textTitle, body: document.body }));
+      const bytes = await printPart(songBookTextPrintOptions({ title: heading, body: document.body }));
       return { kind: 'pdf', bytes, label: null };
     }
     case 'docx': {
       const body = await docxText(await (await download(folder, attachment)).bytes());
-      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: textTitle, body })), label: null };
+      return { kind: 'pdf', bytes: await printPart(songBookTextPrintOptions({ title: heading, body })), label: null };
     }
     case 'unsupported':
       throw new UnsupportedAttachmentError(`${material.filename ?? material.title} cannot be converted on this device.`);
@@ -176,7 +178,9 @@ const stampLabel = async (book: PDFDocument, pages: readonly PDFPage[], label: U
       cropHeight: crop.height,
       rotation: page.getRotation().angle,
     });
-    page.drawPage(strip, { ...box, rotate: degrees(rotate) });
+    // Multiply: iOS prints the strip on an opaque white page, and white
+    // multiplied leaves the page as it was, so only the label's words show.
+    page.drawPage(strip, { ...box, rotate: degrees(rotate), blendMode: BlendMode.Multiply });
   }
 };
 
