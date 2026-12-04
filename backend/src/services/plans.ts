@@ -156,7 +156,7 @@ const PLAN_SCHEDULE_SELECT = `
   id, content_revision,
   times:plan_times(*),
   items:plan_items(
-    id, item_type, title, sort_order, length_seconds, song_id, arrangement_id,
+    id, item_type, title, sort_order, length_seconds, song_id, arrangement_id, service_segment,
     arrangement:arrangements(id, length_seconds),
     item_times:plan_item_times(plan_time_id)
   )

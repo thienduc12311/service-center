@@ -1,0 +1,3 @@
+import {login,apiAt,ORG_B as B,ORG_A as A} from './h.mjs';const ob=await login('ownerb'), o=await login('ownera');
+const id='aa344e88-2c84-4bc0-b45c-3950c4066491';
+for(const [n,T,org,body] of [['ownerb',ob,B,{enabled:false,expected_revision:1}],['ownerb',ob,B,{enabled:true,expected_revision:1}],['ownera revoked ep',o,A,{enabled:true,expected_revision:1}],['mema',await login('mema'),A,{enabled:false,expected_revision:1}],['ownerb nonexistent',ob,B,{enabled:false,expected_revision:1}]]){const r=await apiAt('http://localhost:4300',T,'POST',`/api/v1/integrations/webhooks/${n==='ownerb nonexistent'?'00000000-0000-4000-8000-000000000000':id}/enabled`,body,org);console.log(n,JSON.stringify(body),r.s,JSON.stringify(r.j).slice(0,150));}

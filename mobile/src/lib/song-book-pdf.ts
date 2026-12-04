@@ -2,12 +2,13 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { BlendMode, PDFDocument, degrees, type PDFPage } from 'pdf-lib';
+import { BlendMode, PDFDocument, degrees, rgb, type PDFPage } from 'pdf-lib';
 import {
   serviceSongBookChartDocument,
   serviceSongBookTitle,
   songBookImagePlacement,
   songBookFileHeading,
+  SONG_BOOK_LABEL,
   songBookLabelPlacement,
   songBookPageLabel,
   type ServiceSongBookSong,
@@ -178,8 +179,11 @@ const stampLabel = async (book: PDFDocument, pages: readonly PDFPage[], label: U
       cropHeight: crop.height,
       rotation: page.getRotation().angle,
     });
-    // Multiply: iOS prints the strip on an opaque white page, and white
-    // multiplied leaves the page as it was, so only the label's words show.
+    // A white wash first, so the grey words read over a dark part of the page
+    // while its content still shows through; then Multiply, because iOS prints
+    // the strip on an opaque white page and white multiplied leaves the wash
+    // as it is, so only the label's words are added to it.
+    page.drawRectangle({ ...box, rotate: degrees(rotate), color: rgb(1, 1, 1), opacity: SONG_BOOK_LABEL.backdropOpacity });
     page.drawPage(strip, { ...box, rotate: degrees(rotate), blendMode: BlendMode.Multiply });
   }
 };
