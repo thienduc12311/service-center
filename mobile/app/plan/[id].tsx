@@ -403,6 +403,13 @@ function PlanWorkspace({ id }: PlanWorkspaceProps) {
               title={t('planDetail.live')}
               onPress={() => router.push({ pathname: '/plan/live/[id]', params: { id: detail.id } })}
             />
+            {/* The website's "Export song book": cover, charts and the attached files chosen per song. */}
+            <QuickAction
+              icon="music"
+              accent={theme.accent.blue}
+              title={t('mobileSongBook.open')}
+              onPress={() => router.push({ pathname: '/plan/song-book/[id]', params: { id: detail.id } })}
+            />
             {/* MOB-019: the website's "Plan chat"; the server decides who takes part. */}
             {canChat ? (
               <QuickAction

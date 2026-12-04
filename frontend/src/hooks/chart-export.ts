@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
-import type { ChartDocument } from '@service-center/shared';
+import type { ChartDocument, SongBookExportInput } from '@service-center/shared';
 import { exportChartPdf } from '../lib/chart-export';
-import { exportServiceSongBookPdf, type SongBookExportInput, type SongBookExportResult } from '../lib/chart-export/song-book';
+import { exportServiceSongBookPdf, type SongBookExportResult } from '../lib/chart-export/song-book';
 
 export interface ChartPdfExport {
   /** Builds the PDF and downloads it. Safe to call from an onClick. */

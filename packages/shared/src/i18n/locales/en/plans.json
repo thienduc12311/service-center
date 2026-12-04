@@ -480,6 +480,51 @@
     "notesHint": "Only notes you can read are offered. Anyone you hand the printout to will see what you include.",
     "frameTitle": "Running order print preview"
   },
+  "songBookExport": {
+    "title": "Export song book",
+    "intro": "Each song's chord chart comes first, followed by the attached files you tick here. PDFs, images (PNG, JPEG, WebP, GIF) and documents (Word, text, Markdown and documents written in the app) can go in the book.",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "selectAllFor": "Select all files for {{title}}",
+    "deselectAllFor": "Deselect all files for {{title}}",
+    "selectAllEverywhere": "Select all files for every song",
+    "deselectAllEverywhere": "Deselect all files for every song",
+    "songSelected_one": "{{selected}} of {{count}} file",
+    "songSelected_other": "{{selected}} of {{count}} files",
+    "totalSelected_one": "{{count}} attached file will be added",
+    "totalSelected_other": "{{count}} attached files will be added",
+    "noFiles": "No attached files.",
+    "noChart": "No chord chart: only the files you tick are printed for this song.",
+    "noSongs": "This plan has no songs, so the book will only have the service order.",
+    "loading": "Loading attached files…",
+    "unsupported": "Cannot be added to a PDF",
+    "export": "Export",
+    "format": {
+      "pdf": "PDF",
+      "image": "Image",
+      "text": "Text",
+      "document": "Document",
+      "docx": "Word",
+      "unsupported": "Not supported"
+    },
+    "source": {
+      "item": "On this item",
+      "song": "On the song",
+      "arrangement": "On the arrangement"
+    }
+  },
+  "mobileSongBook": {
+    "open": "Song book",
+    "title": "Song book",
+    "share": "Share PDF",
+    "print": "Print",
+    "shareTitle": "Share song book",
+    "preparing": "Building the song book… This can take a moment with many files.",
+    "done_one": "Song book ready: {{count}} page.",
+    "done_other": "Song book ready: {{count}} pages.",
+    "failed": "The song book could not be made. Check your connection and try again.",
+    "planLoading": "Loading the plan…"
+  },
   "share": {
     "heading": "Public sharing",
     "state": {

@@ -18,6 +18,7 @@ import {
   type AssignmentDetail,
   type PlanDetail,
   type PlanItemDetail,
+  type SongBookAttachmentsByItem,
   canOpenPlanChat,
 } from '@service-center/shared';
 import { api } from '../lib/api';
@@ -44,6 +45,7 @@ import { INSERT_AT_END, advanceInsertPoint, type OrderInsertPoint } from '../com
 import { EditItemModal } from '../components/plan/EditItemModal';
 import { useOptimisticReorder } from '../components/plan/useOrderMutations';
 import { PrintOrderModal } from '../components/plan/PrintOrderModal';
+import { SongBookExportModal } from '../components/plan/SongBookExportModal';
 import { SchedulePeopleModal } from '../components/plan/SchedulePeopleModal';
 import { EditTimesModal } from '../components/plan/EditTimesModal';
 import { AssignmentTimesModal } from '../components/plan/AssignmentTimesModal';
@@ -67,7 +69,7 @@ const SONG_BROWSER_ROOM = 'xl:pr-[max(0px,calc(25rem_-_max(0px,calc((100vw_-_96r
 const PLAN_CHAT_RESTRICTED = new LocalizedError({ key: 'plans:planDetail.errors.planChatRestricted' });
 
 /** Which dialog, if any, is on top of the workspace. */
-type PlanDialog = 'add-item' | 'schedule-people' | 'edit-times' | 'import-template' | 'apply-template' | 'save-template' | 'print-order' | 'publish' | 'copy-plan';
+type PlanDialog = 'add-item' | 'schedule-people' | 'edit-times' | 'import-template' | 'apply-template' | 'save-template' | 'print-order' | 'publish' | 'copy-plan' | 'song-book';
 
 /** Publishing a plan, and whether to ask the people released on it. */
 interface PublishVariables {
@@ -369,12 +371,11 @@ export const PlanDetailPage = () => {
     setEditingNeeds(true);
   };
 
-  const exportSongBook = () => {
-    if (songBookPdf.isExporting) return;
-    songBookPdf.download({
-      planId,
-      book: serviceSongBookDocumentFromPlan({ plan: detail, organizationName, locale }),
-    });
+  const songBook = dialog === 'song-book' ? serviceSongBookDocumentFromPlan({ plan: detail, organizationName, locale }) : null;
+  const exportSongBook = (attachments: SongBookAttachmentsByItem) => {
+    if (!songBook || songBookPdf.isExporting) return;
+    songBookPdf.download({ book: songBook, attachments });
+    setDialog(null);
   };
   const skippedSongBookFiles = songBookPdf.result?.skipped ?? [];
 
@@ -398,7 +399,9 @@ export const PlanDetailPage = () => {
         nextPlanId={neighbours.next}
         creatingNextPlan={addNextPlan.isPending}
         onCreateNextPlan={() => addNextPlan.mutate(detail)}
-        onExportSongBook={exportSongBook}
+        onExportSongBook={() => {
+          if (!songBookPdf.isExporting) setDialog('song-book');
+        }}
         exportingSongBook={songBookPdf.isExporting}
         onTogglePublished={() => {
           if (detail.status === 'published') unpublish.mutate(planId);
@@ -601,6 +604,9 @@ export const PlanDetailPage = () => {
           onClose={() => setEditingItemId(null)}
           timeZone={timeZone}
         />
+      )}
+      {songBook && (
+        <SongBookExportModal planId={planId} book={songBook} onExport={exportSongBook} onClose={() => setDialog(null)} />
       )}
       {dialog === 'print-order' && (
         <PrintOrderModal
