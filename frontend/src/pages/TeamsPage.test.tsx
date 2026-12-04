@@ -201,12 +201,13 @@ describe('team cards and search', () => {
     const user = renderTeams('owner', () => true, null, { teams: [band, production] });
     const bandToggle = await screen.findByRole('button', { name: /Worship Band/, expanded: false });
     expect(bandToggle.textContent).toContain('2 people · 1 position');
-    expect(screen.queryByText('An Nguyen')).toBeNull();
+    // Closed bodies stay mounted so they can animate, but are inert.
+    expect(screen.getByText('An Nguyen').closest('[inert]')).toBeTruthy();
 
     await user.click(bandToggle);
-    expect(screen.getByText('An Nguyen')).toBeTruthy();
+    expect(screen.getByText('An Nguyen').closest('[inert]')).toBeNull();
     expect(screen.getByRole('button', { name: /Production/, expanded: false })).toBeTruthy();
-    expect(screen.queryByText('Chi Lê')).toBeNull();
+    expect(screen.getByText('Chi Lê').closest('[inert]')).toBeTruthy();
   });
 
   it('searches team and member names, ignoring accents, and highlights matching members', async () => {
