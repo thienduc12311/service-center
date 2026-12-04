@@ -21,7 +21,7 @@ import {
 } from '@service-center/shared';
 import { parsedQuery, validateBody, validateQuery } from '../lib/validate.js';
 import { requireAdmin, requireCapability } from '../middleware/organization.js';
-import { unwrap, unwrapOne, unwrapDeleted } from '../lib/supabase.js';
+import { raw, unwrap, unwrapOne, unwrapDeleted } from '../lib/supabase.js';
 import { HttpError, fromPostgrestError } from '../lib/errors.js';
 import { setUpServiceType } from '../services/service-type-setup.js';
 import { copyServiceType } from '../services/service-type-copy.js';
@@ -94,9 +94,32 @@ serviceTypesRouter.patch('/:id', requireCapability('plans.edit'), validateBody(s
   res.json(updated);
 });
 
+/**
+ * W11-TPL-D4: `plans.service_type_id` is `ON DELETE SET NULL` and the templates,
+ * grants and team links cascade, so deleting a service type in use used to
+ * answer 204 while quietly detaching its plans and destroying the rest. Refuse
+ * instead, as deleting a song a plan or song book uses does; archiving is the
+ * way to retire a service type that has history.
+ */
 serviceTypesRouter.delete('/:id', requireCapability('plans.edit'), async (req, res) => {
+  const serviceTypeId = param(req, 'id');
+  const countOf = async (table: 'plans' | 'plan_templates'): Promise<number> =>
+    (await raw(req.db)
+      .from(table)
+      .select('id', { count: 'exact', head: true })
+      .eq('service_type_id', serviceTypeId)
+      .eq('organization_id', req.orgId)).count ?? 0;
+  const [plans, templates] = await Promise.all([countOf('plans'), countOf('plan_templates')]);
+  if (plans || templates) {
+    throw new HttpError(
+      409,
+      'This service type is still used by plans or templates, so it cannot be deleted. Archive it instead, or move its plans first.',
+      'service_type_in_use',
+      { plans, templates },
+    );
+  }
   await unwrapDeleted(
-    req.db.from('service_types').delete().eq('id', param(req, 'id')).eq('organization_id', req.orgId).select('id'),
+    req.db.from('service_types').delete().eq('id', serviceTypeId).eq('organization_id', req.orgId).select('id'),
     'Service type not found',
   );
   res.status(204).end();
@@ -189,6 +212,13 @@ serviceTypesRouter.put('/:id/teams', requireCapability('plans.edit'), validateBo
   const current = new Set(await teamIdsFor(req, serviceTypeId));
   const removed = [...current].filter((id) => !wanted.has(id));
   const added = [...wanted].filter((id) => !current.has(id));
+  // W11-TPL-D6: the two writes are not one transaction, so check the new teams
+  // exist before removing anything. Otherwise an unknown id fails the insert on
+  // its foreign key and the caller is left with neither the old links nor the new.
+  if (added.length) {
+    const known = await unwrap(req.db.from('teams').select('id').eq('organization_id', req.orgId).in('id', added));
+    if ((known ?? []).length !== added.length) throw HttpError.badRequest('One of those teams does not exist in this organization.');
+  }
   if (removed.length) {
     await unwrap(req.db.from('service_type_teams').delete().eq('service_type_id', serviceTypeId).in('team_id', removed));
   }

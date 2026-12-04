@@ -24,6 +24,7 @@ import {
   serviceSongBookTitle,
   songBookImagePlacement,
   songBookFileHeading,
+  SONG_BOOK_LABEL,
   songBookLabelPlacement,
   songBookPageLabel,
   type ServiceSongBookSong,
@@ -178,8 +179,16 @@ const stampLabel = async (pdfLib: PdfLib, book: PDFDocument, pages: readonly PDF
       cropHeight: crop.height,
       rotation: page.getRotation().angle,
     });
-    // Multiply: the strip's own background (if a renderer painted one) leaves
-    // the page as it was, so only the label's words are added to it.
+    // A white wash first, so the grey words read over a dark part of the page
+    // while its content still shows through; then Multiply, so the strip's own
+    // background (if a renderer painted one) leaves the wash as it is and only
+    // the label's words are added to it.
+    page.drawRectangle({
+      ...box,
+      rotate: pdfLib.degrees(rotate),
+      color: pdfLib.rgb(1, 1, 1),
+      opacity: SONG_BOOK_LABEL.backdropOpacity,
+    });
     page.drawPage(strip, { ...box, rotate: pdfLib.degrees(rotate), blendMode: pdfLib.BlendMode.Multiply });
   }
 };

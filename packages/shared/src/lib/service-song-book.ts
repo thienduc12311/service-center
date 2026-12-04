@@ -544,6 +544,13 @@ export const SONG_BOOK_LABEL = {
   fontSizePt: 8,
   /** Distance from the page's visible top and left edges. */
   insetPt: 14,
+  /**
+   * How opaque the white wash drawn under the strip is. The strip's own words
+   * are grey, so without a wash they vanish into a dark part of the page
+   * (W11-SBK-D3, W11-NAT-D1); with one the label reads on any background and
+   * the page's own content still shows through it (W11-SBK-D1's fix stands).
+   */
+  backdropOpacity: 0.72,
 } as const;
 
 /** A page as pdf-lib reports it: its crop box (what a reader shows) and `/Rotate`. */

@@ -56,6 +56,7 @@
     "arrangement_revision_stale": "This arrangement changed since you opened it. Nothing was saved — load the latest version and try again.",
     "song_in_use": "This song is still used in a plan or a song book, so it can’t be deleted. Remove it from those first, or archive it instead.",
     "arrangement_in_use": "This arrangement is used in a plan, so it can’t be deleted. Remove it from those plans first.",
+    "service_type_in_use": "This service type is still used by plans or templates, so it can’t be deleted. Archive it instead, or move its plans first.",
     "library_changed": "This library record changed since you opened it. Nothing was saved — reload and try again.",
     "attendance_revision_stale": "Someone else changed attendance for this time. Reload to see the latest marks.",
     "audience_changed": "The recipients changed since your preview. Nothing was sent — review them again.",
