@@ -10,7 +10,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, usePlanTemplates } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal } from '../ui';
+import { Button, ErrorNotice, Modal, Select } from '../ui';
 
 export interface SaveTemplateModalProps {
   plan: PlanDetail;
@@ -68,14 +68,18 @@ export const SaveTemplateModal = ({ plan, onClose, onSaved }: SaveTemplateModalP
       <div className="space-y-4">
         <div>
           <label className="label" htmlFor="save-template-target">{t('save.saveTo')}</label>
-          <select id="save-template-target" className="input" value={target} onChange={(event) => setTarget(event.target.value)}>
-            <option value="new">{t('save.newTemplate')}</option>
-            {(existing.data ?? []).map((template) => (
-              <option key={template.id} value={template.id}>
-                {t('save.newRevision', { name: template.name, revision: template.current_revision })}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="save-template-target"
+            value={target}
+            onChange={setTarget}
+            options={[
+              { value: 'new', label: t('save.newTemplate') },
+              ...(existing.data ?? []).map((template) => ({
+                value: template.id,
+                label: t('save.newRevision', { name: template.name, revision: template.current_revision }),
+              })),
+            ]}
+          />
         </div>
 
         {target === 'new' && (

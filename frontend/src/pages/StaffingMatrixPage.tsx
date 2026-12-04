@@ -22,7 +22,7 @@ import {
   STAFFING_MATRIX_PLAN_LIMIT,
 } from '../lib/staffing-window';
 import { useAuth } from '../providers/AuthProvider';
-import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Modal, Notice, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Modal, Notice, PageHeader, Select, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 import { assignmentTone } from '../lib/format';
 import { useFormatters, useStructuredText } from '../i18n';
@@ -222,12 +222,42 @@ export const StaffingMatrixPage = () => {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="field">{t('matrix.from')}<input className="input" type="date" value={dateInput(filters.from)} onChange={(e) => changeRange({ ...filters, from: dateStart(e.target.value) })} /></label>
           <label className="field">{t('matrix.to')}<input className="input" type="date" value={dateInput(filters.to)} onChange={(e) => changeRange({ ...filters, to: dateEnd(e.target.value) })} /></label>
-          <label className="field">{t('matrix.serviceType')}<select className="input" value={filters.service_type_ids[0] ?? ''} onChange={(e) => changeRange({ ...filters, service_type_ids: e.target.value ? [e.target.value] : [] })}><option value="">{t('matrix.allPermitted')}</option>{(serviceTypes.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          <label className="field">{t('matrix.team')}<select className="input" value={filters.team_ids[0] ?? ''} onChange={(e) => { resetPages(); setTeamId(e.target.value); setPositionId(''); setFilters({ ...filters, team_ids: e.target.value ? [e.target.value] : [] }); }}><option value="">{t('matrix.allPermitted')}</option>{(teams.data ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
+          <label className="field">
+            {t('matrix.serviceType')}
+            <Select
+              value={filters.service_type_ids[0] ?? ''}
+              onChange={(value) => changeRange({ ...filters, service_type_ids: value ? [value] : [] })}
+              options={[
+                { value: '', label: t('matrix.allPermitted') },
+                ...(serviceTypes.data ?? []).map((item) => ({ value: item.id, label: item.name })),
+              ]}
+            />
+          </label>
+          <label className="field">
+            {t('matrix.team')}
+            <Select
+              value={filters.team_ids[0] ?? ''}
+              onChange={(value) => { resetPages(); setTeamId(value); setPositionId(''); setFilters({ ...filters, team_ids: value ? [value] : [] }); }}
+              options={[
+                { value: '', label: t('matrix.allPermitted') },
+                ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+              ]}
+            />
+          </label>
         </div>
         <div className="flex flex-wrap items-end gap-2 border-t border-app-border pt-4">
           <label className="field min-w-0 flex-1 basis-48">{t('matrix.findPerson')}<input className="input" type="search" value={personSearch} onChange={(e) => setPersonSearch(e.target.value)} /></label>
-          <label className="field min-w-0 flex-1 basis-48 sm:flex-none">{t('matrix.savedView')}<select className="input" value="" onChange={(e) => { const view = views.data?.find((item) => item.id === e.target.value); if (view) { resetPlanPages(); setFilters(view.filters); setPersonSearch(view.filters.search ?? ''); setTeamId(view.filters.team_ids[0] ?? ''); } }}><option value="">{t('matrix.chooseEllipsis')}</option>{(views.data ?? []).map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}</select></label>
+          <label className="field min-w-0 flex-1 basis-48 sm:flex-none">
+            {t('matrix.savedView')}
+            <Select
+              value=""
+              onChange={(value) => { const view = views.data?.find((item) => item.id === value); if (view) { resetPlanPages(); setFilters(view.filters); setPersonSearch(view.filters.search ?? ''); setTeamId(view.filters.team_ids[0] ?? ''); } }}
+              options={[
+                { value: '', label: t('matrix.chooseEllipsis') },
+                ...(views.data ?? []).map((view) => ({ value: view.id, label: view.name })),
+              ]}
+            />
+          </label>
           <input aria-label={t('matrix.newViewName')} className="input min-w-0 flex-1 basis-40 sm:w-48 sm:flex-none" placeholder={t('matrix.viewName')} value={viewName} onChange={(e) => setViewName(e.target.value)} />
           <Button variant="secondary" icon="check" disabled={!viewName.trim()} loading={saveView.isPending} onClick={() => saveView.mutate()}>{t('matrix.saveView')}</Button>
         </div>
@@ -262,8 +292,30 @@ export const StaffingMatrixPage = () => {
         <>
           <section className="card flex flex-wrap items-end gap-3 p-4" aria-label={t('matrix.selectedActions')}>
             <div className="mr-auto flex w-full items-start gap-3 lg:w-auto"><span className={`grid size-9 shrink-0 place-items-center rounded-xl ${selected.size ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}`}><Icon name="check" className="size-[18px]" /></span><div className="min-w-0"><p className="font-semibold text-slate-900 dark:text-white">{t('matrix.cellsSelected', { count: selected.size })}</p><p className="text-xs text-slate-500 dark:text-slate-400">{t('matrix.keyboardHint')}</p></div></div>
-            <label className="field">{t('matrix.team')}<select className="input min-w-36" value={teamId} onChange={(e) => { setTeamId(e.target.value); setPositionId(''); }}><option value="">{t('matrix.choose')}</option>{(teams.data ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select></label>
-            <label className="field">{t('matrix.position')}<select className="input min-w-36" value={positionId} onChange={(e) => setPositionId(e.target.value)}><option value="">{t('matrix.noPosition')}</option>{(selectedTeam?.positions ?? []).map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}</select></label>
+            <label className="field">
+              {t('matrix.team')}
+              <Select
+                className="min-w-36"
+                value={teamId}
+                onChange={(value) => { setTeamId(value); setPositionId(''); }}
+                options={[
+                  { value: '', label: t('matrix.choose') },
+                  ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+                ]}
+              />
+            </label>
+            <label className="field">
+              {t('matrix.position')}
+              <Select
+                className="min-w-36"
+                value={positionId}
+                onChange={setPositionId}
+                options={[
+                  { value: '', label: t('matrix.noPosition') },
+                  ...(selectedTeam?.positions ?? []).map((position) => ({ value: position.id, label: position.name })),
+                ]}
+              />
+            </label>
             <label className="field">{t('matrix.state')}<ChoiceSelect className="input" value={visibility} options={VISIBILITY_OPTIONS} optionLabel={(value) => t(`matrix.visibility.${value}`)} onChange={setVisibility} /></label>
             <label className="flex h-9 items-center gap-2 text-sm text-slate-700 dark:text-slate-200"><input type="checkbox" className="size-4 rounded border-slate-300 accent-brand-600 dark:border-slate-600" checked={notify} onChange={(e) => setNotify(e.target.checked)} />{t('matrix.notifyOnRelease')}</label>
             <Button icon="plus" disabled={!selected.size || !teamId} onClick={previewAssign}>{t('matrix.actions.assign')}</Button>

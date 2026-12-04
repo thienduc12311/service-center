@@ -6,7 +6,7 @@ import type { SongRow, SongMergePreview } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useAuth } from '../../providers/AuthProvider';
 import { useInvalidateOrg } from '../../hooks/queries';
-import { Button, ErrorNotice } from '../ui';
+import { Button, ErrorNotice, Select } from '../ui';
 import { Icon } from '../icons';
 
 /** Props of the duplicate-finding and merge panel. */
@@ -41,7 +41,22 @@ const MergeWorkspace = ({ song }: SongMergePanelProps) => {
       <ErrorNotice error={candidates.error ?? review.error ?? merge.error} />
       {candidates.isLoading && <p>{t('merge.finding')}</p>}
       {candidates.data?.length === 0 && <p>{t('merge.noSuggestions')}</p>}
-      <label className="label">{t('merge.songToKeep')}<select className="input" disabled={busy || !!preview} value={winnerId} onChange={(e) => setWinnerId(e.target.value)}><option value="">{t('merge.chooseDuplicate')}</option>{candidates.data?.map((c) => <option key={c.id} value={c.id}>{t(c.reason === 'ccli' ? 'merge.matchingCcli' : 'merge.matchingTitle', { title: c.title })}</option>)}</select></label>
+      <label className="label">
+        {t('merge.songToKeep')}
+        <Select
+          className="mt-1"
+          disabled={busy || !!preview}
+          value={winnerId}
+          onChange={setWinnerId}
+          options={[
+            { value: '', label: t('merge.chooseDuplicate') },
+            ...(candidates.data ?? []).map((c) => ({
+              value: c.id,
+              label: t(c.reason === 'ccli' ? 'merge.matchingCcli' : 'merge.matchingTitle', { title: c.title }),
+            })),
+          ]}
+        />
+      </label>
       {!preview && <Button disabled={busy || !winnerId} onClick={() => review.mutate()}>{t('merge.preview')}</Button>}
       {preview && <div className="space-y-3" aria-live="polite">
         <p>{t('merge.keepAndMerge', { winner: preview.winner_title, loser: preview.loser_title })}</p>

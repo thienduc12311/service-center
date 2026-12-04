@@ -8,7 +8,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, usePeople, useSchedulingPreferences, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice, Loading } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Loading, Select } from '../ui';
 
 export interface SchedulingPreferencesProps {
   /** A person you help (F03 delegate); omitted for yourself. */
@@ -105,14 +105,20 @@ export const SchedulingPreferences = ({ personId, memberPersonId }: SchedulingPr
     >
       <label className="label">
         {t('preferences.appliesTo')}
-        <select className="input mt-1" value={scope} onChange={(e) => setScope(e.target.value)}>
-          <option value={ALL_TEAMS}>{t('preferences.allTeams')}</option>
-          {teamOptions.map((team) => (
-            <option key={team.id} value={team.id}>
-              {preferences.data?.some((row) => row.team_id === team.id) ? t('preferences.customTeam', { name: team.name }) : team.name}
-            </option>
-          ))}
-        </select>
+        <Select
+          className="mt-1"
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: ALL_TEAMS, label: t('preferences.allTeams') },
+            ...teamOptions.map((team) => ({
+              value: team.id,
+              label: preferences.data?.some((row) => row.team_id === team.id)
+                ? t('preferences.customTeam', { name: team.name })
+                : team.name,
+            })),
+          ]}
+        />
       </label>
       {scope && !current && (
         <p className="text-xs text-slate-500">{t('preferences.inheritsHint')}</p>

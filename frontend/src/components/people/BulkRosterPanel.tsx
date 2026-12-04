@@ -10,7 +10,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Select } from '../ui';
 
 export interface BulkRosterPanelProps {
   /** Selected Person ids. */
@@ -127,45 +127,37 @@ export const BulkRosterPanel = ({ personIds, onDone }: BulkRosterPanelProps) => 
               <label className="label" htmlFor="bulk-team">
                 {t('bulk.team')}
               </label>
-              <select
+              <Select
                 id="bulk-team"
-                className="input"
                 value={teamId}
-                onChange={(e) => {
-                  setTeamId(e.target.value);
+                onChange={(value) => {
+                  setTeamId(value);
                   setPositionId('');
                   resetPreview();
                 }}
-              >
-                <option value="">{t('bulk.chooseTeam')}</option>
-                {manageableTeams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: t('bulk.chooseTeam') },
+                  ...manageableTeams.map((teamItem) => ({ value: teamItem.id, label: teamItem.name, dotColor: teamItem.color })),
+                ]}
+              />
             </div>
             {team && team.positions.length > 0 && (
               <div>
                 <label className="label" htmlFor="bulk-position">
                   {t('bulk.position')}
                 </label>
-                <select
+                <Select
                   id="bulk-position"
-                  className="input"
                   value={positionId}
-                  onChange={(e) => {
-                    setPositionId(e.target.value);
+                  onChange={(value) => {
+                    setPositionId(value);
                     resetPreview();
                   }}
-                >
-                  <option value="">{action === 'add_to_team' ? t('bulk.noSpecificPosition') : t('bulk.anyPosition')}</option>
-                  {team.positions.map((position) => (
-                    <option key={position.id} value={position.id}>
-                      {position.name}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: action === 'add_to_team' ? t('bulk.noSpecificPosition') : t('bulk.anyPosition') },
+                    ...team.positions.map((position) => ({ value: position.id, label: position.name })),
+                  ]}
+                />
               </div>
             )}
           </>

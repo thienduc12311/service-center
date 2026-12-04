@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useServiceTypes } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal, Notice } from '../ui';
+import { Button, ErrorNotice, Modal, Notice, Select } from '../ui';
 import { templateScopeOptions } from './templateScopes';
 
 export interface NewTemplateModalProps {
@@ -62,17 +62,16 @@ export const NewTemplateModal = ({ onClose, onCreated }: NewTemplateModalProps) 
         </div>
         <div>
           <label className="label" htmlFor="new-template-service-type">{t('create.serviceType')}</label>
-          <select
+          <Select
             id="new-template-service-type"
-            className="input"
             value={chosenScope}
             disabled={serviceTypes.isLoading}
-            onChange={(event) => setScope(event.target.value)}
-          >
-            {scopes.map((option) => (
-              <option key={option.id || 'all'} value={option.id}>{option.name ?? t('library.allServiceTypes')}</option>
-            ))}
-          </select>
+            onChange={setScope}
+            options={scopes.map((option) => ({
+              value: option.id,
+              label: option.name ?? t('library.allServiceTypes'),
+            }))}
+          />
         </div>
         <div>
           <label className="label" htmlFor="new-template-description">{t('create.description')}</label>

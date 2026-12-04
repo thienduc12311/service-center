@@ -19,7 +19,7 @@ import { api } from '../lib/api';
 import { roundedNowIso, useInvalidateOrg, usePlanPages } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useFormatters } from '../i18n';
-import { Button, EmptyState, ErrorNotice, PageHeader } from '../components/ui';
+import { Button, EmptyState, ErrorNotice, PageHeader, Select } from '../components/ui';
 import { Icon } from '../components/icons';
 import { useTemplateNames, useTemplateNoticeText } from '../components/templates/useTemplateNames';
 
@@ -376,17 +376,27 @@ export const ReschedulePlansPage = () => {
         <div className="card grid gap-4 p-4 sm:grid-cols-2 sm:p-5">
           <div>
             <label className="label" htmlFor="order-source">{t('reschedule.moveFrom')}</label>
-            <select id="order-source" className="input" value={sourceId} onChange={(event) => { setSourceId(event.target.value); clearReview(); }}>
-              <option value="">{t('reschedule.choose')}</option>
-              {upcoming.map((plan) => <option key={plan.id} value={plan.id}>{t('reschedule.planWithDate', { title: plan.title, date: fmt.dateTime(plan.service_date) })}</option>)}
-            </select>
+            <Select
+              id="order-source"
+              value={sourceId}
+              onChange={(value) => { setSourceId(value); clearReview(); }}
+              options={[
+                { value: '', label: t('reschedule.choose') },
+                ...upcoming.map((plan) => ({ value: plan.id, label: t('reschedule.planWithDate', { title: plan.title, date: fmt.dateTime(plan.service_date) }) })),
+              ]}
+            />
           </div>
           <div>
             <label className="label" htmlFor="order-destination">{t('reschedule.into')}</label>
-            <select id="order-destination" className="input" value={destinationId} onChange={(event) => { setDestinationId(event.target.value); clearReview(); }}>
-              <option value="">{t('reschedule.choose')}</option>
-              {upcoming.filter((plan) => plan.id !== sourceId).map((plan) => <option key={plan.id} value={plan.id}>{t('reschedule.planWithDate', { title: plan.title, date: fmt.dateTime(plan.service_date) })}</option>)}
-            </select>
+            <Select
+              id="order-destination"
+              value={destinationId}
+              onChange={(value) => { setDestinationId(value); clearReview(); }}
+              options={[
+                { value: '', label: t('reschedule.choose') },
+                ...upcoming.filter((plan) => plan.id !== sourceId).map((plan) => ({ value: plan.id, label: t('reschedule.planWithDate', { title: plan.title, date: fmt.dateTime(plan.service_date) }) })),
+              ]}
+            />
           </div>
           {showMore && <div className="sm:col-span-2">{showMore}</div>}
           <fieldset className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-slate-700 sm:col-span-2 dark:text-slate-200">

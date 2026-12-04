@@ -12,7 +12,7 @@ import type {
 import { api } from '../../lib/api';
 import { keys, useRotations } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Badge, Button, ChoiceSelect, ErrorNotice, Loading } from '../ui';
+import { Badge, Button, ChoiceSelect, ErrorNotice, Loading, Select } from '../ui';
 import { Icon } from '../icons';
 import { useFormatters } from '../../i18n';
 
@@ -127,10 +127,14 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="field">{t('rotations.name')}<input className="input" required maxLength={80} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} /></label>
             <label className="field">{t('rotations.cycleWeeks')}
-              <select className="input" value={draft.cycle_weeks} onChange={(e) => {
-                const cycle = Number(e.target.value);
-                setDraft({ ...draft, cycle_weeks: cycle, slots: draft.slots.filter((slot) => slot.week_index < cycle) });
-              }}>{Array.from({ length: 12 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}</select>
+              <Select
+                value={String(draft.cycle_weeks)}
+                onChange={(value) => {
+                  const cycle = Number(value);
+                  setDraft({ ...draft, cycle_weeks: cycle, slots: draft.slots.filter((slot) => slot.week_index < cycle) });
+                }}
+                options={Array.from({ length: 12 }, (_, index) => index + 1).map((value) => ({ value: String(value), label: String(value) }))}
+              />
             </label>
             <label className="field">{t('rotations.anchorDate')}<input className="input" type="date" required value={draft.anchor_date} onChange={(e) => setDraft({ ...draft, anchor_date: e.target.value })} /></label>
             <label className="field">{t('rotations.substitutePolicy')}
@@ -146,13 +150,18 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
                     <th className="p-2 text-left font-medium text-slate-700 dark:text-slate-200">{position.name}</th>
                     {Array.from({ length: draft.cycle_weeks }, (_, week) => (
                       <td key={week} className="p-1">
-                        <select aria-label={t('rotations.slotLabel', { position: position.name, number: week + 1 })} className="input" value={slotPerson(week, position.id)}
-                          onChange={(e) => setSlot(week, position.id, e.target.value)}>
-                          <option value="">—</option>
-                          {membersFor(position.id).map((member) => <option key={member.person_id} value={member.person_id}>{member.name}</option>)}
-                          {slotPerson(week, position.id) && !membersFor(position.id).some((member) => member.person_id === slotPerson(week, position.id))
-                            && <option value={slotPerson(week, position.id)}>{t('rotations.notOnPosition', { name: nameOf(slotPerson(week, position.id)) })}</option>}
-                        </select>
+                        <Select
+                          aria-label={t('rotations.slotLabel', { position: position.name, number: week + 1 })}
+                          value={slotPerson(week, position.id)}
+                          onChange={(value) => setSlot(week, position.id, value)}
+                          options={[
+                            { value: '', label: '—' },
+                            ...membersFor(position.id).map((member) => ({ value: member.person_id, label: member.name })),
+                            ...(slotPerson(week, position.id) && !membersFor(position.id).some((member) => member.person_id === slotPerson(week, position.id))
+                              ? [{ value: slotPerson(week, position.id), label: t('rotations.notOnPosition', { name: nameOf(slotPerson(week, position.id)) }) }]
+                              : []),
+                          ]}
+                        />
                       </td>
                     ))}
                   </tr>
@@ -170,12 +179,15 @@ export const RotationsPanel = ({ team, members }: RotationsPanelProps) => {
                   const value = current === undefined ? '__pattern' : current.person_id ?? '__skip';
                   return (
                     <label key={position.id} className="field">{position.name}
-                      <select className="input" value={value} onChange={(e) => setException(localDate, position.id,
-                        e.target.value === '__pattern' ? undefined : e.target.value === '__skip' ? null : e.target.value)}>
-                        <option value="__pattern">{t('rotations.usePattern')}</option>
-                        <option value="__skip">{t('rotations.skip')}</option>
-                        {membersFor(position.id).map((member) => <option key={member.person_id} value={member.person_id}>{member.name}</option>)}
-                      </select>
+                      <Select
+                        value={value}
+                        onChange={(next) => setException(localDate, position.id, next === '__pattern' ? undefined : next === '__skip' ? null : next)}
+                        options={[
+                          { value: '__pattern', label: t('rotations.usePattern') },
+                          { value: '__skip', label: t('rotations.skip') },
+                          ...membersFor(position.id).map((member) => ({ value: member.person_id, label: member.name })),
+                        ]}
+                      />
                     </label>
                   );
                 })}

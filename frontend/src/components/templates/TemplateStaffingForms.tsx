@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanTemplateNeed, PlanTemplateRosterEntry, RosterPerson, TeamWithPositions } from '@service-center/shared';
-import { Button } from '../ui';
+import { Button, Select } from '../ui';
 import { SearchCombobox } from '../SearchCombobox';
 import { replacementCandidates, type ReplacementCandidateLabels } from '../plan/replacementCandidates';
 
@@ -20,10 +20,15 @@ const TeamSelect = ({ id, teams, value, onChange }: TeamSelectProps) => {
   return (
     <div>
       <label className="label" htmlFor={id}>{t('staffing.team')}</label>
-      <select id={id} className="input" value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{t('staffing.chooseTeam')}</option>
-        {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-      </select>
+      <Select
+        id={id}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: '', label: t('staffing.chooseTeam') },
+          ...teams.map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+        ]}
+      />
     </div>
   );
 };
@@ -52,14 +57,20 @@ export const TemplateNeedForm = ({ teams, needs, onAdd }: TemplateNeedFormProps)
         <TeamSelect id="template-need-team" teams={teams} value={teamId} onChange={(next) => { setTeamId(next); setPositionId(''); }} />
         <div>
           <label className="label" htmlFor="template-need-position">{t('staffing.position')}</label>
-          <select id="template-need-position" className="input" value={positionId} disabled={!team} onChange={(event) => setPositionId(event.target.value)}>
-            <option value="">{t('staffing.choosePosition')}</option>
-            {usualPositions(team).map((position) => (
-              <option key={position.id} value={position.id} disabled={listed.has(position.id)}>
-                {listed.has(position.id) ? t('staffing.alreadyListed', { position: position.name }) : position.name}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="template-need-position"
+            value={positionId}
+            disabled={!team}
+            onChange={setPositionId}
+            options={[
+              { value: '', label: t('staffing.choosePosition') },
+              ...usualPositions(team).map((position) => ({
+                value: position.id,
+                label: listed.has(position.id) ? t('staffing.alreadyListed', { position: position.name }) : position.name,
+                disabled: listed.has(position.id),
+              })),
+            ]}
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -118,10 +129,16 @@ export const TemplateRosterForm = ({ teams, people, roster, onAdd }: TemplateRos
         <TeamSelect id="template-roster-team" teams={teams} value={teamId} onChange={(next) => { setTeamId(next); setPositionId(''); }} />
         <div>
           <label className="label" htmlFor="template-roster-position">{t('staffing.position')}</label>
-          <select id="template-roster-position" className="input" value={positionId} disabled={!team} onChange={(event) => setPositionId(event.target.value)}>
-            <option value="">{t('names.anyPosition')}</option>
-            {usualPositions(team).map((position) => <option key={position.id} value={position.id}>{position.name}</option>)}
-          </select>
+          <Select
+            id="template-roster-position"
+            value={positionId}
+            disabled={!team}
+            onChange={setPositionId}
+            options={[
+              { value: '', label: t('names.anyPosition') },
+              ...usualPositions(team).map((position) => ({ value: position.id, label: position.name })),
+            ]}
+          />
         </div>
       </div>
       <div className="flex flex-wrap items-end gap-3">

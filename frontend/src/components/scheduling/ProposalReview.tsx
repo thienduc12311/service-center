@@ -13,7 +13,7 @@ import {
   type StaffingProposal,
   type StaffingProposalEdits,
 } from '@service-center/shared';
-import { Badge, Button, DateTile } from '../ui';
+import { Badge, Button, DateTile, Select } from '../ui';
 import { Icon } from '../icons';
 import { useFormatters, useStructuredText } from '../../i18n';
 
@@ -179,18 +179,24 @@ export const ProposalReview = ({ proposal, busy, onEdit }: ProposalReviewProps) 
                               {choice.alternatives.length > 0 && (
                                 <label className="text-xs">
                                   <span className="sr-only">{t('proposalReview.useSomeoneElse', { position: positionName(choice.position_id) })}</span>
-                                  <select className="input h-8 py-1 text-[13px]" value="" disabled={busy}
-                                    onChange={(event) => { if (event.target.value) useInstead(choice, event.target.value); }}>
-                                    <option value="">{t('proposalReview.useInstead')}</option>
-                                    {choice.alternatives.map((item) => (
-                                      <option key={item.person_id} value={item.person_id}>
-                                        {t(item.metrics?.has_preference_warning ? 'proposalReview.alternativeWithWarning' : 'proposalReview.alternative', {
+                                  <Select
+                                    size="sm"
+                                    className="w-auto"
+                                    value=""
+                                    disabled={busy}
+                                    placeholder={t('proposalReview.useInstead')}
+                                    onChange={(value) => { if (value) useInstead(choice, value); }}
+                                    options={[
+                                      { value: '', label: t('proposalReview.useInstead') },
+                                      ...choice.alternatives.map((item) => ({
+                                        value: item.person_id,
+                                        label: t(item.metrics?.has_preference_warning ? 'proposalReview.alternativeWithWarning' : 'proposalReview.alternative', {
                                           name: item.person_name,
                                           count: item.metrics?.assigned_count ?? 0,
-                                        })}
-                                      </option>
-                                    ))}
-                                  </select>
+                                        }),
+                                      })),
+                                    ]}
+                                  />
                                 </label>
                               )}
                             </div>

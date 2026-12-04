@@ -46,7 +46,12 @@ export type IconName =
   | 'sparkle'
   | 'grid'
   | 'play'
-  | 'grip';
+  | 'grip'
+  | 'eye'
+  | 'eyeOff'
+  | 'copy'
+  | 'arrowRight'
+  | 'lock';
 
 export interface IconProps {
   name: IconName;
@@ -302,6 +307,38 @@ const paths: Record<IconName, ReactElement> = {
     </>
   ),
   play: <path d="M7.5 4.8v14.4a1 1 0 0 0 1.5.9l11.4-7.2a1 1 0 0 0 0-1.8L9 3.9a1 1 0 0 0-1.5.9z" />,
+  eye: (
+    <>
+      <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="2.75" />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M3 3l18 18" />
+      <path d="M10.6 10.6a2.75 2.75 0 0 0 3.8 3.8" />
+      <path d="M9.4 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16.8 16.8 0 0 1-3.3 4.2" />
+      <path d="M6.4 6.8C4 8.5 2.5 12 2.5 12s3.5 6.5 9.5 6.5c1.1 0 2.1-.2 3-.5" />
+    </>
+  ),
+  copy: (
+    <>
+      <rect x="9" y="9" width="11" height="11" rx="2.5" />
+      <path d="M5 15H4.5A2.5 2.5 0 0 1 2 12.5v-8A2.5 2.5 0 0 1 4.5 2h8A2.5 2.5 0 0 1 15 4.5V5" />
+    </>
+  ),
+  arrowRight: (
+    <>
+      <line x1="5" y1="12" x2="19" y2="12" />
+      <polyline points="13,6 19,12 13,18" />
+    </>
+  ),
+  lock: (
+    <>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+    </>
+  ),
 };
 
 export const Icon = ({ name, className = 'size-5', strokeWidth = 1.75 }: IconProps) => (

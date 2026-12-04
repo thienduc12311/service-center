@@ -9,7 +9,7 @@ import {
   type PlanSeriesRecurrence,
 } from '@service-center/shared';
 import { useStructuredText } from '../../i18n';
-import { ChoiceSelect } from '../ui';
+import { ChoiceSelect, Select } from '../ui';
 
 type Frequency = PlanSeriesRecurrence['frequency'];
 const FREQUENCIES: readonly Frequency[] = ['weekly', 'monthly_weekday', 'monthly_day'];
@@ -84,16 +84,15 @@ export const RecurrenceFields = ({
       {recurrence.frequency === 'weekly' && (
         <div>
           <label className="label" htmlFor="gen-interval">{t('generate.repeat')}</label>
-          <select
+          <Select
             id="gen-interval"
-            className="input"
-            value={recurrence.interval_weeks}
-            onChange={(event) => onRecurrenceChange({ frequency: 'weekly', interval_weeks: Number(event.target.value) })}
-          >
-            {WEEK_INTERVALS.map((weeks) => (
-              <option key={weeks} value={weeks}>{weeks === 1 ? t('generate.everyWeek') : t('generate.everyNWeeks', { weeks })}</option>
-            ))}
-          </select>
+            value={String(recurrence.interval_weeks)}
+            onChange={(value) => onRecurrenceChange({ frequency: 'weekly', interval_weeks: Number(value) })}
+            options={WEEK_INTERVALS.map((weeks) => ({
+              value: String(weeks),
+              label: weeks === 1 ? t('generate.everyWeek') : t('generate.everyNWeeks', { weeks }),
+            }))}
+          />
         </div>
       )}
 
@@ -112,14 +111,12 @@ export const RecurrenceFields = ({
           </div>
           <div className="min-w-0">
             <label className="label" htmlFor="gen-weekday">{t('generate.weekday')}</label>
-            <select
+            <Select
               id="gen-weekday"
-              className="input"
-              value={recurrence.weekday}
-              onChange={(event) => onRecurrenceChange({ ...recurrence, weekday: Number(event.target.value) })}
-            >
-              {weekdays.map((name, weekday) => <option key={name} value={weekday}>{name}</option>)}
-            </select>
+              value={String(recurrence.weekday)}
+              onChange={(value) => onRecurrenceChange({ ...recurrence, weekday: Number(value) })}
+              options={weekdays.map((name, weekday) => ({ value: String(weekday), label: name }))}
+            />
           </div>
         </div>
       )}
@@ -128,27 +125,25 @@ export const RecurrenceFields = ({
         <div className="grid grid-cols-2 gap-3">
           <div className="min-w-0">
             <label className="label" htmlFor="gen-day">{t('generate.dayOfMonth')}</label>
-            <select
+            <Select
               id="gen-day"
-              className="input"
-              value={recurrence.day_of_month}
-              onChange={(event) => onRecurrenceChange({ ...recurrence, day_of_month: Number(event.target.value) })}
-            >
-              {DAYS_OF_MONTH.map((day) => <option key={day} value={day}>{day}</option>)}
-            </select>
+              value={String(recurrence.day_of_month)}
+              onChange={(value) => onRecurrenceChange({ ...recurrence, day_of_month: Number(value) })}
+              options={DAYS_OF_MONTH.map((day) => ({ value: String(day), label: String(day) }))}
+            />
           </div>
           {recurrence.day_of_month > 28 && (
             <div className="min-w-0">
               <label className="label" htmlFor="gen-short-month">{t('generate.shortMonthLabel')}</label>
-              <select
+              <Select
                 id="gen-short-month"
-                className="input"
                 value={recurrence.short_month}
-                onChange={(event) => onRecurrenceChange({ ...recurrence, short_month: event.target.value === 'clamp' ? 'clamp' : 'skip' })}
-              >
-                <option value="skip">{t('generate.shortMonthSkip')}</option>
-                <option value="clamp">{t('generate.shortMonthClamp')}</option>
-              </select>
+                onChange={(value) => onRecurrenceChange({ ...recurrence, short_month: value === 'clamp' ? 'clamp' : 'skip' })}
+                options={[
+                  { value: 'skip', label: t('generate.shortMonthSkip') },
+                  { value: 'clamp', label: t('generate.shortMonthClamp') },
+                ]}
+              />
             </div>
           )}
         </div>

@@ -5,7 +5,7 @@ import { labeledKeyInputSchema, duplicateArrangementSchema, type ArrangementRow,
 import { api } from '../../lib/api';
 import { useAuth } from '../../providers/AuthProvider';
 import { useInvalidateOrg, useParentFiles } from '../../hooks/queries';
-import { Button, ErrorNotice, Loading } from '../ui';
+import { Button, ErrorNotice, Loading, Select } from '../ui';
 import { KeySelect } from '../KeySelect';
 import { FileRow } from '../files/FileRow';
 
@@ -82,10 +82,18 @@ const CurationWorkspace = ({ arrangement, canManage, onDuplicated }: Arrangement
     {materials.isLoading && <Loading />}
     <ErrorNotice error={materials.error ?? save.error ?? review.error ?? duplicate.error} />
     <label className="label" htmlFor="library-key-files">{t('curation.filesForKey')}</label>
-    <select id="library-key-files" className="input" value={selectedKey} onChange={(e) => setSelectedKey(e.target.value)}>
-      <option value="">{t('curation.generalFiles')}</option>
-      {keys.map((k) => <option key={k.id} value={k.id}>{[k.label, k.song_key, k.capo ? t('curation.capoValue', { capo: k.capo }) : null, k.vocal_label].filter(Boolean).join(' · ')}</option>)}
-    </select>
+    <Select
+      id="library-key-files"
+      value={selectedKey}
+      onChange={setSelectedKey}
+      options={[
+        { value: '', label: t('curation.generalFiles') },
+        ...keys.map((k) => ({
+          value: k.id,
+          label: [k.label, k.song_key, k.capo ? t('curation.capoValue', { capo: k.capo }) : null, k.vocal_label].filter(Boolean).join(' · '),
+        })),
+      ]}
+    />
     {selectedFiles.length ? <ul className="divide-y divide-slate-200 dark:divide-slate-700">{selectedFiles.map((f) => <ScopedFileRow key={f.id} file={f} cachedSummary={summaryById.get(f.id)} onChanged={() => { void materials.refetch(); void parentFiles.refetch(); }} />)}</ul> : <p className="text-sm">{t('curation.noFiles')}</p>}
     {canManage && <>
       <details>

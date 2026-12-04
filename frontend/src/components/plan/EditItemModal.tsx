@@ -25,7 +25,7 @@ import { api } from '../../lib/api';
 import { keys, usePeople, useSong, useSongPages } from '../../hooks/queries';
 import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice, Modal } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal, Select, useConfirmDialog } from '../ui';
 import { KeySelect } from '../KeySelect';
 import { SearchCombobox } from '../SearchCombobox';
 import { SearchableSelect } from '../SearchableSelect';
@@ -160,9 +160,20 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
     save.mutate();
   };
 
+  const confirm = useConfirmDialog();
+
   const close = () => {
-    if (dirty && !window.confirm(t('editItem.discardConfirm'))) return;
-    onClose();
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    void confirm.ask({
+      title: t('common:actions.close'),
+      message: t('editItem.discardConfirm'),
+      confirmLabel: t('common:actions.confirm'),
+      tone: 'danger',
+      onConfirm: onClose,
+    });
   };
 
   return (
@@ -243,27 +254,26 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
 
             <div>
               <label className="label" htmlFor="edit-item-arrangement">{t('editItem.arrangement')}</label>
-              <select
+              <Select
                 id="edit-item-arrangement"
-                className="input"
                 value={draft.arrangementId ?? ''}
-                onChange={(event) => set('arrangementId', event.target.value || null)}
+                onChange={(value) => set('arrangementId', value || null)}
                 disabled={song.isLoading}
-              >
-                <option value="">{defaultArrangementName ? t('editItem.songDefaultNamed', { name: defaultArrangementName }) : t('editItem.songDefault')}</option>
-                {arrangements.map((arrangement) => (
-                  <option key={arrangement.id} value={arrangement.id}>
-                    {arrangement.song_key
+                options={[
+                  { value: '', label: defaultArrangementName ? t('editItem.songDefaultNamed', { name: defaultArrangementName }) : t('editItem.songDefault') },
+                  ...arrangements.map((arrangement) => ({
+                    value: arrangement.id,
+                    label: arrangement.song_key
                       ? t(arrangement.is_default ? 'editItem.arrangementWithKeyDefault' : 'editItem.arrangementWithKey', { name: arrangement.name, key: arrangement.song_key })
                       : arrangement.is_default
                         ? t('editItem.arrangementDefault', { name: arrangement.name })
-                        : arrangement.name}
-                  </option>
-                ))}
-                {draft.arrangementId && !song.isLoading && !arrangements.some((a) => a.id === draft.arrangementId) && (
-                  <option value={draft.arrangementId}>{t('editItem.unavailableArrangement')}</option>
-                )}
-              </select>
+                        : arrangement.name,
+                  })),
+                  ...(draft.arrangementId && !song.isLoading && !arrangements.some((a) => a.id === draft.arrangementId)
+                    ? [{ value: draft.arrangementId, label: t('editItem.unavailableArrangement') }]
+                    : []),
+                ]}
+              />
               {draft.arrangementId && !song.isLoading && !arrangements.some((a) => a.id === draft.arrangementId) && (
                 <p className="mt-1 text-xs text-rose-700">{t('editItem.arrangementGone')}</p>
               )}
@@ -280,14 +290,18 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
               />
               {!!labeledKeys.data?.keys.length && <div className="mt-2">
                 <label className="label" htmlFor="edit-item-labeled-key">{t('editItem.labeledKey')}</label>
-                <select className="input" id="edit-item-labeled-key" value={draft.keyOverride && labeledKeys.data.keys.some((k) => k.song_key === draft.keyOverride) ? draft.keyOverride : ''} onChange={(e) => set('keyOverride', e.target.value || null)}>
-                  <option value="">{t('editItem.labeledKeyNone')}</option>
-                  {labeledKeys.data.keys.map((k) => (
-                    <option key={k.id} value={k.song_key}>
-                      {[k.label, k.song_key, ...(k.capo ? [t('editItem.capo', { capo: k.capo })] : []), ...(k.vocal_label ? [k.vocal_label] : [])].join(' · ')}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  id="edit-item-labeled-key"
+                  value={draft.keyOverride && labeledKeys.data.keys.some((k) => k.song_key === draft.keyOverride) ? draft.keyOverride : ''}
+                  onChange={(value) => set('keyOverride', value || null)}
+                  options={[
+                    { value: '', label: t('editItem.labeledKeyNone') },
+                    ...labeledKeys.data.keys.map((k) => ({
+                      value: k.song_key,
+                      label: [k.label, k.song_key, ...(k.capo ? [t('editItem.capo', { capo: k.capo })] : []), ...(k.vocal_label ? [k.vocal_label] : [])].join(' · '),
+                    })),
+                  ]}
+                />
               </div>}
               <ErrorNotice error={labeledKeys.error} />
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{chosenArrangement?.song_key ? t('editItem.planOnlyKeyHint', { key: chosenArrangement.song_key }) : t('editItem.planOnlyKeyHintOwnKey')}</p>
@@ -419,6 +433,7 @@ export const EditItemModal = ({ plan, item, teams, onClose, timeZone }: EditItem
           <Button type="submit" loading={save.isPending} disabled={!dirty || stale}>{t('common:actions.saveChanges')}</Button>
         </div>
       </form>
+      {confirm.dialog}
     </Modal>
   );
 };

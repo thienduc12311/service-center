@@ -7,7 +7,7 @@ import { api } from '../lib/api';
 import { usePeoplePage, useInvalidateOrg, useTeams } from '../hooks/queries';
 import { useUrlBoolean, useUrlSearch, useUrlString } from '../hooks/useUrlState';
 import { useAuth } from '../providers/AuthProvider';
-import { Avatar, Badge, Button, EmptyState, ErrorNotice, IconButton, ListErrorNotice, Menu, MenuItem, Notice, PageHeader, SectionHeader, SkeletonList, listFailed } from '../components/ui';
+import { Avatar, Badge, Button, CopyButton, EmptyState, ErrorNotice, IconButton, ListErrorNotice, Menu, MenuItem, Notice, PageHeader, SectionHeader, Select, SkeletonList, listFailed } from '../components/ui';
 import { Icon } from '../components/icons';
 import { BulkRosterPanel } from '../components/people/BulkRosterPanel';
 import { TagGroupsModal } from '../components/people/TagGroupsModal';
@@ -161,10 +161,8 @@ export const PeoplePage = () => {
                 {t('list.inviteShareHint')}
               </p>
               <div className="flex min-w-0 items-center gap-2">
-                <code className="min-w-0 max-w-[16rem] truncate rounded-lg bg-white/70 px-2 py-1 text-xs ring-1 ring-inset ring-emerald-600/20 dark:bg-slate-950/40">{sentInvite.url}</code>
-                <Button size="sm" variant="secondary" icon="document" onClick={() => navigator.clipboard.writeText(sentInvite.url)}>
-                  {t('common:actions.copy')}
-                </Button>
+                <code className="min-w-0 max-w-[16rem] truncate rounded-lg bg-white/80 px-2.5 py-1 font-mono text-xs ring-1 ring-inset ring-emerald-600/20 dark:bg-slate-950/50">{sentInvite.url}</code>
+                <CopyButton value={sentInvite.url} />
                 <IconButton icon="close" size="sm" label={t('common:a11y.dismiss')} onClick={() => setSentInvite(null)} />
               </div>
             </div>
@@ -192,7 +190,7 @@ export const PeoplePage = () => {
           }
         />
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="toolbar-surface flex-col items-stretch sm:flex-row sm:items-center">
           <div className="relative min-w-0 flex-1 sm:max-w-md">
             <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -218,12 +216,12 @@ export const PeoplePage = () => {
             </div>
           )}
           {people.total !== null && (
-            <span className="text-sm text-slate-500 tabular-nums sm:ml-auto dark:text-slate-400">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 tabular-nums sm:ml-auto dark:bg-white/[0.06] dark:text-slate-300">
               {t('common:count.people', { count: people.total })}
             </span>
           )}
           {canBulk && selectable.length > 0 && (
-            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/[0.06]">
               <input
                 ref={(input) => { if (input) input.indeterminate = loadedSelected > 0 && !allLoadedSelected; }}
                 type="checkbox"
@@ -289,18 +287,14 @@ export const PeoplePage = () => {
 
                     {person.has_login &&
                       (owner && person.id !== user?.profile.id ? (
-                        <select
+                        <Select
                           aria-label={t('list.roleFor', { name: person.full_name ?? person.email ?? t('list.personFallback') })}
-                          className="input h-8 w-36 py-1"
+                          size="sm"
+                          className="w-36"
                           value={person.role ?? 'member'}
-                          onChange={(e) => changeRole.mutate({ userId: person.id, role: e.target.value })}
-                        >
-                          {ORG_ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {t(`common:roles.${r}`)}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(role) => changeRole.mutate({ userId: person.id, role })}
+                          options={ORG_ROLES.map((r) => ({ value: r, label: t(`common:roles.${r}`) }))}
+                        />
                       ) : (
                         person.role && <Badge tone={roleBadgeTone}>{t(`common:roles.${person.role}`)}</Badge>
                       ))}

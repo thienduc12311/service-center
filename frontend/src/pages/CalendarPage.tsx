@@ -29,6 +29,7 @@ import {
   Modal,
   PageHeader,
   Segmented,
+  Select,
   SkeletonList,
   Spinner,
 } from '../components/ui';
@@ -198,19 +199,16 @@ export const CalendarPage = () => {
               />
               {t('calendar.onlyMine')}
             </label>
-            <select
+            <Select
               aria-label={t('calendar.filterByTeam')}
-              className="input min-w-0 flex-1 sm:w-44 sm:flex-none"
+              className="min-w-0 flex-1 sm:w-48 sm:flex-none"
               value={teamId}
-              onChange={(e) => setTeam(e.target.value || null)}
-            >
-              <option value="">{t('calendar.allTeams')}</option>
-              {(teams.data ?? []).map((team) => (
-                <option key={team.id} value={team.id}>
-                  {team.name}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setTeam(value || null)}
+              options={[
+                { value: '', label: t('calendar.allTeams') },
+                ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+              ]}
+            />
           </div>
         </div>
         <div className="border-t border-app-border pt-3">
@@ -242,21 +240,21 @@ export const CalendarPage = () => {
                 return (
                   <div
                     key={day.toISOString()}
-                    className={`min-h-28 border-b border-app-border p-1.5 ${(index + 1) % 7 === 0 ? '' : 'border-r'} ${
+                    className={`min-h-28 border-b border-app-border p-1.5 transition-colors ${(index + 1) % 7 === 0 ? '' : 'border-r'} ${
                       isToday
-                        ? 'bg-brand-50/40 dark:bg-brand-500/5'
+                        ? 'bg-brand-50/55 ring-1 ring-inset ring-brand-400/35 dark:bg-brand-500/[0.08] dark:ring-brand-400/25'
                         : inMonth
-                          ? 'bg-app-surface'
-                          : 'bg-slate-50/60 dark:bg-slate-950/40'
+                          ? 'bg-app-surface hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
+                          : 'bg-slate-50/60 dark:bg-slate-950/45'
                     }`}
                   >
-                    <div className="mb-1 flex justify-end">
+                    <div className="mb-1.5 flex justify-end">
                       <span
-                        className={`grid size-6 place-items-center rounded-full text-xs tabular-nums ${
+                        className={`grid size-6.5 place-items-center rounded-full text-xs tabular-nums ${
                           isToday
-                            ? 'bg-brand-600 font-semibold text-white'
+                            ? 'bg-gradient-to-b from-brand-500 to-brand-600 font-bold text-white shadow-sm shadow-brand-600/35'
                             : inMonth
-                              ? 'font-medium text-slate-700 dark:text-slate-300'
+                              ? 'font-semibold text-slate-700 dark:text-slate-300'
                               : 'text-slate-300 dark:text-slate-600'
                         }`}
                       >

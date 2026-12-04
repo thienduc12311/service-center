@@ -13,7 +13,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../lib/api';
 import { useInvalidateOrg } from '../hooks/queries';
-import { Button, ErrorNotice, Modal } from './ui';
+import { Button, ErrorNotice, Modal, Select } from './ui';
 import { KeySelect } from './KeySelect';
 import { TagInput, TagSelect } from './TagSelect';
 import { DEFAULT_ARRANGEMENT_NAME_KEY, SONG_VOCABULARY_LABEL_KEYS } from './song/types';
@@ -116,17 +116,15 @@ export const AddSongModal = ({ open, onClose, onCreated }: AddSongModalProps) =>
           </div>
           <div>
             <label className="label" htmlFor="song-capo">{t('arrangement.fields.capo')}</label>
-            <select
+            <Select
               id="song-capo"
-              className="input"
-              value={form.capo ?? ''}
-              onChange={(event) => update('capo', event.target.value ? Number(event.target.value) : null)}
-            >
-              <option value="">{t('common:states.none')}</option>
-              {CAPO_POSITIONS.map((fret) => (
-                <option key={fret} value={fret}>{fret}</option>
-              ))}
-            </select>
+              value={form.capo !== null ? String(form.capo) : ''}
+              onChange={(value) => update('capo', value ? Number(value) : null)}
+              options={[
+                { value: '', label: t('common:states.none') },
+                ...CAPO_POSITIONS.map((fret) => ({ value: String(fret), label: String(fret) })),
+              ]}
+            />
           </div>
         </div>
 
@@ -143,31 +141,27 @@ export const AddSongModal = ({ open, onClose, onCreated }: AddSongModalProps) =>
           </div>
           <div>
             <label className="label" htmlFor="song-style">{t('addSong.fields.style')}</label>
-            <select
+            <Select
               id="song-style"
-              className="input"
               value={form.style}
-              onChange={(event) => update('style', event.target.value)}
-            >
-              <option value="">{t('common:states.none')}</option>
-              {SONG_STYLES.map((style) => (
-                <option key={style} value={style}>{vocabularyLabel(style)}</option>
-              ))}
-            </select>
+              onChange={(value) => update('style', value)}
+              options={[
+                { value: '', label: t('common:states.none') },
+                ...SONG_STYLES.map((style) => ({ value: style, label: vocabularyLabel(style) })),
+              ]}
+            />
           </div>
           <div>
             <label className="label" htmlFor="song-speed">{t('addSong.fields.speed')}</label>
-            <select
+            <Select
               id="song-speed"
-              className="input"
               value={form.speed}
-              onChange={(event) => update('speed', event.target.value)}
-            >
-              <option value="">{t('common:states.none')}</option>
-              {SONG_SPEEDS.map((speed) => (
-                <option key={speed} value={speed}>{vocabularyLabel(speed)}</option>
-              ))}
-            </select>
+              onChange={(value) => update('speed', value)}
+              options={[
+                { value: '', label: t('common:states.none') },
+                ...SONG_SPEEDS.map((speed) => ({ value: speed, label: vocabularyLabel(speed) })),
+              ]}
+            />
           </div>
         </div>
 

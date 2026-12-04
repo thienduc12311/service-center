@@ -27,7 +27,7 @@ import { useDebouncedValue } from '../hooks/useDebouncedValue';
 import { matchesSearch } from '../lib/search';
 import { useAuth } from '../providers/AuthProvider';
 import { useErrorText, useFormatters, type Formatters } from '../i18n';
-import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, Notice, PageHeader, SkeletonList, Spinner } from '../components/ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, Notice, PageHeader, Select, SkeletonList, Spinner, useConfirmDialog } from '../components/ui';
 import { Icon } from '../components/icons';
 import { DiscussionComposer, type DiscussionSubmission } from '../components/collaboration/DiscussionComposer';
 import { DiscussionEntry } from '../components/collaboration/DiscussionEntry';
@@ -262,9 +262,16 @@ const ConversationThread = ({ conversationId }: ConversationThreadProps) => {
       void client.invalidateQueries({ queryKey: keys.all(organizationId) });
     },
   });
+  const confirm = useConfirmDialog();
   const confirmBlock = (message: ConversationMessage) => {
     const name = message.author_name ?? t('common:fallback.someone');
-    if (window.confirm(`${t('mobileChat.blockTitle', { name })}\n\n${t('mobileChat.blockMessage', { name })}`)) block.mutate(message);
+    void confirm.ask({
+      title: t('mobileChat.blockTitle', { name }),
+      message: t('mobileChat.blockMessage', { name }),
+      confirmLabel: t('mobileChat.block'),
+      icon: 'ban',
+      onConfirm: () => block.mutate(message),
+    });
   };
   const resolve = useMutation({
     mutationFn: (input: { reportId: string; action: 'dismiss' | 'hide' }) => api.resolveConversationReport(conversationId, input.reportId, { action: input.action }),
@@ -430,7 +437,18 @@ const ConversationThread = ({ conversationId }: ConversationThreadProps) => {
                   actions={[
                     ...(allowed.reply ? [{ label: t('conversation.reply'), onClick: () => setReplyTo(message) }] : []),
                     ...(allowed.delete
-                      ? [{ label: t('common:actions.delete'), danger: true, onClick: () => { if (window.confirm(t('conversation.deleteConfirm'))) remove.mutate(message); } }]
+                      ? [{
+                          label: t('common:actions.delete'),
+                          danger: true,
+                          onClick: () => {
+                            void confirm.ask({
+                              title: t('common:actions.delete'),
+                              message: t('conversation.deleteConfirm'),
+                              confirmLabel: t('common:actions.delete'),
+                              onConfirm: () => remove.mutate(message),
+                            });
+                          },
+                        }]
                       : []),
                     ...(allowed.restore ? [{ label: t('common:actions.restore'), onClick: () => restore.mutate(message) }] : []),
                   ]}
@@ -490,6 +508,7 @@ const ConversationThread = ({ conversationId }: ConversationThreadProps) => {
         </p>
       </div>
       {reporting && <ReportModal conversationId={conversationId} message={reporting} onClose={() => setReporting(null)} onBlock={() => confirmBlock(reporting)} />}
+      {confirm.dialog}
     </div>
   );
 };
@@ -533,15 +552,16 @@ export const ChatPage = () => {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-6">
         <aside className={`card flex min-h-0 flex-col overflow-hidden lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem] ${conversationId ? 'hidden lg:flex' : ''}`}>
           <div className="space-y-2 border-b border-app-border p-3">
-            <select
-              className="input text-sm"
+            <Select
               value=""
               aria-label={t('chatPage.openTeamChat')}
-              onChange={(event) => event.target.value && open.mutate(event.target.value)}
-            >
-              <option value="">{t('chatPage.openTeamChatOption')}</option>
-              {startable.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-            </select>
+              placeholder={t('chatPage.openTeamChatOption')}
+              onChange={(value) => { if (value) open.mutate(value); }}
+              options={[
+                { value: '', label: t('chatPage.openTeamChatOption') },
+                ...startable.map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+              ]}
+            />
             {loaded.length > 0 && (
               <div className="flex items-center gap-2">
                 <div className="relative min-w-0 flex-1">

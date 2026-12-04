@@ -5,7 +5,7 @@ import { planNotesFor, type PlanItemComment, type PlanItemDetail, type PlanNote 
 import { api } from '../../lib/api';
 import { keys, useItemComments, useMentionCandidates, usePlanNotes, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Loading, Modal } from '../ui';
+import { Button, ErrorNotice, Loading, Modal, useConfirmDialog } from '../ui';
 import { DiscussionComposer } from './DiscussionComposer';
 import { DiscussionEntry } from './DiscussionEntry';
 import { NoteList } from './PlanNotesPanel';
@@ -33,6 +33,7 @@ export const ItemDiscussionModal = ({ planId, item, onClose }: ItemDiscussionMod
   const [older, setOlder] = useState<PlanItemComment[]>([]);
   const [olderCursor, setOlderCursor] = useState<string | null | undefined>(undefined);
   const [editingNote, setEditingNote] = useState<PlanNote | 'new' | null>(null);
+  const confirm = useConfirmDialog();
 
   const refresh = () => client.invalidateQueries({ queryKey: keys.itemComments(organizationId, item.id) });
   const itemNotes = planNotesFor(notes.data?.notes ?? [], item.id);
@@ -120,7 +121,12 @@ export const ItemDiscussionModal = ({ planId, item, onClose }: ItemDiscussionMod
                             label: t('common:actions.delete'),
                             danger: true,
                             onClick: () => {
-                              if (window.confirm(t('itemDiscussion.deleteConfirm'))) remove.mutate(comment);
+                              void confirm.ask({
+                                title: t('common:actions.delete'),
+                                message: t('itemDiscussion.deleteConfirm'),
+                                confirmLabel: t('common:actions.delete'),
+                                onConfirm: () => remove.mutate(comment),
+                              });
                             },
                           }]
                         : []
@@ -154,6 +160,7 @@ export const ItemDiscussionModal = ({ planId, item, onClose }: ItemDiscussionMod
           onClose={() => setEditingNote(null)}
         />
       )}
+      {confirm.dialog}
     </Modal>
   );
 };

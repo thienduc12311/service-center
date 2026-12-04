@@ -16,7 +16,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, usePeople, usePlanTemplates } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal, Spinner } from '../ui';
+import { Button, ErrorNotice, Modal, Select, Spinner } from '../ui';
 import { ConflictList } from '../plan/attendance';
 import { TemplateApplyReview } from './TemplateApplyReview';
 import { TemplateSelect } from './TemplateSelect';
@@ -185,21 +185,22 @@ export const ApplyTemplateModal = ({ plan, onClose }: ApplyTemplateModalProps) =
         {template && (isSection || (mode === 'append' && chosen.includes('items'))) && plan.items.length > 0 && (
           <div>
             <label className="label" htmlFor="apply-insert-at">{t('apply.putItems')}</label>
-            <select
+            <Select
               id="apply-insert-at"
-              className="input"
-              value={insertAt ?? ''}
-              onChange={(event) => {
-                setInsertAt(event.target.value === '' ? null : Number(event.target.value));
+              value={insertAt !== null ? String(insertAt) : ''}
+              onChange={(value) => {
+                setInsertAt(value === '' ? null : Number(value));
                 resetReview();
               }}
-            >
-              <option value="">{t('apply.atEnd')}</option>
-              <option value={0}>{t('apply.atStart')}</option>
-              {plan.items.slice(0, -1).map((item, index) => (
-                <option key={item.id} value={index + 1}>{t('apply.afterItem', { title: item.title })}</option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: t('apply.atEnd') },
+                { value: '0', label: t('apply.atStart') },
+                ...plan.items.slice(0, -1).map((item, index) => ({
+                  value: String(index + 1),
+                  label: t('apply.afterItem', { title: item.title }),
+                })),
+              ]}
+            />
           </div>
         )}
 

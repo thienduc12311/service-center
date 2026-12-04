@@ -20,7 +20,7 @@ import {
   type MemberGrantChange,
 } from '../../lib/access-grants';
 import { useAccessMembers, useInvalidateOrg, useServiceTypes, useTeams } from '../../hooks/queries';
-import { Avatar, Badge, Button, ChoiceSelect, ErrorNotice, Modal, Notice, Segmented, type TabItem } from '../ui';
+import { Avatar, Badge, Button, ChoiceSelect, ErrorNotice, Modal, Notice, Segmented, Select, type TabItem } from '../ui';
 import { Icon } from '../icons';
 import { ROLE_TONES } from './access-roles';
 import { groupGrants, useScopeCatalog, type ScopeCatalog, type ScopeChoice } from './access-scopes';
@@ -107,20 +107,23 @@ const AddPermission = ({ member, catalog, onAdd, pending }: AddPermissionProps) 
       <div className="grid gap-2 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="member-access-where">{t('memberAccess.where')}</label>
-          <select id="member-access-where" className="input" value={where} onChange={(e) => setWhere(e.target.value)}>
-            <option value={catalog.organization.key}>{catalog.organization.name}</option>
-            {groups
-              .filter((group) => group.choices.length > 0)
-              .map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.choices.map((choice) => (
-                    <option key={choice.key} value={choice.key}>
-                      {choice.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-          </select>
+          <Select
+            id="member-access-where"
+            value={where}
+            onChange={setWhere}
+            options={[
+              { value: catalog.organization.key, label: catalog.organization.name },
+              ...groups
+                .filter((group) => group.choices.length > 0)
+                .flatMap((group) =>
+                  group.choices.map((choice) => ({
+                    value: choice.key,
+                    label: choice.name,
+                    group: group.label,
+                  })),
+                ),
+            ]}
+          />
         </div>
         <div>
           <label className="label" htmlFor="member-access-capability">{t('access.permission')}</label>
@@ -194,38 +197,30 @@ const AccessCheck = ({ userId }: AccessCheckProps) => {
         />
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <select
+        <Select
           aria-label={t('access.serviceType')}
-          className="input"
           value={serviceTypeId}
-          onChange={(e) => {
-            setServiceTypeId(e.target.value);
+          onChange={(value) => {
+            setServiceTypeId(value);
             reset();
           }}
-        >
-          <option value="">{t('access.anyServiceType')}</option>
-          {(serviceTypes.data ?? []).map((type) => (
-            <option key={type.id} value={type.id}>
-              {type.name}
-            </option>
-          ))}
-        </select>
-        <select
+          options={[
+            { value: '', label: t('access.anyServiceType') },
+            ...(serviceTypes.data ?? []).map((type) => ({ value: type.id, label: type.name })),
+          ]}
+        />
+        <Select
           aria-label={t('access.team')}
-          className="input"
           value={teamId}
-          onChange={(e) => {
-            setTeamId(e.target.value);
+          onChange={(value) => {
+            setTeamId(value);
             reset();
           }}
-        >
-          <option value="">{t('access.anyTeam')}</option>
-          {(teams.data ?? []).map((team) => (
-            <option key={team.id} value={team.id}>
-              {team.name}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: t('access.anyTeam') },
+            ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+          ]}
+        />
       </div>
       <Button variant="secondary" loading={explain.isPending} onClick={() => explain.mutate()}>
         {t('access.checkAccess')}

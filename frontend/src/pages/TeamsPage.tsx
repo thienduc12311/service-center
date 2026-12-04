@@ -8,7 +8,7 @@ import { useTeams, useInvalidateOrg } from '../hooks/queries';
 import { useUrlSearch } from '../hooks/useUrlState';
 import { matchesSearch } from '../lib/search';
 import { useAuth } from '../providers/AuthProvider';
-import { Avatar, Button, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Menu, MenuItem, Modal, PageHeader, SectionHeader, SkeletonList } from '../components/ui';
+import { Avatar, Button, EmptyState, ErrorNotice, IconButton, ListErrorNotice, listFailed, Menu, MenuItem, Modal, PageHeader, SectionHeader, SkeletonList, useConfirmDialog } from '../components/ui';
 import { Icon } from '../components/icons';
 import { TeamEditor } from '../components/TeamEditor';
 import { TeamPolicyModal } from '../components/TeamPolicyModal';
@@ -112,10 +112,15 @@ export const TeamsPage = () => {
     mutationFn: ({ teamId, membershipId }: RemoveMemberVariables) => api.removeTeamMember(teamId, membershipId),
     onSuccess: () => invalidate(),
   });
+  const confirm = useConfirmDialog();
 
   const confirmRemove = (team: { id: string; name: string }, membershipId: string, name: string) => {
-    if (!window.confirm(`${t('mobileTeams.removeTitle', { name, team: team.name })}\n\n${t('mobileTeams.removeMessage')}`)) return;
-    removeMember.mutate({ teamId: team.id, membershipId });
+    void confirm.ask({
+      title: t('mobileTeams.removeTitle', { name, team: team.name }),
+      message: t('mobileTeams.removeMessage'),
+      confirmLabel: t('common:actions.remove'),
+      onConfirm: () => removeMember.mutate({ teamId: team.id, membershipId }),
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -201,26 +206,31 @@ export const TeamsPage = () => {
                     key={team.id}
                     id={`team-${team.id}`}
                     aria-labelledby={`team-title-${team.id}`}
-                    className={`card flex flex-col ${focusedTeamId === team.id ? 'ring-2 ring-brand-500' : ''}`}
+                    className={`card relative flex flex-col transition-shadow duration-200 hover:shadow-md ${focusedTeamId === team.id ? 'ring-2 ring-brand-500' : ''}`}
                   >
-                    <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
+                    <span
+                      aria-hidden="true"
+                      className="h-1 w-full shrink-0 rounded-t-[calc(var(--app-radius-card)-1px)] opacity-85"
+                      style={{ backgroundColor: team.color }}
+                    />
+                    <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
                       <button
                         type="button"
-                        className="group flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+                        className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 text-left disabled:cursor-default"
                         aria-expanded={open}
                         aria-controls={bodyId}
                         disabled={Boolean(search.query)}
                         onClick={() => toggleExpanded(team.id)}
                       >
                         <span
-                          className="grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-sm"
+                          className="grid size-10 shrink-0 place-items-center rounded-xl text-white shadow-sm ring-1 ring-inset ring-black/10"
                           style={{ backgroundColor: team.color }}
                           aria-hidden="true"
                         >
                           <Icon name="team" className="size-5" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <h2 id={`team-title-${team.id}`} className="truncate font-semibold text-slate-900 group-enabled:group-hover:text-brand-700 dark:text-white dark:group-enabled:group-hover:text-brand-200">{team.name}</h2>
+                          <h2 id={`team-title-${team.id}`} className="truncate font-display font-semibold text-slate-900 transition-colors group-enabled:group-hover:text-brand-700 dark:text-white dark:group-enabled:group-hover:text-brand-200">{team.name}</h2>
                           <span className="block text-xs text-slate-500 dark:text-slate-400">
                             {t('common:count.people', { count: team.members.length })}
                             {' · '}
@@ -438,6 +448,7 @@ export const TeamsPage = () => {
       {activeTeam && canEditRoster(activeTeam) && (
         <AddTeamMembersModal team={activeTeam} onClose={() => setAddingTo(null)} onAdded={invalidate} />
       )}
+      {confirm.dialog}
     </div>
   );
 };

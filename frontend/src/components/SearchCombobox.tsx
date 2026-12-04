@@ -356,11 +356,11 @@ export const SearchCombobox = ({
 
       {open && !showChip && (
         <div
-          className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-app-border bg-white shadow-lg dark:bg-slate-900"
+          className="popover-surface animate-pop-in absolute z-30 mt-1.5 w-full overflow-hidden p-1.5"
           // Keep focus in the input so a click (or a scrollbar drag) lands before blur closes the list.
           onMouseDown={(event) => event.preventDefault()}
         >
-          <div id={listId} role="listbox" aria-label={label} className="max-h-72 overflow-y-auto overscroll-contain py-1">
+          <div id={listId} role="listbox" aria-label={label} className="scrollbar-thin max-h-72 overflow-y-auto overscroll-contain">
             {flat.length === 0 ? (
               <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">
                 {async?.loading ? t('states.loading') : (noMatchesText ?? t('combobox.noMatches'))}
@@ -377,8 +377,10 @@ export const SearchCombobox = ({
                       id={optionId(index)}
                       role="option"
                       aria-selected={index === active}
-                      className={`flex cursor-pointer items-center gap-2.5 px-3 py-1.5 text-sm ${
-                        index === active ? 'bg-brand-50 dark:bg-brand-500/15' : ''
+                      className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors ${
+                        index === active
+                          ? 'bg-brand-50 text-brand-800 dark:bg-brand-500/18 dark:text-brand-100'
+                          : 'hover:bg-slate-100/80 dark:hover:bg-white/[0.06]'
                       }`}
                       onMouseMove={(event) => {
                         const last = lastPointerRef.current;
@@ -400,7 +402,7 @@ export const SearchCombobox = ({
                         )}
                       </span>
                       {option.badge && (
-                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/[0.08] dark:text-slate-300">
                           {option.badge}
                         </span>
                       )}
@@ -412,7 +414,7 @@ export const SearchCombobox = ({
                     <div
                       id={headingId}
                       role="presentation"
-                      className="px-3 pt-2 pb-1 text-[11px] font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400"
+                      className="px-2.5 pt-2 pb-1 text-[10.5px] font-bold tracking-[0.09em] text-slate-400 uppercase dark:text-slate-500"
                     >
                       {section.heading}
                     </div>
@@ -427,7 +429,7 @@ export const SearchCombobox = ({
             )}
           </div>
           {hint && (
-            <p className="border-t border-app-border px-3 py-1.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+            <p className="mt-1 border-t border-app-border px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
           )}
         </div>
       )}

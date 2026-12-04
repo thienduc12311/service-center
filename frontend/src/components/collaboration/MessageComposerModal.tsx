@@ -25,7 +25,7 @@ import { api } from '../../lib/api';
 import { useInvalidateOrg, useMessageTemplates } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
 import { useFormatters } from '../../i18n';
-import { Badge, Button, ErrorNotice, Modal } from '../ui';
+import { Badge, Button, ErrorNotice, Modal, Select, usePromptDialog } from '../ui';
 
 export interface MessageComposerPlan {
   id: string;
@@ -139,10 +139,14 @@ export const MessageComposerModal = ({ plan, teams, onClose }: MessageComposerMo
     }
   };
 
+  const templatePrompt = usePromptDialog();
+
   const saveTemplate = useMutation({
-    mutationFn: (shared: boolean) => {
-      const name = window.prompt(t('messageComposer.templateNamePrompt'));
-      if (!name) return Promise.resolve(null);
+    mutationFn: async (shared: boolean) => {
+      const name = await templatePrompt.ask({
+        title: t('messageComposer.templateNamePrompt'),
+      });
+      if (!name) return null;
       return api.createMessageTemplate({ name, subject, body, shared });
     },
     onSuccess: (template) => {
@@ -246,14 +250,19 @@ export const MessageComposerModal = ({ plan, teams, onClose }: MessageComposerMo
         <section className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium text-slate-700">{t('messageComposer.messageHeading')}</h3>
-            <select className="input !w-auto" value={templateId ?? ''} onChange={(event) => applyTemplate(event.target.value)} aria-label={t('messageComposer.templateLabel')}>
-              <option value="">{t('messageComposer.noTemplate')}</option>
-              {(templates.data?.templates ?? []).map((template) => (
-                <option key={template.id} value={template.id}>
-                  {template.owner_id ? template.name : t('messageComposer.sharedTemplate', { name: template.name })}
-                </option>
-              ))}
-            </select>
+            <Select
+              className="!w-auto"
+              value={templateId ?? ''}
+              onChange={applyTemplate}
+              aria-label={t('messageComposer.templateLabel')}
+              options={[
+                { value: '', label: t('messageComposer.noTemplate') },
+                ...(templates.data?.templates ?? []).map((template) => ({
+                  value: template.id,
+                  label: template.owner_id ? template.name : t('messageComposer.sharedTemplate', { name: template.name }),
+                })),
+              ]}
+            />
           </div>
           <input className="input" placeholder={t('messageComposer.subjectPlaceholder')} maxLength={200} value={subject} onChange={(event) => setSubject(event.target.value)} />
           <textarea className="input" rows={6} maxLength={8000} placeholder={t('messageComposer.bodyPlaceholder')} value={body} onChange={(event) => setBody(event.target.value)} />
@@ -317,6 +326,7 @@ export const MessageComposerModal = ({ plan, teams, onClose }: MessageComposerMo
           </Button>
         </div>
       </div>
+      {templatePrompt.dialog}
     </Modal>
   );
 };

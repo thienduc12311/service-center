@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { localeRegistry, type PreferredLanguage } from '@service-center/shared';
+import { Select } from '../components/ui';
 
 export interface PersonLanguageFieldProps {
   id: string;
@@ -22,19 +23,18 @@ export const PersonLanguageField = ({ id, value, onChange, disabled }: PersonLan
       <label className="label" htmlFor={id}>
         {t('language.bilingualLabel')}
       </label>
-      <select id={id} className="input" value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} aria-describedby={`${id}-hint`}>
-        <option value="">{t('language.automatic')}</option>
-        {localeRegistry.options().map((option) => (
-          <option key={option.code} value={option.code} lang={option.lang}>
-            {option.label}
-          </option>
-        ))}
-        {unsupported && (
-          <option value={unsupported} disabled>
-            {t('language.unsupportedSaved', { code: unsupported })}
-          </option>
-        )}
-      </select>
+      <Select
+        id={id}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        aria-describedby={`${id}-hint`}
+        options={[
+          { value: '', label: t('language.automatic') },
+          ...localeRegistry.options().map((option) => ({ value: option.code, label: option.label })),
+          ...(unsupported ? [{ value: unsupported, label: t('language.unsupportedSaved', { code: unsupported }), disabled: true }] : []),
+        ]}
+      />
       <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500">
         {t('language.automaticHint')}
       </p>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServiceTypes } from '../../hooks/queries';
 import { FilesPanel } from '../files/FilesPanel';
+import { Select } from '../ui';
 
 /**
  * Default files of a service type: every new plan of that type links them,
@@ -23,13 +24,11 @@ export const ServiceTypeFilesSettings = () => {
         <p className="mb-3 text-sm text-slate-500">{t('serviceTypeFiles.description')}</p>
         <label className="block max-w-sm">
           <span className="label">{t('access.serviceType')}</span>
-          <select className="input" value={serviceTypeId} onChange={(event) => setSelected(event.target.value)}>
-            {types.map((type) => (
-              <option key={type.id} value={type.id}>
-                {type.name}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={serviceTypeId}
+            onChange={setSelected}
+            options={types.map((type) => ({ value: type.id, label: type.name }))}
+          />
         </label>
       </section>
       {serviceTypeId && <FilesPanel key={serviceTypeId} owner={{ kind: 'service_type', id: serviceTypeId }} title={t('serviceTypeFiles.panelTitle')} />}

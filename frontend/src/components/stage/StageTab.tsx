@@ -16,7 +16,7 @@ import {
 import { keys, usePlanStageLayouts, useStageTemplates } from '../../hooks/queries';
 import { api } from '../../lib/api';
 import { useAuth } from '../../providers/AuthProvider';
-import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Modal } from '../ui';
+import { Badge, Button, ChoiceSelect, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Modal, Select, useConfirmDialog } from '../ui';
 import { Icon } from '../icons';
 import { StageCanvas } from './StageCanvas';
 import { useErrorText, useFormatters } from '../../i18n';
@@ -155,14 +155,17 @@ const CreateLayoutModal = ({ plan, onClose, onCreated }: CreateLayoutModalProps)
         </label>
         <label className="block">
           <span className="label">{t('stage.startFrom')}</span>
-          <select className="input" value={templateId} onChange={(event) => setTemplateId(event.target.value)}>
-            <option value="">{t('stage.blankLayout')}</option>
-            {live.map((template) => (
-              <option key={template.id} value={template.id}>
-                {t('stage.templateOption', { name: template.name })}
-              </option>
-            ))}
-          </select>
+          <Select
+            value={templateId}
+            onChange={setTemplateId}
+            options={[
+              { value: '', label: t('stage.blankLayout') },
+              ...live.map((template) => ({
+                value: template.id,
+                label: t('stage.templateOption', { name: template.name }),
+              })),
+            ]}
+          />
           {templateId && <span className="mt-1 block text-xs text-slate-500 dark:text-slate-400">{t('stage.templateHint')}</span>}
         </label>
         {!templateId && (
@@ -201,6 +204,7 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
   const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const confirm = useConfirmDialog();
 
   const dirty =
     refreshed ||
@@ -324,21 +328,20 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
           <div className="flex flex-wrap items-center gap-2 border-t border-app-border pt-4">
             <label className="text-sm">
               <span className="sr-only">{t('stage.addGear')}</span>
-              <select
-                className="input w-auto"
+              <Select
+                className="w-auto"
                 value=""
-                onChange={(event) => {
-                  const preset = event.target.value;
+                placeholder={t('stage.addGearOption')}
+                onChange={(preset) => {
                   if (isOneOf(GEAR, preset)) {
                     add({ kind: 'gear', x: 0.5, y: 0.35, w: 0.12, h: 0.09, rotation: 0, label: t(`stage.gear.${preset}`), color: '#64748b' });
                   }
                 }}
-              >
-                <option value="">{t('stage.addGearOption')}</option>
-                {GEAR.map((gear) => (
-                  <option key={gear} value={gear}>{t(`stage.gear.${gear}`)}</option>
-                ))}
-              </select>
+                options={[
+                  { value: '', label: t('stage.addGearOption') },
+                  ...GEAR.map((gear) => ({ value: gear, label: t(`stage.gear.${gear}`) })),
+                ]}
+              />
             </label>
             <Button variant="secondary" icon="plus" onClick={() => add({ kind: 'label', x: 0.5, y: 0.1, w: 0.2, h: 0.06, rotation: 0, label: t('stage.kinds.label'), color: null })}>
               {t('stage.addLabel')}
@@ -361,7 +364,12 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
                     disabled={remove.isPending}
                     onClick={() => {
                       close();
-                      if (window.confirm(t('stage.deleteConfirm', { name: view.layout.name }))) remove.mutate();
+                      void confirm.ask({
+                        title: t('common:actions.delete'),
+                        message: t('stage.deleteConfirm', { name: view.layout.name }),
+                        confirmLabel: t('common:actions.delete'),
+                        onConfirm: () => remove.mutate(),
+                      });
                     }}
                   >
                     {t('common:actions.delete')}
@@ -467,6 +475,7 @@ const LayoutEditor = ({ plan, view, canEdit }: LayoutEditorProps) => {
           }}
         />
       )}
+      {confirm.dialog}
     </div>
   );
 };

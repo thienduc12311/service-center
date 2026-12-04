@@ -19,6 +19,7 @@ import {
   Modal,
   PageHeader,
   Segmented,
+  Select,
   SkeletonList,
   ListErrorNotice,
   listFailed,
@@ -167,7 +168,7 @@ export const PlansPage = () => {
         }
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="toolbar-surface justify-between">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
         <Segmented
           label={t('plansPage.past')}
@@ -190,39 +191,33 @@ export const PlansPage = () => {
           />
         </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           {totalPlans !== undefined && (
-            <span className="text-sm text-slate-500 tabular-nums dark:text-slate-400">
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 tabular-nums dark:bg-white/[0.06] dark:text-slate-300">
               {t('common:count.plans', { count: totalPlans })}
             </span>
           )}
-          <select
+          <Select
             aria-label={t('plansPage.filterStatus')}
-            className="input w-40"
+            className="w-40"
             value={status}
-            onChange={(e) => setStatus(STATUS_FILTERS.find((value) => value === e.target.value) ?? '')}
-          >
-            <option value="">{t('plansPage.allStatuses')}</option>
-            {PLAN_STATUSES.map((value) => (
-              <option key={value} value={value}>
-                {t(`common:planStatus.${value}`)}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => setStatus(STATUS_FILTERS.find((candidate) => candidate === value) ?? '')}
+            options={[
+              { value: '', label: t('plansPage.allStatuses') },
+              ...PLAN_STATUSES.map((value) => ({ value, label: t(`common:planStatus.${value}`) })),
+            ]}
+          />
           {((serviceTypes.data?.length ?? 0) > 1 || serviceTypeFilter) && (
-            <select
+            <Select
               aria-label={t('plansPage.filterServiceType')}
-              className="input w-48"
+              className="w-48"
               value={serviceTypeFilter}
-              onChange={(e) => setServiceTypeFilter(e.target.value)}
-            >
-              <option value="">{t('plansPage.allServiceTypes')}</option>
-              {(serviceTypes.data ?? []).map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
+              onChange={setServiceTypeFilter}
+              options={[
+                { value: '', label: t('plansPage.allServiceTypes') },
+                ...(serviceTypes.data ?? []).map((type) => ({ value: type.id, label: type.name })),
+              ]}
+            />
           )}
         </div>
       </div>
@@ -308,19 +303,15 @@ export const PlansPage = () => {
             </div>
             <div>
               <label className="label" htmlFor="plan-type">{t('plansPage.fieldServiceType')}</label>
-              <select
+              <Select
                 id="plan-type"
-                className="input"
                 value={serviceTypeId}
-                onChange={(e) => setServiceTypeId(e.target.value)}
-              >
-                <option value="">{t('common:states.none')}</option>
-                {(serviceTypes.data ?? []).map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setServiceTypeId}
+                options={[
+                  { value: '', label: t('common:states.none') },
+                  ...(serviceTypes.data ?? []).map((type) => ({ value: type.id, label: type.name })),
+                ]}
+              />
             </div>
           </div>
           <div>

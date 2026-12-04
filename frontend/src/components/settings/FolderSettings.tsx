@@ -8,7 +8,7 @@ import {
 } from '@service-center/shared';
 import { api } from '../../lib/api';
 import { useAccessMembers, useFolderTree, useServiceTypes, useInvalidateOrg } from '../../hooks/queries';
-import { Button, ErrorNotice, Modal, Spinner } from '../ui';
+import { Button, ErrorNotice, Modal, Select, Spinner } from '../ui';
 import { ScopeAccessEditor } from './ScopeAccessEditor';
 import { flattenFolders as flatten } from './folders';
 
@@ -116,15 +116,18 @@ export const FolderSettings = () => {
         </div>
         <div className="min-w-40 flex-1">
           <label className="label" htmlFor="folder-parent">{t('folders.inside')}</label>
-          <select id="folder-parent" className="input" value={parentId} onChange={(e) => setParentId(e.target.value)}>
-            <option value="">{t('folders.topLevel')}</option>
-            {folders.map(({ node, depth }) => (
-              <option key={node.id} value={node.id}>
-                {'— '.repeat(depth)}
-                {node.name}
-              </option>
-            ))}
-          </select>
+          <Select
+            id="folder-parent"
+            value={parentId}
+            onChange={setParentId}
+            options={[
+              { value: '', label: t('folders.topLevel') },
+              ...folders.map(({ node, depth }) => ({
+                value: node.id,
+                label: `${'— '.repeat(depth)}${node.name}`,
+              })),
+            ]}
+          />
         </div>
         <Button disabled={!name.trim()} loading={create.isPending} onClick={() => create.mutate()}>
           {t('folders.add')}
@@ -138,21 +141,20 @@ export const FolderSettings = () => {
             {(serviceTypes.data ?? []).map((type) => (
               <li key={type.id} className="flex items-center justify-between gap-2">
                 <span>{type.name}</span>
-                <select
+                <Select
                   aria-label={t('folders.folderFor', { name: type.name })}
-                  className="input w-48"
+                  className="w-48"
                   value={folderOf.get(type.id) ?? ''}
                   disabled={preview.isPending || confirm.isPending}
-                  onChange={(e) => preview.mutate({ serviceType: type, folderId: e.target.value || null })}
-                >
-                  <option value="">{t('folders.noFolder')}</option>
-                  {folders.map(({ node, depth }) => (
-                    <option key={node.id} value={node.id}>
-                      {'— '.repeat(depth)}
-                      {node.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(value) => preview.mutate({ serviceType: type, folderId: value || null })}
+                  options={[
+                    { value: '', label: t('folders.noFolder') },
+                    ...folders.map(({ node, depth }) => ({
+                      value: node.id,
+                      label: `${'— '.repeat(depth)}${node.name}`,
+                    })),
+                  ]}
+                />
               </li>
             ))}
           </ul>

@@ -152,16 +152,18 @@ describe('CopyServiceTypeModal', () => {
 
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Sunday Service (copy)');
     expect((screen.getByLabelText('Description') as HTMLTextAreaElement).value).toBe('Main gathering');
-    expect((screen.getByLabelText('Plans recur') as HTMLSelectElement).value).toBe('weekly');
+    expect(screen.getByLabelText('Plans recur').textContent).toBe('Weekly');
     await waitFor(() => expect((screen.getByRole('checkbox', { name: 'Band' }) as HTMLInputElement).checked).toBe(true));
     expect((screen.getByRole('checkbox', { name: 'Kids' }) as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText(/People, permissions, plans, templates and default files are not copied/)).toBeTruthy();
-    await waitFor(() => expect((screen.getByLabelText('Folder') as HTMLSelectElement).value).toBe('north'));
+    await waitFor(() => expect(screen.getByLabelText('Folder').textContent).toBe('North Campus'));
 
     await user.clear(screen.getByLabelText('Name'));
     await user.type(screen.getByLabelText('Name'), 'Sunday Evening');
-    await user.selectOptions(screen.getByLabelText('Plans recur'), 'monthly');
-    await user.selectOptions(screen.getByLabelText('Folder'), 'south');
+    await user.click(screen.getByLabelText('Plans recur'));
+    await user.click(screen.getByRole('option', { name: 'Monthly' }));
+    await user.click(screen.getByLabelText('Folder'));
+    await user.click(screen.getByRole('option', { name: 'South Campus' }));
     await user.click(screen.getByRole('checkbox', { name: 'Hosts' }));
     await user.click(screen.getByRole('checkbox', { name: 'Kids' }));
     await user.click(screen.getByRole('button', { name: 'Copy service type' }));

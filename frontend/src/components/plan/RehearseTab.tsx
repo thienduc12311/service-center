@@ -15,7 +15,7 @@ import {
 } from '@service-center/shared';
 import { useRehearsalManifest } from '../../hooks/queries';
 import { ChordChart } from '../ChordChart';
-import { Badge, Button, ErrorNotice, Loading } from '../ui';
+import { Badge, Button, ErrorNotice, Loading, Select } from '../ui';
 import { Icon } from '../icons';
 import { fileErrorMessage } from '../files/fileActions';
 import { api } from '../../lib/api';
@@ -190,21 +190,20 @@ const PlayerBar = ({ state, controls, media, items }: PlayerBarProps) => {
             {!external && (
               <label className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <span>{t('rehearse.speed')}</span>
-                <select
-                  className="input h-9 w-auto py-1"
-                  value={state.rate}
+                <Select
+                  className="w-auto"
+                  size="sm"
+                  value={String(state.rate)}
                   aria-label={t('rehearse.speedLabel')}
-                  onChange={(event) => {
-                    const rate = Number(event.target.value);
+                  onChange={(value) => {
+                    const rate = Number(value);
                     if (isRehearsalPlaybackRate(rate)) controls.setRate(rate);
                   }}
-                >
-                  {REHEARSAL_PLAYBACK_RATES.map((rate) => (
-                    <option key={rate} value={rate}>
-                      {t('rehearse.speedOption', { rate: format.number(rate) })}
-                    </option>
-                  ))}
-                </select>
+                  options={REHEARSAL_PLAYBACK_RATES.map((rate) => ({
+                    value: String(rate),
+                    label: t('rehearse.speedOption', { rate: format.number(rate) }),
+                  }))}
+                />
               </label>
             )}
             {!external && (
@@ -313,17 +312,16 @@ const RehearseItem = ({ item, track, current, onPlay, onChoose }: RehearseItemPr
         <div className="border-b border-app-border bg-slate-50/60 px-4 py-2 text-xs text-slate-500 dark:bg-slate-900/40 dark:text-slate-400">
           <label className="flex items-center gap-2">
             {t('rehearse.recording')}
-            <select
-              className="input w-auto py-1 text-xs"
+            <Select
+              className="w-auto"
+              size="sm"
               value={track?.material.file_id ?? ''}
-              onChange={(event) => onChoose(event.target.value)}
-            >
-              {playable.map((material) => (
-                <option key={material.file_id} value={material.file_id}>
-                  {t('rehearse.recordingOption', { title: material.title, playback: t(`playback.${material.playback}`) })}
-                </option>
-              ))}
-            </select>
+              onChange={onChoose}
+              options={playable.map((material) => ({
+                value: material.file_id,
+                label: t('rehearse.recordingOption', { title: material.title, playback: t(`playback.${material.playback}`) }),
+              }))}
+            />
           </label>
         </div>
       )}

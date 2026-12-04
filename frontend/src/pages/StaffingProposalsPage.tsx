@@ -13,7 +13,7 @@ import {
 import { api } from '../lib/api';
 import { keys, usePlans, useStaffingProposals, useTeams } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Button, EmptyState, ErrorNotice, Loading, Modal, Notice, PageHeader } from '../components/ui';
+import { Button, EmptyState, ErrorNotice, Loading, Modal, Notice, PageHeader, Select } from '../components/ui';
 import { Icon } from '../components/icons';
 import { useFormatters, useStructuredText } from '../i18n';
 import { ProposalReview } from '../components/scheduling/ProposalReview';
@@ -122,9 +122,11 @@ export const StaffingProposalsPage = () => {
             <label className="field">{t('proposals.from')}<input className="input" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPlanIds([]); }} /></label>
             <label className="field">{t('proposals.to')}<input className="input" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPlanIds([]); }} /></label>
             <label className="field">{t('proposals.lookback')}
-              <select className="input" value={lookback} onChange={(e) => setLookback(Number(e.target.value))}>
-                {LOOKBACK_OPTIONS.map((days) => <option key={days} value={days}>{t('common:duration.days', { count: days })}</option>)}
-              </select>
+              <Select
+                value={String(lookback)}
+                onChange={(value) => setLookback(Number(value))}
+                options={LOOKBACK_OPTIONS.map((days) => ({ value: String(days), label: t('common:duration.days', { count: days }) }))}
+              />
             </label>
           </div>
           <fieldset>
@@ -244,10 +246,14 @@ export const StaffingProposalsPage = () => {
         <div className="flex flex-wrap items-end gap-3 border-t border-app-border pt-6">
           <h2 className="mr-auto text-lg font-semibold tracking-tight text-slate-900 dark:text-white">{t('proposals.rotationsTitle')}</h2>
           <label className="field w-full sm:w-56">{t('proposals.team')}
-            <select className="input" value={rotationTeamId} onChange={(e) => setRotationTeamId(e.target.value)}>
-              <option value="">{t('proposals.chooseTeam')}</option>
-              {schedulableTeams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-            </select>
+            <Select
+              value={rotationTeamId}
+              onChange={setRotationTeamId}
+              options={[
+                { value: '', label: t('proposals.chooseTeam') },
+                ...schedulableTeams.map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+              ]}
+            />
           </label>
         </div>
         {rotationTeam && <RotationsPanel team={rotationTeam} members={rotationMembers(rotationTeam, t('rotations.unnamedPerson'))} />}

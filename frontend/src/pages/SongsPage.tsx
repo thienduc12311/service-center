@@ -15,7 +15,7 @@ import {
 import { useSongs } from '../hooks/queries';
 import { useUrlEnum, useUrlNumber, useUrlPatch, useUrlSearch } from '../hooks/useUrlState';
 import { useAuth } from '../providers/AuthProvider';
-import { Badge, Button, EmptyState, ErrorNotice, ListErrorNotice, listFailed, PageHeader, Segmented, SkeletonList } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, ListErrorNotice, listFailed, PageHeader, Segmented, Select, SkeletonList } from '../components/ui';
 import { Icon } from '../components/icons';
 import { SongBulkEditor } from '../components/song/SongBulkEditor';
 import { AddSongModal } from '../components/AddSongModal';
@@ -164,7 +164,7 @@ export const SongsPage = () => {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="toolbar-surface mb-4 flex-col items-stretch sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1 sm:max-w-md">
           <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -198,7 +198,7 @@ export const SongsPage = () => {
           </Button>
         </div>
         {songs.data && (
-          <span className="text-sm text-slate-500 tabular-nums sm:ml-auto dark:text-slate-400">
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600 tabular-nums sm:ml-auto dark:bg-white/[0.06] dark:text-slate-300">
             {t('common:count.songs', { count: songs.data.total })}
           </span>
         )}
@@ -218,7 +218,18 @@ export const SongsPage = () => {
         setFormError(null); applyFilters({ ...input, archive: input.archive === 'active' ? '' : input.archive });
       }} onReset={() => { setFormError(null); applyFilters({}); }}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="field">{t('songsPage.filters.library')}<select name="archive" className="input" defaultValue={filterValues.archive ?? 'active'}><option value="active">{t('songsPage.filters.activeSongs')}</option><option value="archived">{t('songsPage.filters.archivedSongs')}</option><option value="all">{t('songsPage.filters.allSongs')}</option></select></label>
+          <label className="field">
+            {t('songsPage.filters.library')}
+            <Select
+              name="archive"
+              defaultValue={filterValues.archive ?? 'active'}
+              options={[
+                { value: 'active', label: t('songsPage.filters.activeSongs') },
+                { value: 'archived', label: t('songsPage.filters.archivedSongs') },
+                { value: 'all', label: t('songsPage.filters.allSongs') },
+              ]}
+            />
+          </label>
           {TEXT_FILTERS.map((filter) => <label key={filter.name} className="field">{t(filter.label)}<input className="input" name={filter.name} defaultValue={filterValues[filter.name] ?? ''} /></label>)}
           <label className="field">{t('songsPage.filters.bpmMin')}<input className="input" name="bpm_min" type="number" min="20" max="300" defaultValue={filterValues.bpm_min ?? ''} /></label>
           <label className="field">{t('songsPage.filters.bpmMax')}<input className="input" name="bpm_max" type="number" min="20" max="300" defaultValue={filterValues.bpm_max ?? ''} /></label>
@@ -331,10 +342,18 @@ export const SongsPage = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">{songLibraryBpm(song) ?? ''}</td>
+                        <td className="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">
+                          {songLibraryBpm(song) ? (
+                            <span className="inline-flex items-center rounded-md bg-slate-100/90 px-2 py-0.5 font-mono text-xs font-medium text-slate-700 dark:bg-white/[0.06] dark:text-slate-300">
+                              {songLibraryBpm(song)}
+                            </span>
+                          ) : ''}
+                        </td>
                         <td className="px-4 py-3">
                           {keys && (
-                            <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-200">{keys}</span>
+                            <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 font-mono text-xs font-semibold text-brand-700 ring-1 ring-inset ring-brand-200/75 dark:bg-brand-500/15 dark:text-brand-200 dark:ring-brand-400/25">
+                              {keys}
+                            </span>
                           )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-300">

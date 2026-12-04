@@ -29,7 +29,7 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Badge, Button } from '../ui';
+import { Badge, Button, Select } from '../ui';
 import { Icon } from '../icons';
 import { LinkMediaModal } from '../media/LinkMediaModal';
 import { MediaThumbnail } from '../media/MediaThumbnail';
@@ -220,11 +220,15 @@ export const OrderTab = ({
           {serviceTimes.length > 1 && (
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
               {t('orderTab.timeFor')}
-              <select className="input h-9 w-auto py-1" value={selectedTimeId ?? ''} onChange={(event) => onSelectTime(event.target.value)}>
-                {serviceTimes.map((time) => (
-                  <option key={time.id} value={time.id}>{t('orderTab.serviceTimeOption', { name: time.name ?? t('timeKind.service'), time: clock(time.starts_at) })}</option>
-                ))}
-              </select>
+              <Select
+                className="w-auto"
+                value={selectedTimeId ?? ''}
+                onChange={onSelectTime}
+                options={serviceTimes.map((time) => ({
+                  value: time.id,
+                  label: t('orderTab.serviceTimeOption', { name: time.name ?? t('timeKind.service'), time: clock(time.starts_at) }),
+                }))}
+              />
             </label>
           )}
           <Button variant="secondary" icon="document" onClick={onPrint}>{t('orderTab.printOrder')}</Button>

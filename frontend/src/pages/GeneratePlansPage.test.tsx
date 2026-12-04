@@ -105,9 +105,13 @@ const renderPage = () =>
 
 /** Picks the template and sets the first date to Sunday 9 May 2027 (the 2nd Sunday). */
 const chooseTemplate = async () => {
+  const user = userEvent.setup();
   const select = await screen.findByLabelText('Template');
-  await waitFor(() => expect(screen.getByRole('option', { name: /Communion Sunday/ })).toBeTruthy());
-  fireEvent.change(select, { target: { value: 'tpl-1' } });
+  await waitFor(async () => {
+    await user.click(select);
+    expect(screen.getByRole('option', { name: /Communion Sunday/ })).toBeTruthy();
+  });
+  await user.click(screen.getByRole('option', { name: /Communion Sunday/ }));
   fireEvent.change(screen.getByLabelText('First date'), { target: { value: '2027-05-09' } });
 };
 
@@ -129,8 +133,8 @@ describe('GeneratePlansPage recurrence', () => {
     renderPage();
     await chooseTemplate();
 
-    await waitFor(() => expect((screen.getByLabelText('Repeats') as HTMLSelectElement).value).toBe('monthly_weekday'));
-    expect((screen.getByLabelText('Which week') as HTMLSelectElement).value).toBe('second');
+    await waitFor(() => expect(screen.getByLabelText('Repeats').textContent).toBe('Monthly on a weekday'));
+    expect(screen.getByLabelText('Which week').textContent).toBe('2nd');
     expect(screen.getByText('Starts with Communion’s usual rhythm.')).toBeTruthy();
     expect(screen.getByTestId('recurrence-summary').textContent).toBe('Monthly on the 2nd Sunday, 4 plans');
 
@@ -152,15 +156,19 @@ describe('GeneratePlansPage recurrence', () => {
     renderPage();
     await chooseTemplate();
 
-    await user.selectOptions(await screen.findByLabelText('Which week'), 'last');
+    await user.click(await screen.findByLabelText('Which week'));
+    await user.click(screen.getByRole('option', { name: 'last' }));
     expect(screen.getByTestId('recurrence-summary').textContent).toBe('Monthly on the last Sunday, 4 plans');
 
-    await user.selectOptions(screen.getByLabelText('Repeats'), 'monthly_day');
-    expect((screen.getByLabelText('Day of the month') as HTMLSelectElement).value).toBe('9');
+    await user.click(screen.getByLabelText('Repeats'));
+    await user.click(screen.getByRole('option', { name: 'Monthly on a date' }));
+    expect(screen.getByLabelText('Day of the month').textContent).toBe('9');
     expect(screen.queryByLabelText('In months without that day')).toBeNull();
-    await user.selectOptions(screen.getByLabelText('Day of the month'), '31');
+    await user.click(screen.getByLabelText('Day of the month'));
+    await user.click(screen.getByRole('option', { name: '31' }));
     expect(screen.getByTestId('recurrence-summary').textContent).toBe('Monthly on day 31, skipping months without it, 4 plans');
-    await user.selectOptions(screen.getByLabelText('In months without that day'), 'clamp');
+    await user.click(screen.getByLabelText('In months without that day'));
+    await user.click(screen.getByRole('option', { name: 'Use the month’s last day' }));
 
     await user.click(screen.getByRole('radio', { name: 'On a date' }));
     fireEvent.change(screen.getByLabelText('Last date'), { target: { value: '2027-12-31' } });

@@ -136,29 +136,29 @@ const WelcomeChoiceOption = ({ icon, title, description, selected, onSelect }: W
     role="radio"
     aria-checked={selected}
     onClick={onSelect}
-    className={`flex w-full items-start gap-3 rounded-xl p-4 text-left ring-1 ring-inset transition
+    className={`flex w-full cursor-pointer items-start gap-3.5 rounded-2xl p-4 text-left ring-1 ring-inset transition-all duration-150
       focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${
         selected
-          ? 'bg-brand-50/70 ring-2 ring-brand-500 dark:bg-brand-500/10 dark:ring-brand-400'
-          : 'ring-slate-200 hover:bg-slate-50 dark:ring-slate-700 dark:hover:bg-slate-800/50'
+          ? 'bg-brand-50/75 shadow-xs ring-2 ring-brand-500 dark:bg-brand-500/12 dark:ring-brand-400'
+          : 'ring-slate-200/90 hover:bg-slate-50/80 hover:ring-slate-300 dark:ring-white/10 dark:hover:bg-white/[0.04]'
       }`}
   >
     <span
-      className={`grid size-9 shrink-0 place-items-center rounded-lg ${
+      className={`grid size-10 shrink-0 place-items-center rounded-xl transition-colors ${
         selected
-          ? 'bg-brand-600 text-white'
-          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+          ? 'bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-sm shadow-brand-600/30'
+          : 'bg-slate-100 text-slate-600 dark:bg-white/[0.07] dark:text-slate-300'
       }`}
     >
-      <Icon name={icon} className="size-[18px]" />
+      <Icon name={icon} className="size-5" />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block text-sm font-semibold text-slate-900 dark:text-white">{title}</span>
-      <span className="mt-0.5 block text-sm text-slate-500 dark:text-slate-400">{description}</span>
+      <span className="block font-display text-sm font-semibold text-slate-900 dark:text-white">{title}</span>
+      <span className="mt-0.5 block text-sm leading-relaxed text-slate-500 dark:text-slate-400">{description}</span>
     </span>
     <span
       aria-hidden="true"
-      className={`mt-1 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-inset ${
+      className={`mt-1 grid size-4 shrink-0 place-items-center rounded-full ring-1 ring-inset transition-colors ${
         selected ? 'bg-brand-600 ring-brand-600' : 'ring-slate-300 dark:ring-slate-600'
       }`}
     >

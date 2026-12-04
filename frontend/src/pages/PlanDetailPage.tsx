@@ -26,7 +26,7 @@ import { useSongBookPdfExport } from '../hooks/chart-export';
 import { keys, useInvalidatePlan, useInvalidatePlans, usePlan, usePlanNotes, usePlans, useTeams, useTemplateApplications } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
 import { useLanguage } from '../i18n';
-import { Button, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Notice, Tabs } from '../components/ui';
+import { Button, EmptyState, ErrorNotice, Loading, Menu, MenuItem, Notice, Tabs, useConfirmDialog } from '../components/ui';
 import { Icon } from '../components/icons';
 import { MessageComposerModal } from '../components/collaboration/MessageComposerModal';
 import { PlanWorkspaceHeader } from '../components/plan/PlanWorkspaceHeader';
@@ -112,6 +112,7 @@ export const PlanDetailPage = () => {
   const navigate = useNavigate();
   const invalidatePlan = useInvalidatePlan(planId);
   const invalidatePlans = useInvalidatePlans();
+  const confirm = useConfirmDialog();
 
   const plan = usePlan(planId);
   const teams = useTeams();
@@ -358,9 +359,12 @@ export const PlanDetailPage = () => {
     const question = notesOnItem > 0
       ? t('planDetail.removeItemWithNotesConfirm', { title: item.title, count: notesOnItem })
       : t('planDetail.removeItemConfirm', { title: item.title });
-    if (window.confirm(question)) {
-      removeItem.mutate({ planId, itemId: item.id, revision: detail.content_revision });
-    }
+    void confirm.ask({
+      title: t('common:actions.remove'),
+      message: question,
+      confirmLabel: t('common:actions.remove'),
+      onConfirm: () => removeItem.mutate({ planId, itemId: item.id, revision: detail.content_revision }),
+    });
   };
   const orderError = reorder.error ?? removeItem.error;
   const orderStale = orderError instanceof ApiError && orderError.code === 'plan_revision_stale';
@@ -412,9 +416,12 @@ export const PlanDetailPage = () => {
         deleting={removePlan.isPending}
         onDelete={() => {
           if (removePlan.isPending) return;
-          if (window.confirm(t('planDetail.deleteConfirm', { title: detail.title }))) {
-            removePlan.mutate(planId);
-          }
+          void confirm.ask({
+            title: t('header.deletePlan'),
+            message: t('planDetail.deleteConfirm', { title: detail.title }),
+            confirmLabel: t('common:actions.delete'),
+            onConfirm: () => removePlan.mutate(planId),
+          });
         }}
       />
 
@@ -701,6 +708,7 @@ export const PlanDetailPage = () => {
           onSaved={(templateId) => navigate(`/plans/templates?template=${templateId}`)}
         />
       )}
+      {confirm.dialog}
     </div>
   );
 };

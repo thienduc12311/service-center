@@ -15,7 +15,7 @@ import { ListFooter } from '../components/ListFooter';
 import { useUrlBoolean, useUrlSearch } from '../hooks/useUrlState';
 import { ThumbnailPicker } from '../components/media/ThumbnailPicker';
 import { api } from '../lib/api';
-import { Badge, Button, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, PageHeader, SkeletonList } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, ListErrorNotice, listFailed, Modal, PageHeader, SkeletonList, useConfirmDialog } from '../components/ui';
 import { Icon } from '../components/icons';
 import { FilesPanel } from '../components/files/FilesPanel';
 import { useErrorText, useFormatters } from '../i18n';
@@ -314,6 +314,7 @@ const MediaForm = ({ media, onSaved, onDeleted }: MediaFormProps) => {
   const [notes, setNotes] = useState(media.notes ?? '');
   const [archiveOn, setArchiveOn] = useState(media.archive_on ?? '');
   const [formError, setFormError] = useState<string | null>(null);
+  const confirm = useConfirmDialog();
 
   const save = useMutation({
     mutationFn: (input: UpdateMediaInput) => api.updateMedia(media.id, input),
@@ -406,7 +407,12 @@ const MediaForm = ({ media, onSaved, onDeleted }: MediaFormProps) => {
             className="text-rose-600 hover:!bg-rose-50 hover:!text-rose-700 dark:text-rose-400 dark:hover:!bg-rose-500/10"
             loading={remove.isPending}
             onClick={() => {
-              if (window.confirm(t('form.deleteConfirm', { title: media.title }))) remove.mutate();
+              void confirm.ask({
+                title: t('form.delete'),
+                message: t('form.deleteConfirm', { title: media.title }),
+                confirmLabel: t('form.delete'),
+                onConfirm: () => remove.mutate(),
+              });
             }}
           >
             {t('form.delete')}
@@ -418,6 +424,7 @@ const MediaForm = ({ media, onSaved, onDeleted }: MediaFormProps) => {
           <Button type="submit" loading={save.isPending}>{t('common:actions.save')}</Button>
         </div>
       </div>
+      {confirm.dialog}
     </form>
   );
 };

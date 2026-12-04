@@ -20,7 +20,7 @@ import {
   useWebhookDeliveries,
   useWebhookEndpoints,
 } from '../../hooks/queries';
-import { Badge, Button, ErrorNotice, Spinner } from '../ui';
+import { Badge, Button, ErrorNotice, Spinner, useConfirmDialog } from '../ui';
 import { useFormatters } from '../../i18n';
 
 const POSITIVE = 'bg-emerald-50 text-emerald-700 ring-emerald-600/20';
@@ -134,6 +134,7 @@ const CredentialRow = ({ credential }: { credential: ApiCredentialSummary }) => 
   const { t } = useTranslation('settings');
   const { date, dateTime } = useFormatters();
   const invalidate = useInvalidateIntegrations();
+  const confirm = useConfirmDialog();
   const revoke = useMutation({ mutationFn: () => api.revokeApiCredential(credential.id), onSuccess: invalidate });
   return (
     <li className="flex flex-wrap items-start justify-between gap-3 py-3">
@@ -168,13 +169,19 @@ const CredentialRow = ({ credential }: { credential: ApiCredentialSummary }) => 
             variant="secondary"
             loading={revoke.isPending}
             onClick={() => {
-              if (window.confirm(t('integrations.revokeKeyConfirm', { name: credential.name }))) revoke.mutate();
+              void confirm.ask({
+                title: t('integrations.revoke'),
+                message: t('integrations.revokeKeyConfirm', { name: credential.name }),
+                confirmLabel: t('integrations.revoke'),
+                onConfirm: () => revoke.mutate(),
+              });
             }}
           >
             {t('integrations.revoke')}
           </Button>
         )}
       </div>
+      {confirm.dialog}
     </li>
   );
 };
@@ -287,6 +294,7 @@ const EndpointRow = ({ endpoint }: { endpoint: WebhookEndpointSummary }) => {
     },
   });
   const revoke = useMutation({ mutationFn: () => api.revokeWebhookEndpoint(endpoint.id), onSuccess: invalidate });
+  const confirm = useConfirmDialog();
 
   const status = revoked
     ? { label: t('integrations.endpointState.revoked'), tone: NEUTRAL }
@@ -332,7 +340,12 @@ const EndpointRow = ({ endpoint }: { endpoint: WebhookEndpointSummary }) => {
               variant="secondary"
               loading={revoke.isPending}
               onClick={() => {
-                if (window.confirm(t('integrations.revokeEndpointConfirm'))) revoke.mutate();
+                void confirm.ask({
+                  title: t('integrations.revoke'),
+                  message: t('integrations.revokeEndpointConfirm'),
+                  confirmLabel: t('integrations.revoke'),
+                  onConfirm: () => revoke.mutate(),
+                });
               }}
             >
               {t('integrations.revoke')}
@@ -355,6 +368,7 @@ const EndpointRow = ({ endpoint }: { endpoint: WebhookEndpointSummary }) => {
           <ErrorNotice error={deliveries.error} />
         </div>
       )}
+      {confirm.dialog}
     </li>
   );
 };

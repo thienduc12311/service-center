@@ -12,7 +12,7 @@ import {
 import { api } from '../../lib/api';
 import { accountKeys, useChurchCreationPolicy, useMyChurchApplications } from '../../hooks/queries';
 import { useFormatters } from '../../i18n/useFormatters';
-import { Button, ErrorNotice, Loading, Notice } from '../ui';
+import { Button, ErrorNotice, Loading, Notice, useConfirmDialog } from '../ui';
 import { ChurchApplicationForm } from './ChurchApplicationForm';
 import { CreateChurchForm } from './CreateChurchForm';
 
@@ -39,6 +39,7 @@ export const ChurchApplicationPanel = ({ hasChurch, onChurchReady }: ChurchAppli
   const applications = useMyChurchApplications();
   const [editing, setEditing] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const confirm = useConfirmDialog();
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: accountKeys.churchApplications });
@@ -101,14 +102,18 @@ export const ChurchApplicationPanel = ({ hasChurch, onChurchReady }: ChurchAppli
             variant="ghost"
             loading={withdraw.isPending}
             onClick={() => {
-              if (window.confirm(t('churchApplication.pending.withdrawConfirm', { church: application.church_name }))) {
-                withdraw.mutate(application);
-              }
+              void confirm.ask({
+                title: t('churchApplication.pending.withdraw'),
+                message: t('churchApplication.pending.withdrawConfirm', { church: application.church_name }),
+                confirmLabel: t('churchApplication.pending.withdraw'),
+                onConfirm: () => withdraw.mutate(application),
+              });
             }}
           >
             {t('churchApplication.pending.withdraw')}
           </Button>
         </div>
+        {confirm.dialog}
       </div>
     );
   }

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '../../i18n';
 import { useSongSchedule } from '../../hooks/queries';
-import { Button, ErrorNotice, Spinner } from '../ui';
+import { Button, ErrorNotice, Select, Spinner } from '../ui';
 import { Icon } from '../icons';
 
 export interface SongSchedulePanelProps {
@@ -53,18 +53,15 @@ export const SongSchedulePanel = ({ songId, arrangementId }: SongSchedulePanelPr
           {t('schedule.lastPlayed', { date: formatters.calendarDate(lastPlayed, 'medium') })}
         </p>
       )}
-      <select
+      <Select
         aria-label={t('schedule.limitLabel')}
-        className="input"
-        value={limit}
-        onChange={(event) => setLimit(Number(event.target.value))}
-      >
-        {[...SCHEDULE_LIMITS, SCHEDULE_MAX].map((option) => (
-          <option key={option} value={option}>
-            {option === SCHEDULE_MAX ? t('schedule.limitAll', { count: SCHEDULE_MAX }) : t('schedule.limitOption', { count: option })}
-          </option>
-        ))}
-      </select>
+        value={String(limit)}
+        onChange={(value) => setLimit(Number(value))}
+        options={[...SCHEDULE_LIMITS, SCHEDULE_MAX].map((option) => ({
+          value: String(option),
+          label: option === SCHEDULE_MAX ? t('schedule.limitAll', { count: SCHEDULE_MAX }) : t('schedule.limitOption', { count: option }),
+        }))}
+      />
 
       <ErrorNotice error={schedule.error} />
       </div>

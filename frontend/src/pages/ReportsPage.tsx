@@ -17,7 +17,7 @@ import {
 import { api } from '../lib/api';
 import { keys, useServiceTypes, useTeams } from '../hooks/queries';
 import { useAuth } from '../providers/AuthProvider';
-import { Badge, Button, EmptyState, ErrorNotice, Loading, Notice, PageHeader, SectionHeader, Tabs } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorNotice, Loading, Notice, PageHeader, SectionHeader, Select, Tabs } from '../components/ui';
 import { Icon } from '../components/icons';
 import { printDocument } from '../lib/print-document';
 import {
@@ -169,29 +169,25 @@ export const ReportsPage = () => {
         </label>
         <label className="field">
           {t('filters.serviceType')}
-          <select
-            className="input"
+          <Select
             value={draft.service_type_ids?.[0] ?? ''}
-            onChange={(e) => setDraft({ ...draft, service_type_ids: e.target.value ? [e.target.value] : [] })}
-          >
-            <option value="">{t('filters.allVisible')}</option>
-            {(serviceTypes.data ?? []).map((st) => (
-              <option key={st.id} value={st.id}>{st.name}</option>
-            ))}
-          </select>
+            onChange={(value) => setDraft({ ...draft, service_type_ids: value ? [value] : [] })}
+            options={[
+              { value: '', label: t('filters.allVisible') },
+              ...(serviceTypes.data ?? []).map((st) => ({ value: st.id, label: st.name })),
+            ]}
+          />
         </label>
         <label className="field">
           {t('filters.team')}
-          <select
-            className="input"
+          <Select
             value={draft.team_ids?.[0] ?? ''}
-            onChange={(e) => setDraft({ ...draft, team_ids: e.target.value ? [e.target.value] : [] })}
-          >
-            <option value="">{t('filters.allVisible')}</option>
-            {(teams.data ?? []).map((team) => (
-              <option key={team.id} value={team.id}>{team.name}</option>
-            ))}
-          </select>
+            onChange={(value) => setDraft({ ...draft, team_ids: value ? [value] : [] })}
+            options={[
+              { value: '', label: t('filters.allVisible') },
+              ...(teams.data ?? []).map((team) => ({ value: team.id, label: team.name, dotColor: team.color })),
+            ]}
+          />
         </label>
         <fieldset className="text-sm">
           <legend className="label">{t('filters.planStatus')}</legend>

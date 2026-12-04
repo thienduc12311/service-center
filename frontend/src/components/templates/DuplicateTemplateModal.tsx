@@ -10,7 +10,7 @@ import {
 import { api } from '../../lib/api';
 import { useInvalidateOrg, useServiceTypes } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ErrorNotice, Modal, Notice } from '../ui';
+import { Button, ErrorNotice, Modal, Notice, Select } from '../ui';
 import { templateScopeOptions, type TemplateScopeOption } from './templateScopes';
 
 export interface DuplicateTemplateModalProps {
@@ -86,17 +86,16 @@ export const DuplicateTemplateModal = ({ template, onClose, onDuplicated }: Dupl
         </div>
         <div>
           <label className="label" htmlFor="duplicate-template-service-type">{t('duplicate.serviceType')}</label>
-          <select
+          <Select
             id="duplicate-template-service-type"
-            className="input"
             value={scope}
             disabled={serviceTypes.isLoading}
-            onChange={(event) => { setScope(event.target.value); duplicate.reset(); }}
-          >
-            {scopes.map((option) => (
-              <option key={option.id || 'all'} value={option.id}>{option.name ?? t('library.allServiceTypes')}</option>
-            ))}
-          </select>
+            onChange={(value) => { setScope(value); duplicate.reset(); }}
+            options={scopes.map((option) => ({
+              value: option.id,
+              label: option.name ?? t('library.allServiceTypes'),
+            }))}
+          />
           {template.kind === 'plan' && scope !== sourceScope && (
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t('duplicate.serviceTypeHint')}</p>
           )}

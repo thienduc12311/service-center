@@ -11,7 +11,7 @@ import {
 import { api } from '../../lib/api';
 import { keys, useFolderTree, useInvalidateOrg, useTeams } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
-import { Button, ChoiceSelect, ErrorNotice, Modal, Notice, Spinner } from '../ui';
+import { Button, ChoiceSelect, ErrorNotice, Modal, Notice, Select, Spinner } from '../ui';
 import { flattenFolders } from './folders';
 
 export interface CopyServiceTypeModalProps {
@@ -138,20 +138,18 @@ export const CopyServiceTypeModal = ({ source, onClose, onCopied }: CopyServiceT
           <div>
             <label className="label" htmlFor="copy-st-folder">{t('serviceTypes.copy.folder')}</label>
             {isAdmin ? (
-              <select
+              <Select
                 id="copy-st-folder"
-                className="input"
                 value={form.folderId}
-                onChange={(event) => setForm({ ...form, folderId: event.target.value })}
-              >
-                <option value="">{t('folders.noFolder')}</option>
-                {folders.map(({ node, depth }) => (
-                  <option key={node.id} value={node.id}>
-                    {'— '.repeat(depth)}
-                    {node.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(folderId) => setForm({ ...form, folderId })}
+                options={[
+                  { value: '', label: t('folders.noFolder') },
+                  ...folders.map(({ node, depth }) => ({
+                    value: node.id,
+                    label: `${'— '.repeat(depth)}${node.name}`,
+                  })),
+                ]}
+              />
             ) : (
               <>
                 <input id="copy-st-folder" className="input" readOnly value={sourceFolder ?? t('folders.noFolder')} />
