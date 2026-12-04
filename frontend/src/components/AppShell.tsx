@@ -283,7 +283,7 @@ export const AppShell = () => {
         </div>
       )}
 
-      <div className="flex min-h-full flex-col">
+      <div className="flex min-h-dvh flex-col">
         <header className="sticky top-0 z-20 border-b border-app-border/80 bg-app-canvas/85 backdrop-blur-xl">
           <div className="mx-auto flex h-16 max-w-7xl items-center gap-2.5 px-4 sm:px-6 lg:px-8">
             <IconButton

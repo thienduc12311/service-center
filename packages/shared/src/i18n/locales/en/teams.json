@@ -46,6 +46,7 @@
     "positionsCount_one": "{{count}} position",
     "positionsCount_other": "{{count}} positions",
     "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
     "search": {
       "label": "Search teams and members",
       "placeholder": "Search teams or people",

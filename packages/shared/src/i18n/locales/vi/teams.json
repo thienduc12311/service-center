@@ -42,6 +42,7 @@
     },
     "positionsCount_other": "{{count}} vị trí",
     "collapseAll": "Thu gọn tất cả",
+    "expandAll": "Mở rộng tất cả",
     "search": {
       "label": "Tìm theo tên ban hoặc thành viên",
       "placeholder": "Tìm ban hoặc người",
