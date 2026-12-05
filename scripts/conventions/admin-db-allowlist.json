@@ -8,6 +8,7 @@
   "backend/src/routes/invitation-accept.ts": "Accepting an invitation creates the login, so no user session exists yet.",
   "backend/src/routes/notifications.ts": "Writes notification rows for recipients other than the caller.",
   "backend/src/services/account.ts": "Account deletion/self-service operations on auth.users.",
+  "backend/src/services/apple-tokens.ts": "Sign in with Apple tokens: reads the caller's auth identities and a service-role-only table of sealed tokens, always keyed by the caller's own user id.",
   "backend/src/services/auth-users.ts": "Reads and creates auth.users, which only the service role can access.",
   "backend/src/services/calendar-scoped-feeds.ts": "Serves tokenized feeds without a session.",
   "backend/src/services/church-applications.ts": "Public church sign-up and super-admin notification.",

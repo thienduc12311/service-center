@@ -128,7 +128,8 @@ const RootNavigator = () => {
   );
 
   useEffect(() => {
-    if (loading) return;
+    // Signed in: wait until the account has loaded and the navigator is back.
+    if (loading || (session && !ready)) return;
     const inAuthGroup = segments[0] === '(auth)';
     // Reachable from an invite link before the user has a session — the
     // screen itself handles what to show if they're already signed in.
@@ -136,12 +137,17 @@ const RootNavigator = () => {
       String(segments[0]),
     );
 
-    // Signed out from the invite screen to accept it as another login.
-    const pendingInvite = session ? null : takePendingInvite();
-    if (pendingInvite) router.replace({ pathname: '/accept-invite', params: { token: pendingInvite } });
-    else if (!session && !inAuthGroup && !inPublicRoute) router.replace('/(auth)/login');
+    // Signed out from the invite screen to accept it as another login, or
+    // signed in with Google or Apple from it.
+    const pendingInvite = takePendingInvite(Boolean(session));
+    if (pendingInvite) {
+      router.replace({
+        pathname: '/accept-invite',
+        params: { token: pendingInvite.token, ...(pendingInvite.afterSignIn ? { social: '1' } : {}) },
+      });
+    } else if (!session && !inAuthGroup && !inPublicRoute) router.replace('/(auth)/login');
     else if (session && inAuthGroup) router.replace('/(tabs)');
-  }, [session, loading, segments, router]);
+  }, [session, loading, ready, segments, router]);
 
   if (loading) {
     return (
@@ -179,6 +185,7 @@ const RootNavigator = () => {
       <Stack.Screen name="team-preferences" options={{ title: t('settings:preferences.screenTitle') }} />
       <Stack.Screen name="notification-settings" options={{ title: t('settings:mobileNotifications.screenTitle') }} />
       <Stack.Screen name="about" options={{ title: t('settings:about.screenTitle') }} />
+      <Stack.Screen name="sign-in-methods" options={{ title: t('settings:account.signInMethods.title') }} />
       <Stack.Screen name="blocked-users" options={{ title: t('settings:account.blockedScreenTitle') }} />
       <Stack.Screen name="delete-account" options={{ title: t('settings:account.deleteScreenTitle') }} />
       <Stack.Screen name="church-application" options={{ title: t('settings:churchApplication.newTitle') }} />

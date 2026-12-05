@@ -864,7 +864,8 @@
       "description": "Những cách bạn có thể đăng nhập vào tài khoản này.",
       "provider": {
         "email": "Email và mật khẩu",
-        "google": "Google"
+        "google": "Google",
+        "apple": "Apple"
       },
       "connect": "Kết nối",
       "connected": "Đã kết nối",
@@ -874,7 +875,7 @@
       "disconnectBody": "Bạn sẽ không thể đăng nhập bằng {{provider}} nữa. Bạn có thể kết nối lại sau.",
       "disconnectFailed": "Không ngắt kết nối được. Vui lòng thử lại.",
       "lastMethod": "Đây là cách đăng nhập duy nhất của bạn nên không thể ngắt kết nối.",
-      "lastMethodHint": "Google là cách đăng nhập duy nhất của bạn. Hãy thêm mật khẩu để có thể đăng nhập bằng email, kể cả trên ứng dụng di động.",
+      "lastMethodHint": "{{provider}} là cách đăng nhập duy nhất của bạn. Hãy thêm mật khẩu để có thể đăng nhập bằng email.",
       "linked": "Đã kết nối {{provider}}.",
       "disconnected": "Đã ngắt kết nối {{provider}}."
     },
@@ -888,7 +889,8 @@
       "saved": "Đã lưu mật khẩu của bạn.",
       "codeSent": "Để xác nhận đó là bạn, chúng tôi đã gửi mã đến {{email}}. Hãy nhập mã bên dưới.",
       "code": "Mã",
-      "codeInvalid": "Mã không đúng hoặc đã hết hạn. Hãy kiểm tra email và thử lại."
+      "codeInvalid": "Mã không đúng hoặc đã hết hạn. Hãy kiểm tra email và thử lại.",
+      "addHintEmail": "Thêm mật khẩu để bạn cũng có thể đăng nhập bằng email."
     },
     "addPasswordPrompt": {
       "body": "Thêm mật khẩu để dùng được cả ứng dụng di động Service Center.",

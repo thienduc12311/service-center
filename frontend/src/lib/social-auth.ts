@@ -1,4 +1,5 @@
-import { SOCIAL_PROVIDERS, type SocialProvider } from '@service-center/shared';
+import type { Session } from '@supabase/supabase-js';
+import { SOCIAL_PROVIDERS, type AppleTokenInput, type SocialProvider } from '@service-center/shared';
 
 /**
  * Social sign-in on the web (docs/specs/social-login.md). Every provider
@@ -83,3 +84,24 @@ export const readAuthRedirectError = (href: string): AuthRedirectError | null =>
   }
   return null;
 };
+
+/**
+ * What to hand the API after an Apple round trip (sign in or connect), so
+ * deleting the account can revoke Apple's access (App Store Review Guideline
+ * 5.1.1(v)). Only Apple, and only when Supabase passed Apple's refresh token
+ * on; anything else saves nothing.
+ */
+export const appleTokenToSave = (
+  pending: Pick<PendingSocialAuth, 'provider'> | null,
+  session: Pick<Session, 'provider_refresh_token'> | null,
+): AppleTokenInput | null => {
+  if (pending?.provider !== 'apple') return null;
+  const token = session?.provider_refresh_token?.trim();
+  return token ? { refresh_token: token } : null;
+};
+
+const APPLE_RELAY_DOMAIN = '@privaterelay.appleid.com';
+
+/** An Apple "Hide My Email" address, which never matches an invitation. */
+export const isAppleRelayEmail = (email: string | null | undefined): boolean =>
+  Boolean(email && email.trim().toLowerCase().endsWith(APPLE_RELAY_DOMAIN));

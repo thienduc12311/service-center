@@ -16,8 +16,8 @@ const wasDismissed = (userId: string): boolean => {
 };
 
 /**
- * Shown to an account that only signs in with Google: the mobile app has no
- * Google button yet (phase 1), so it needs a password there. Dismissible per
+ * Shown to an account that only signs in with Google or Apple: mobile
+ * releases before social sign-in only take a password. Dismissible per
  * account and browser; Account settings → Sign-in methods keeps the option.
  * The form opens in place, so it also works on the no-church welcome page,
  * which cannot reach settings.

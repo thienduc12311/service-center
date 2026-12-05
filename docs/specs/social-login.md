@@ -5,7 +5,7 @@ Status: agreed 2026-12-05, in two phases. Setup, release and rollback: [`docs/op
 | Phase | What ships |
 |---|---|
 | **1** | **Google sign-in on the web app.** Mobile gets only a help line in its release 1.0.2 (which also brings main's forced-update check). |
-| **2** (1.0.3 or later) | Apple everywhere (web and mobile), Google on mobile, and Sign-in methods on mobile. The Apple groundwork is kept on branch `feature/social-login-apple`. |
+| **2** (mobile 1.0.3) | Apple everywhere (web and mobile), Google on mobile, and Sign-in methods on mobile. |
 
 Email-and-password sign-in stays on every app. The super-admin app (`admin`) stays password-only in both phases.
 
@@ -21,7 +21,7 @@ Non-goals: merging two existing accounts, removing a password from an account, a
 
 ### Web: buttons and callback
 
-- **"Continue with Google"** goes on the sign-in / sign-up page and on the invite page, above the email form, with an "or" divider. It follows Google's button guidelines. It is not offered on the reset-password page.
+- **"Continue with Google"** goes on the sign-in / sign-up page and on the invite page, below the email form after an "or" divider. It follows Google's button guidelines. It is not offered on the reset-password page.
 - Every redirect returns to **`/auth/callback`**. The web client keeps Supabase's implicit flow, because the email links that already go out (confirmation, reset) depend on it. What to do after the callback (sign in or connect, where to go next, which invitation) is kept in `sessionStorage` for the tab.
 - **A first sign-up with Google** creates an account and goes to the "no church" screen, exactly like an email sign-up. Owner approval still decides who joins a church.
 - **Name and photo** come from Google only when the account is created (`public.handle_new_user`). Connecting Google later never overwrites the profile.
@@ -39,7 +39,7 @@ Non-goals: merging two existing accounts, removing a password from an account, a
 
 ### Invitations
 
-The invite page offers "Continue with Google" above "set a password". The Google email **must match** the invite email:
+The invite page offers "Continue with Google" below "set a password". The Google email **must match** the invite email:
 
 - **Match**: after the round trip, the page is signed in as the invited email, so the existing "signed in as the invitee → join" button joins with `POST /invitations/:token/accept {}`. The backend links the confirmed login from its own session, as it does today.
 - **Mismatch**: the page explains and offers to use a different Google account, or to ask the church admin to change the email on the invite and send it again. The backend answers `409 invitation_email_mismatch` when a signed-in caller, with no password, tries to accept an invite for another email. Released clients never send that request (they only post without a password when already signed in as the invitee), so their answers don't change.
@@ -74,10 +74,11 @@ Web social sign-in can be switched on in prod once the web part passes QA. Each 
 
 ## Phase 2 (later, 1.0.3 or later)
 
-Picks up `feature/social-login-apple`, which already has Apple token storage and revocation on account deletion (App Store Review Guideline 5.1.1(v)), the `[auth.external.apple]` config and the Apple settings. To be added:
+Picked up from `feature/social-login-apple`: Apple token storage and revocation on account deletion (App Store Review Guideline 5.1.1(v)), the `[auth.external.apple]` config and the Apple settings. `POST /api/v1/me/apple-token` takes the native authorization code (iOS) or the session's provider refresh token (web flow); it is best effort, and a server without the Apple key answers `stored: false`. Phase 2 adds:
 
 - **Apple on every platform**: the native sheet on iOS (`expo-apple-authentication` → `signInWithIdToken`), Apple's web flow on web and Android. Offering Google on iOS requires offering Apple (App Store Review Guideline 4.8). Apple first on iOS, Google first elsewhere.
-- **Google on mobile** through the in-app browser with PKCE via `servicecenter://auth-callback`. Connecting providers on mobile also uses the in-app browser.
+- **Google on mobile** through the in-app browser with PKCE via `servicecenter://auth-callback`. The PKCE exchange uses a separate, non-persisting Supabase client; the app's main client stays on the implicit flow, because password-reset emails sent from mobile open the web app, which can't exchange a PKCE code. Connecting providers on mobile also uses the in-app browser.
+- **One switch, Guideline 4.8.** `AUTH_SOCIAL_PROVIDERS` serves web and mobile. The iOS app shows Google only while Apple is also on, so prod's phase-1 value (`google`) shows no social buttons on iOS.
 - **Sign-in methods on mobile**, matching the web.
 - **Apple "Hide My Email"**: relay addresses are allowed and become the email the church sees. Register the sending domains with Apple's Private Email Relay. On an invite mismatch, suggest "Share My Email".
 - **Apple name**: saved from the first native sign-in, because Apple never sends it again.

@@ -85,7 +85,9 @@
     "invitation_sign_in_required": "Hãy đăng nhập bằng tài khoản của email này, rồi mở lại lời mời này để tham gia.",
     "person_email_locked": "Email của người này là email họ đã dùng để nhận lời mời, nên không thể thay đổi ở đây.",
     "person_is_owner": "Người này là chủ sở hữu. Hãy đổi vai trò của họ trước khi xóa.",
-    "invitation_email_mismatch": "Bạn đang đăng nhập bằng một email khác với email nhận lời mời này. Hãy đăng nhập bằng email được mời, hoặc nhờ hội thánh gửi lời mời đến email bạn đang dùng."
+    "invitation_email_mismatch": "Bạn đang đăng nhập bằng một email khác với email nhận lời mời này. Hãy đăng nhập bằng email được mời, hoặc nhờ hội thánh gửi lời mời đến email bạn đang dùng.",
+    "apple_identity_required": "Hãy đăng nhập bằng Apple trước.",
+    "apple_token_invalid": "Apple không chấp nhận lần đăng nhập này. Hãy thử đăng nhập bằng Apple lại."
   },
   "validation": {
     "required": "Trường này là bắt buộc.",

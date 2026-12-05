@@ -5,6 +5,8 @@ import {
   readPendingSocialAuth,
   rememberPendingSocialAuth,
   safeReturnPath,
+  appleTokenToSave,
+  isAppleRelayEmail,
 } from './social-auth';
 import { accountHasPassword, isSocialOnlyAccount } from './account-password';
 
@@ -70,5 +72,28 @@ describe('accountHasPassword', () => {
     expect(isSocialOnlyAccount({ identities: [identity('google')], user_metadata: {} })).toBe(true);
     expect(isSocialOnlyAccount({ identities: [identity('google'), identity('email')], user_metadata: {} })).toBe(false);
     expect(isSocialOnlyAccount({ identities: [], user_metadata: {} })).toBe(false);
+  });
+});
+
+describe('appleTokenToSave', () => {
+  it('saves Apple\'s refresh token after an Apple round trip', () => {
+    expect(appleTokenToSave({ provider: 'apple' }, { provider_refresh_token: 'r-1' })).toEqual({ refresh_token: 'r-1' });
+  });
+
+  it('saves nothing for another provider, an unknown start or a missing token', () => {
+    expect(appleTokenToSave({ provider: 'google' }, { provider_refresh_token: 'r-1' })).toBeNull();
+    expect(appleTokenToSave(null, { provider_refresh_token: 'r-1' })).toBeNull();
+    expect(appleTokenToSave({ provider: 'apple' }, { provider_refresh_token: null })).toBeNull();
+    expect(appleTokenToSave({ provider: 'apple' }, { provider_refresh_token: '  ' })).toBeNull();
+    expect(appleTokenToSave({ provider: 'apple' }, null)).toBeNull();
+  });
+});
+
+describe('isAppleRelayEmail', () => {
+  it('spots Hide My Email addresses', () => {
+    expect(isAppleRelayEmail('abc123@privaterelay.appleid.com')).toBe(true);
+    expect(isAppleRelayEmail('ABC@PrivateRelay.AppleID.com')).toBe(true);
+    expect(isAppleRelayEmail('me@icloud.com')).toBe(false);
+    expect(isAppleRelayEmail(null)).toBe(false);
   });
 });
