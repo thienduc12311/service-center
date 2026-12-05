@@ -74,10 +74,14 @@ const verifyAccessToken = async (token: string): Promise<VerifiedSession> => {
  * sent but rejected still fails (401), so a stale session is never mistaken
  * for "signed out".
  */
-export const optionalSessionUserId = async (req: Request): Promise<string | null> => {
+export const optionalSessionUserId = async (req: Request): Promise<string | null> =>
+  (await optionalSession(req))?.userId ?? null;
+
+/** Like `optionalSessionUserId`, with the login's email. */
+export const optionalSession = async (req: Request): Promise<VerifiedSession | null> => {
   const token = bearer(req);
   if (!token) return null;
-  return (await verifyAccessToken(token)).userId;
+  return verifyAccessToken(token);
 };
 
 /** Verifies the Supabase JWT and attaches a user-scoped database client. */

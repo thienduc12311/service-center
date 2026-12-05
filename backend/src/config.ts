@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { APP_VERSION_PATTERN } from '@service-center/shared';
 import { parseTrustProxy } from './lib/trust-proxy.js';
 import { optionalSecret } from './lib/optional-secret.js';
+import { SOCIAL_PROVIDERS, type SocialProvider } from '@service-center/shared';
 
 /** Problems with optional settings: reported, never fatal (see optionalSecret). */
 const configWarnings: string[] = [];
@@ -126,6 +127,24 @@ const envSchema = z.object({
   NOTIFICATION_READ_RETENTION_DAYS: z.coerce.number().int().min(1).default(90),
   /** Unread notifications older than this many days are deleted by the scheduled worker. */
   NOTIFICATION_UNREAD_RETENTION_DAYS: z.coerce.number().int().min(1).default(180),
+  /**
+   * Social sign-in providers whose buttons the apps show (GET /auth-config):
+   * comma list; phase 1 knows only `google`. Empty (default): none. Turning one off
+   * only hides its buttons; the Supabase provider stays on so people who
+   * signed up with it can still sign in. See docs/operations/social-login-setup.md.
+   */
+  AUTH_SOCIAL_PROVIDERS: z
+    .string()
+    .default('')
+    .transform((value, ctx) => {
+      const names = [...new Set(value.split(',').map((name) => name.trim().toLowerCase()).filter(Boolean))];
+      const unknown = names.filter((name) => !SOCIAL_PROVIDERS.includes(name as SocialProvider));
+      if (unknown.length > 0) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `unknown provider(s): ${unknown.join(', ')}` });
+        return z.NEVER;
+      }
+      return names as SocialProvider[];
+    }),
   MAIL_FROM_ADDRESS: z.string().email().default('notifications@example.com'),
   MAIL_FROM_NAME: z.string().default('Service Center'),
 });

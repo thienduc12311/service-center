@@ -10,6 +10,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { Button, ErrorNotice, Notice, Segmented } from '../components/ui';
 import { Icon } from '../components/icons';
 import { AuthLayout, BrandMark } from '../components/AuthLayout';
+import { SocialSignIn } from '../components/auth/SocialSignIn';
 
 type Mode = 'sign-in' | 'sign-up';
 
@@ -140,6 +141,8 @@ export const LoginPage = () => {
             { value: 'sign-up', label: t('login.modes.signUp') },
           ]}
         />
+
+        <SocialSignIn returnTo={returnPathFrom(location.state) ?? '/'} />
 
         {mode === 'sign-up' && (
           <div>

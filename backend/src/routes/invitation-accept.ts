@@ -7,7 +7,7 @@ import { HttpError } from '../lib/errors.js';
 import { hashInviteToken } from '../services/invitations.js';
 import { findConfirmedUserIdByEmail, isEmailRegistered } from '../services/auth-users.js';
 import { personDisplayName } from '../model/people.js';
-import { optionalSessionUserId } from '../middleware/auth.js';
+import { optionalSession, optionalSessionUserId } from '../middleware/auth.js';
 import { config } from '../config.js';
 
 /**
@@ -166,6 +166,24 @@ invitationAcceptRouter.post(
         'Sign in with the account for this email, then open this invitation again to join.',
         'invitation_sign_in_required',
       );
+    }
+
+    // Social sign-in: someone came back from Google signed in with a
+    // different address than the invitation's. Joining needs the invited
+    // email (docs/specs/social-login.md), so say so instead of asking for a
+    // password. Released clients never post without a password unless they
+    // are signed in as the invitee, so their answers are unchanged; a session
+    // that cannot be verified here keeps the old answer too.
+    if (!existingUserId && !password) {
+      const session = await optionalSession(req).catch(() => null);
+      if (session && session.email?.trim().toLowerCase() !== invitation.email.trim().toLowerCase()) {
+        throw new HttpError(
+          409,
+          'You are signed in with a different email than the one this invitation was sent to. Sign in with the invited email, or ask the church to send the invitation to the email you use.',
+          'invitation_email_mismatch',
+          { invitation_email: invitation.email },
+        );
+      }
     }
 
     const userId = existingUserId ?? (await createUnconfirmedAccount(invitation, password));

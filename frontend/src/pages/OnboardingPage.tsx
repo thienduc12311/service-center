@@ -11,6 +11,7 @@ import { DeleteAccountDialog } from '../components/settings/AccountPrivacySettin
 import { ChurchApplicationPanel } from '../components/church/ChurchApplicationPanel';
 import { ChurchJoinPanel } from '../components/church/ChurchJoinPanel';
 import { DisabledChurchNotice } from '../components/church/DisabledChurchNotice';
+import { AddPasswordPrompt } from '../components/auth/AddPasswordPrompt';
 
 /**
  * Where a signed-in person without a church lands. Any of their churches that
@@ -41,6 +42,7 @@ export const OnboardingPage = () => {
 
   return (
     <AuthLayout width="md">
+      <AddPasswordPrompt className="mb-6" />
       {disabled.length > 0 && (
         <div className="mb-6 space-y-3">
           {disabled.map((organization) => (

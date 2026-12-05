@@ -44,3 +44,16 @@ export interface BlockedUser {
   avatar_url: string | null;
   blocked_at: string;
 }
+
+/**
+ * Sign-in providers besides email and password (docs/specs/social-login.md).
+ * Phase 1 is Google only; Apple joins in phase 2 by adding it here.
+ */
+export const SOCIAL_PROVIDERS = ['google'] as const;
+export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
+
+/** `GET /api/v1/auth-config`: public; read before anyone signs in. */
+export interface AuthConfig {
+  /** Providers whose buttons the apps show, in no particular order. Empty: email and password only. */
+  social_providers: SocialProvider[];
+}

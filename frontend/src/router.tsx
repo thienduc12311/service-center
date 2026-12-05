@@ -24,6 +24,7 @@ const lazyPage = (element: ReactNode) => (
 );
 
 const LoginPage = lazyNamed(() => import('./pages/LoginPage'), 'LoginPage');
+const AuthCallbackPage = lazyNamed(() => import('./pages/AuthCallbackPage'), 'AuthCallbackPage');
 const ForgotPasswordPage = lazyNamed(() => import('./pages/ForgotPasswordPage'), 'ForgotPasswordPage');
 const ResetPasswordPage = lazyNamed(() => import('./pages/ResetPasswordPage'), 'ResetPasswordPage');
 const AcceptInvitePage = lazyNamed(() => import('./pages/AcceptInvitePage'), 'AcceptInvitePage');
@@ -90,6 +91,8 @@ const RequirePeopleOwner = () => {
 
 export const router = createBrowserRouter([
   { path: '/login', element: lazyPage(<LoginPage />) },
+  // Social sign-in: every Google redirect (sign in or connect) returns here.
+  { path: '/auth/callback', element: lazyPage(<AuthCallbackPage />) },
   // Password reset: the email's link lands on /reset-password with a recovery session.
   { path: '/forgot-password', element: lazyPage(<ForgotPasswordPage />) },
   { path: '/reset-password', element: lazyPage(<ResetPasswordPage />) },

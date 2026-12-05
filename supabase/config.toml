@@ -27,7 +27,8 @@ file_size_limit = "50MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173", "servicecenter://auth-callback", "exp://127.0.0.1:8081"]
+# Social sign-in returns to /auth/callback (web) and /accept-invite; mobile uses the app scheme.
+additional_redirect_urls = ["http://localhost:5173", "http://localhost:5173/**", "servicecenter://auth-callback", "exp://127.0.0.1:8081"]
 # W7-JRN-D3: 15 minutes bounds what a signed-out token can still read where the
 # session check cannot run (Realtime). Hosted projects: set the same value in
 # Dashboard > Authentication > Sessions (JWT expiry). See docs/adr/0005-*.md.
@@ -37,6 +38,11 @@ enable_signup = true
 # SEC-005: the server enforces the same 8-character minimum the forms do.
 # Hosted projects: Dashboard > Authentication > Providers > Email.
 minimum_password_length = 8
+# Social sign-in: lets a signed-in person connect Google or Apple to their
+# account (supabase.auth.linkIdentity). Hosted projects: Dashboard >
+# Authentication > Sign In / Providers > "Allow manual linking".
+# See docs/operations/social-login-setup.md.
+enable_manual_linking = true
 
 # Super admins must sign in with two-factor (TOTP); see docs/plans/super-admin-dashboard.md.
 # The hosted project needs the same setting (Authentication -> Multi-Factor).
@@ -56,3 +62,13 @@ enabled = true
 # Authentication > Providers > Email > "Confirm email" must be on.
 enable_confirmations = true
 double_confirm_changes = true
+
+# Social sign-in, phase 1: Google (docs/specs/social-login.md). Off locally until you create
+# your own OAuth clients (docs/operations/social-login-setup.md): put the
+# values in supabase/.env, switch `enabled` on in your working copy only, and
+# restart. Hosted projects are configured in the dashboard instead.
+[auth.external.google]
+enabled = false
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false

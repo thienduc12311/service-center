@@ -12,7 +12,7 @@ import type {
 } from '../types/integrations.js';
 import type { CreateApiCredentialRequest, CreateWebhookEndpointInput, SetWebhookEnabledInput } from '../schemas/integrations.js';
 import type { LanguagePreferenceResponse, UpdateLanguagePreferenceInput } from '../schemas/language.js';
-import type { AccountDeletionPlan, AccountDeletionResult, BlockedUser, UserBlockRow } from '../types/account.js';
+import type { AccountDeletionPlan, AccountDeletionResult, AuthConfig, BlockedUser, UserBlockRow } from '../types/account.js';
 import type {
   AdminUserDetail,
   AdminUserDeletionResult,
@@ -655,6 +655,8 @@ export class ServiceCenterApi {
   }
 
   // ------------------------------------------------------------- account --
+  /** Public: which social sign-in buttons to show. */
+  authConfig = () => this.request<AuthConfig>('GET', '/api/v1/auth-config');
   me = () => this.request<CurrentUser>('GET', '/api/v1/me');
   updateMe = (body: Partial<Pick<ProfileRow, 'full_name' | 'phone' | 'avatar_url'>>) =>
     this.request<ProfileRow>('PATCH', '/api/v1/me', body);

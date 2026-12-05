@@ -14,6 +14,7 @@ import { StorageWarningBanner } from './church/StorageUsage';
 import { usePopupMenu } from '../hooks/usePopupMenu';
 import { AccountMenuButton } from './AccountMenuButton';
 import { NotificationBell } from './NotificationBell';
+import { AddPasswordPrompt } from './auth/AddPasswordPrompt';
 
 type NavLabelKey = Extract<TranslationKey<'common'>, `nav.${string}`>;
 type NavGroupKey = Extract<TranslationKey<'common'>, `nav.groups.${string}`>;
@@ -382,6 +383,7 @@ export const AppShell = () => {
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <PlatformAccessBanner />
           <StorageWarningBanner />
+          <AddPasswordPrompt className="mb-6" />
           <Outlet />
         </main>
 
