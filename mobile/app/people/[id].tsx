@@ -232,6 +232,23 @@ const PersonView = ({ personId, person, row, refreshing, onRefresh }: PersonView
     );
   };
 
+  // Frees the email for a new invitation (see DELETE /people/:id).
+  const deletePerson = useMutation({
+    mutationFn: () => api.deletePerson(personId),
+    onSuccess: async () => {
+      if (!isCurrentGeneration(generation)) return;
+      queryClient.removeQueries({ queryKey: queryKeys.person(queryScope, personId) });
+      await refreshRoster();
+      router.back();
+    },
+  });
+  const confirmDeletePerson = (): void => {
+    Alert.alert(t('person.delete.title', { name }), t('person.delete.message'), [
+      { text: t('common:actions.cancel'), style: 'cancel' },
+      { text: t('person.delete.submit'), style: 'destructive', onPress: () => deletePerson.mutate() },
+    ]);
+  };
+
   const [tagDraft, setTagDraft] = useState<string | null>(null);
   const saveTags = useMutation({
     mutationFn: (next: string[]) => api.replacePersonTags(personId, next),
@@ -478,13 +495,22 @@ const PersonView = ({ personId, person, row, refreshing, onRefresh }: PersonView
 
         {person && canManagePeople ? (
           <View style={styles.stack}>
-            <ErrorNotice error={lifecycle.error} />
+            <ErrorNotice error={lifecycle.error ?? deletePerson.error} />
             <Button
               title={archived ? t('common:actions.restore') : t('common:actions.archive')}
               variant={archived ? 'secondary' : 'danger'}
               loading={lifecycle.isPending}
               onPress={confirmLifecycle}
             />
+            {!isSelf ? (
+              <Button
+                title={t('person.delete.submit')}
+                icon="trash"
+                variant="danger"
+                loading={deletePerson.isPending}
+                onPress={confirmDeletePerson}
+              />
+            ) : null}
           </View>
         ) : null}
       </ScrollView>

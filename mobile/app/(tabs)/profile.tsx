@@ -274,6 +274,11 @@ export default function ProfileScreen() {
                   </Text>
                 </View>
               ) : null}
+              {organization && isAdmin(role) ? (
+                <Text style={styles.membership} selectable accessibilityHint={t('organization.churchIdHint')}>
+                  {t('organization.churchId')}: {organization.slug}
+                </Text>
+              ) : null}
             </View>
           </Card>
         </Reveal>

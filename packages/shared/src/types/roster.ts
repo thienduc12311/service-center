@@ -175,4 +175,6 @@ export interface PersonInvitationResult {
 export interface InvitationAcceptResult {
   email: string;
   linked_existing_account: boolean;
+  /** The church just joined, so the client can switch to it. */
+  organization_id: string;
 }

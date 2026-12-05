@@ -18,3 +18,25 @@ export const findConfirmedUserIdByEmail = async (email: string): Promise<string 
  */
 export const isEmailRegistered = async (email: string): Promise<boolean> =>
   Boolean(await unwrap(adminDb.rpc('auth_email_registered', { p_email: email })));
+
+/**
+ * Deletes a login that was never confirmed and is no longer in any church or
+ * on any roster — what an invitation leaves behind when the invitee never
+ * finished signing up. Best effort: a failure only means the next invitation
+ * asks them to reset the password instead.
+ */
+export const deleteAbandonedLogin = async (userId: string): Promise<void> => {
+  try {
+    const { data, error } = await adminDb.auth.admin.getUserById(userId);
+    if (error || !data.user || data.user.email_confirmed_at) return;
+    const [memberships, people] = await Promise.all([
+      unwrap(adminDb.from('organization_members').select('organization_id').eq('user_id', userId).limit(1)),
+      unwrap(adminDb.from('people').select('id').eq('profile_id', userId).limit(1)),
+    ]);
+    if ((memberships ?? []).length > 0 || (people ?? []).length > 0) return;
+    const { error: deleteError } = await adminDb.auth.admin.deleteUser(userId);
+    if (deleteError) console.error(`[auth-users] deleting an unconfirmed login failed (${deleteError.code ?? deleteError.status ?? 'unknown'})`);
+  } catch (err) {
+    console.error('[auth-users] deleting an unconfirmed login failed', err);
+  }
+};

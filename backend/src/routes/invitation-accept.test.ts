@@ -165,7 +165,7 @@ describe('POST /api/v1/invitations/:token/accept', () => {
     fixture.sessions = { 'existing-token': 'existing-user' };
     const res = await request(app).post('/api/v1/invitations/tok/accept').set('Authorization', 'Bearer existing-token').send({});
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ email: INVITATION.email, linked_existing_account: true });
+    expect(res.body).toEqual({ email: INVITATION.email, linked_existing_account: true, organization_id: INVITATION.organization_id });
     expect(fixture.lookups).toEqual([INVITATION.email]);
     expect(fixture.acceptCalls.map((call) => call.p_new_user_id)).toEqual(['existing-user']);
     expect(fixture.createUserCalls).toEqual([]);
@@ -202,7 +202,7 @@ describe('POST /api/v1/invitations/:token/accept', () => {
   it('creates a new account with its email unconfirmed and sends the confirmation email', async () => {
     const res = await request(app).post('/api/v1/invitations/tok/accept').send({ password: 'long-enough-pw' });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ email: INVITATION.email, linked_existing_account: false });
+    expect(res.body).toEqual({ email: INVITATION.email, linked_existing_account: false, organization_id: INVITATION.organization_id });
     expect(fixture.createUserCalls).toEqual([{ email: INVITATION.email, password: 'long-enough-pw', email_confirm: false }]);
     expect(fixture.resendCalls).toEqual([{ type: 'signup', email: INVITATION.email }]);
     expect(fixture.acceptCalls.map((call) => call.p_new_user_id)).toEqual(['new-user']);

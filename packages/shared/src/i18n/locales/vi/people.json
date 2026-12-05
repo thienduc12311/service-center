@@ -89,6 +89,12 @@
       "shareHint": "Hiện chưa cấu hình gửi email — hãy chia sẻ trực tiếp liên kết này:",
       "send": "Gửi lời mời",
       "resend": "Gửi lại lời mời"
+    },
+    "delete": {
+      "action": "Xóa",
+      "title": "Xóa {{name}}?",
+      "message": "Thao tác này xóa họ khỏi danh sách của hội thánh. Nếu họ có tài khoản đăng nhập, họ cũng mất quyền truy cập hội thánh này, và tài khoản chưa được xác nhận sẽ bị xóa. Sau đó bạn có thể thêm lại họ và gửi lời mời mới.",
+      "submit": "Xóa người này"
     }
   },
   "bulk": {

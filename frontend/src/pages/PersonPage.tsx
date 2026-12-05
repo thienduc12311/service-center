@@ -7,7 +7,7 @@ import { ORG_ROLES, type CreatePersonInput, type PersonDetail } from '@service-c
 import { api } from '../lib/api';
 import { usePerson, useInvalidateOrg } from '../hooks/queries';
 import { PersonPolicyPanel } from '../components/PersonPolicyPanel';
-import { Badge, Button, ChoiceSelect, CopyButton, ErrorNotice, PageHeader, Select, SkeletonList } from '../components/ui';
+import { Badge, Button, ChoiceSelect, CopyButton, ErrorNotice, PageHeader, Select, SkeletonList, useConfirmDialog } from '../components/ui';
 import { Icon, type IconName } from '../components/icons';
 import { RosterHistoryPanel } from '../components/people/RosterHistoryPanel';
 import { useAuth } from '../providers/AuthProvider';
@@ -189,7 +189,7 @@ export const PersonPage = () => {
     if (person.data) setInviteEmail(person.data.email ?? '');
   }, [person.data]);
 
-  const { canAnywhere, organizationId } = useAuth();
+  const { canAnywhere, organizationId, isAdmin, user } = useAuth();
   const canManage = canAnywhere('people.manage');
   const saveAvatar = async (avatarUrl: string | null) => {
     if (!personId) return;
@@ -215,9 +215,33 @@ export const PersonPage = () => {
     },
   });
 
+  // Frees the email for a new invitation (see DELETE /people/:id).
+  const remove = useMutation({
+    mutationFn: (id: string) => api.deletePerson(id),
+    onSuccess: async () => {
+      await invalidate();
+      navigate('/people', { replace: true });
+    },
+  });
+  const confirm = useConfirmDialog();
+
   if (!isNew && person.isLoading) return <SkeletonList rows={4} />;
 
   const hasLogin = Boolean(person.data?.profile_id);
+  const isSelf = hasLogin && person.data?.profile_id === user?.profile.id;
+  const personName = [person.data?.first_name, person.data?.last_name].filter(Boolean).join(' ') || t('person.editTitle');
+  const confirmRemove = () => {
+    void confirm.ask({
+      title: t('person.delete.title', { name: personName }),
+      message: t('person.delete.message'),
+      confirmLabel: t('person.delete.submit'),
+      tone: 'danger',
+      icon: 'trash',
+      onConfirm: () => {
+        if (personId) remove.mutate(personId);
+      },
+    });
+  };
 
   return (
     <div>
@@ -243,12 +267,17 @@ export const PersonPage = () => {
               >
                 {person.data?.archived_at ? t('common:actions.restore') : t('common:actions.archive')}
               </Button>
+              {isAdmin && !isSelf && (
+                <Button variant="danger" icon="trash" loading={remove.isPending} onClick={confirmRemove}>
+                  {t('person.delete.action')}
+                </Button>
+              )}
             </div>
           )
         }
       />
       <div className="mb-4 empty:hidden">
-        <ErrorNotice error={archive.error} />
+        <ErrorNotice error={archive.error ?? remove.error} />
       </div>
 
       <div className={`grid grid-cols-1 gap-6 ${isNew ? 'max-w-3xl' : 'lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start'}`}>
@@ -494,6 +523,7 @@ export const PersonPage = () => {
           <RosterHistoryPanel personId={personId} />
         </div>
       )}
+      {confirm.dialog}
     </div>
   );
 };

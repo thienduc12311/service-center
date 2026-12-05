@@ -564,6 +564,13 @@ const OrganizationSettings = ({
         <Button variant="ghost" icon={creating ? undefined : 'plus'} onClick={() => setCreating((value) => !value)}>
           {creating ? t('common:actions.cancel') : t('churchApplication.newTitle')}
         </Button>
+        {canEdit && organization?.slug && (
+          <div className="flex basis-full flex-wrap items-center gap-2 text-sm" title={t('organization.churchIdHint')}>
+            <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">{t('organization.churchId')}</span>
+            <code className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">{organization.slug}</code>
+            <CopyButton value={organization.slug} />
+          </div>
+        )}
       </div>
 
       {editingProfile && organization && (

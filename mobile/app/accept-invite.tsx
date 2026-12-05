@@ -5,9 +5,13 @@ import { useTranslation } from 'react-i18next';
 import {
   ApiError,
   externalLinkTokenSchema,
+  ServiceCenterApi,
+  type InvitationAcceptResult,
   type InvitationPreview,
 } from '@service-center/shared';
 import { api } from '../src/lib/api';
+import { env } from '../src/lib/env';
+import { holdPendingInvite, takePendingInvite } from '../src/lib/pending-invite';
 import { supabase } from '../src/lib/supabase';
 import { useAuth } from '../src/providers/AuthProvider';
 import { Button, Card, ErrorNotice, Field, Loading, Screen, ScreenHeader } from '../src/components/ui';
@@ -16,10 +20,12 @@ import type { Theme } from '../src/lib/theme';
 import { useThemedStyles } from '../src/lib/useTheme';
 import { useRecipientLanguage } from '../src/i18n';
 import { localizeAuthError } from './(auth)/login';
+import { outcomeAfterPreviewError, outcomeForExistingLogin, stageAfterPreview } from '../src/lib/invite-flow';
 
 type Stage =
   | 'loading'
   | 'already-signed-in'
+  | 'signed-in-as-other'
   | 'preview'
   | 'invalid'
   | 'expired'
@@ -27,6 +33,15 @@ type Stage =
   | 'existing-account'
   | 'join'
   | 'confirm-email';
+
+/**
+ * Accepts as a login that has just signed in. The shared client only gets the
+ * new token after the account reloads, which also remounts this screen, so
+ * the fresh token is passed directly instead.
+ */
+const acceptAs = (accessToken: string, token: string): Promise<InvitationAcceptResult> =>
+  new ServiceCenterApi({ baseUrl: env.apiUrl, getRequestContext: () => ({ accessToken, organizationId: null }) })
+    .acceptInvitation(token, {});
 
 type FailedStage = Extract<Stage, 'invalid' | 'expired' | 'already-used'>;
 
@@ -43,7 +58,7 @@ const STAGE_MESSAGE_KEY = {
  */
 export default function AcceptInviteScreen() {
   const { t } = useTranslation(['auth', 'common']);
-  const { session } = useAuth();
+  const { session, refreshUser, switchOrganization, signOut } = useAuth();
   const router = useRouter();
   const styles = useThemedStyles(makeStyles);
   const params = useLocalSearchParams<{ token?: string | string[] }>();
@@ -74,18 +89,15 @@ export default function AcceptInviteScreen() {
         const result = await api.previewInvitation(token);
         if (!active) return;
         setPreview(result);
-        if (session) {
-          // Signed in as the invited address: join from this session (SEC-002).
-          const signedInAsInvitee = session.user.email?.toLowerCase() === result.email.toLowerCase();
-          setStage(signedInAsInvitee ? 'join' : 'already-signed-in');
-          return;
-        }
-        setStage('preview');
+        // Signed in as the invited address: join from this session (SEC-002).
+        setStage(stageAfterPreview(session?.user.email, result.email, Boolean(session)));
       } catch (err) {
         if (!active) return;
-        if (err instanceof ApiError && err.code === 'invitation_expired') setStage('expired');
-        else if (err instanceof ApiError && err.code === 'invitation_used') setStage('already-used');
-        else setStage('invalid');
+        const outcome = outcomeAfterPreviewError(Boolean(session), err instanceof ApiError ? err.code : undefined);
+        // Re-run when the session lands right after accepting: nothing is left
+        // to do here, so go on into the app instead of a dead end.
+        if (outcome === 'go-to-app') router.replace('/(tabs)');
+        else setStage(outcome);
       }
     };
 
@@ -93,7 +105,7 @@ export default function AcceptInviteScreen() {
     return () => {
       active = false;
     };
-  }, [session, token]);
+  }, [session, token, router]);
 
   const submit = async (): Promise<void> => {
     if (!token) return;
@@ -112,15 +124,74 @@ export default function AcceptInviteScreen() {
         return;
       }
       if (signInError) throw signInError;
-      // No manual navigation — the root layout redirects to (tabs) once the
-      // new session lands, same as a normal sign-in on the login screen.
+      // This is a public route, so the root layout does not leave it on its
+      // own once the session lands.
+      router.replace('/(tabs)');
     } catch (err) {
       // The address already has a login: it joins from its own session.
-      if (err instanceof ApiError && err.code === 'invitation_sign_in_required') {
-        setStage('existing-account');
+      // They may have typed that login's password, so try it first.
+      if (err instanceof ApiError && err.code === 'invitation_sign_in_required' && preview) {
+        await signInExisting(preview.email);
         return;
       }
       setError(localizeAuthError(err, 'signIn'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** Load the church just joined into the account and open it. */
+  const enterChurch = async (organizationId: string): Promise<void> => {
+    await refreshUser();
+    await switchOrganization(organizationId).catch((switchError: unknown) => {
+      console.warn('[invite] could not open the church just joined', switchError);
+    });
+    router.replace('/(tabs)');
+  };
+
+  /** Signs in the login the address already has, then joins with it. */
+  const signInExisting = async (email: string): Promise<void> => {
+    if (!token) return;
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    const outcome = outcomeForExistingLogin(signInError?.code);
+    if (outcome === 'confirm-email') {
+      setStage('confirm-email');
+      return;
+    }
+    if (outcome === 'ask-password' || !data.session) {
+      // Only an error on the second try: the first was their new-account password.
+      if (stage === 'existing-account') setError(localizeAuthError(signInError, 'signIn'));
+      setPassword('');
+      setStage('existing-account');
+      return;
+    }
+    const result = await acceptAs(data.session.access_token, token);
+    await enterChurch(result.organization_id);
+  };
+
+  const submitExisting = async (): Promise<void> => {
+    if (!preview) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await signInExisting(preview.email);
+    } catch (err) {
+      setError(localizeAuthError(err, 'signIn'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const signOutToContinue = async (): Promise<void> => {
+    setBusy(true);
+    setError(null);
+    try {
+      // The root layout reopens the invite once the account is signed out.
+      if (token) holdPendingInvite(token);
+      await signOut();
+    } catch (err) {
+      takePendingInvite();
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -131,8 +202,9 @@ export default function AcceptInviteScreen() {
     setBusy(true);
     setError(null);
     try {
-      await api.acceptInvitation(token, {});
-      router.replace('/(tabs)');
+      const result = await api.acceptInvitation(token, {});
+      // Open the church just joined, not the one they were already in.
+      await enterChurch(result.organization_id);
     } catch (err) {
       setError(err);
     } finally {
@@ -164,6 +236,11 @@ export default function AcceptInviteScreen() {
             <Reveal index={1}>
               <Card>
                 <Text style={styles.body}>{t(STAGE_MESSAGE_KEY[stage])}</Text>
+                {session ? (
+                  <Button title={t('invite.goToApp')} onPress={() => router.replace('/(tabs)')} />
+                ) : (
+                  <Button title={t('invite.goToSignIn')} onPress={() => router.replace('/(auth)/login')} />
+                )}
               </Card>
             </Reveal>
           ) : null}
@@ -177,11 +254,36 @@ export default function AcceptInviteScreen() {
             </Reveal>
           ) : null}
 
-          {stage === 'existing-account' ? (
+          {stage === 'existing-account' && preview ? (
             <Reveal index={1}>
               <Card>
-                <Text style={styles.body}>{t('invite.existingAccount')}</Text>
-                <Button title={t('invite.goToSignIn')} onPress={() => router.replace('/(auth)/login')} />
+                <Text style={styles.body}>
+                  {t('invite.existingAccountSignIn', { email: preview.email, organization: preview.organization_name })}
+                </Text>
+                <Field
+                  label={t('invite.password')}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="••••••••"
+                  secureTextEntry
+                  autoComplete="current-password"
+                />
+                <ErrorNotice error={error} />
+                <Button title={t('invite.signInToJoin')} onPress={() => void submitExisting()} loading={busy} disabled={!password} />
+                <Button variant="secondary" title={t('invite.goToSignIn')} onPress={() => router.replace('/(auth)/login')} />
+              </Card>
+            </Reveal>
+          ) : null}
+
+          {stage === 'signed-in-as-other' && preview ? (
+            <Reveal index={1}>
+              <Card>
+                <Text style={styles.body}>
+                  {t('invite.signedInAsOther', { current: session?.user.email ?? '', email: preview.email })}
+                </Text>
+                <ErrorNotice error={error} />
+                <Button title={t('invite.signOutAndContinue')} onPress={() => void signOutToContinue()} loading={busy} />
+                <Button variant="secondary" title={t('invite.goToApp')} onPress={() => router.replace('/(tabs)')} />
               </Card>
             </Reveal>
           ) : null}

@@ -30,6 +30,7 @@ import { requireAdmin, requireCapability } from '../middleware/organization.js';
 import { raw, unwrap, unwrapDeleted, unwrapOne } from '../lib/supabase.js';
 import { HttpError, fromPostgrestError } from '../lib/errors.js';
 import { issuePersonInvitation } from '../services/person-invitations.js';
+import { deleteAbandonedLogin } from '../services/auth-users.js';
 import {
   PERSON_COLUMNS,
   PUBLIC_PROFILE_COLUMNS,
@@ -260,16 +261,42 @@ peopleRouter.patch('/:personId', requireCapability('people.manage'), validateBod
 });
 
 /**
- * Removes only the roster record — has no effect on an existing login or
- * membership. A Person with staffing history cannot be deleted; archive them.
+ * Deletes the roster record. A Person with a login also leaves the church
+ * (owners only, since only owners manage memberships), and a login that was
+ * never confirmed and belongs to no other church is deleted with it, so a new
+ * invitation creates a fresh account. A Person with staffing history cannot be
+ * deleted; archive them.
  */
 peopleRouter.delete('/:personId', requireAdmin, async (req, res) => {
-  const { data, error } = await req.db.from('people').delete().eq('id', param(req, 'personId')).eq('organization_id', req.orgId).select('id');
+  const personId = param(req, 'personId');
+  const person = await unwrap(
+    req.db.from('people').select('id, profile_id').eq('id', personId).eq('organization_id', req.orgId).maybeSingle(),
+  );
+  if (!person) throw HttpError.notFound('Person not found');
+  const userId = person.profile_id;
+
+  if (userId) {
+    if (userId === req.auth.userId) throw HttpError.badRequest('You cannot delete yourself');
+    if (req.orgRole !== 'owner') throw HttpError.forbidden('Only owners can delete a person who has a login');
+    const membership = await unwrap(
+      req.db.from('organization_members').select('role').eq('organization_id', req.orgId).eq('user_id', userId).maybeSingle(),
+    );
+    if (membership?.role === 'owner') {
+      throw new HttpError(409, 'Change this person’s role from owner before deleting them', 'person_is_owner');
+    }
+  }
+
+  const { data, error } = await req.db.from('people').delete().eq('id', personId).eq('organization_id', req.orgId).select('id');
   if (error?.code === '23503') {
     throw new HttpError(409, 'This person has service history. Archive them instead.', 'person_has_history');
   }
   if (error) throw fromPostgrestError(error);
   if (!data || data.length === 0) throw HttpError.notFound('Person not found');
+
+  if (userId) {
+    await unwrap(req.db.from('organization_members').delete().eq('organization_id', req.orgId).eq('user_id', userId));
+    await deleteAbandonedLogin(userId);
+  }
   res.status(204).end();
 });
 
