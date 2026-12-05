@@ -496,15 +496,17 @@ export interface SegmentedProps<T extends string> {
   onChange: (value: T) => void;
   label: string;
   className?: string;
+  /** Stretch to the container width, splitting it evenly and centering each label. */
+  fullWidth?: boolean;
 }
 
 /** Pill-style switch for a small set of mutually exclusive filters. */
-export function Segmented<T extends string>({ items, value, onChange, label, className = '' }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ items, value, onChange, label, className = '', fullWidth = false }: SegmentedProps<T>) {
   return (
     <div
       role="radiogroup"
       aria-label={label}
-      className={`inline-flex rounded-xl bg-slate-100/90 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-900/80 dark:ring-white/[0.08] ${className}`}
+      className={`${fullWidth ? 'flex w-full' : 'inline-flex'} rounded-xl bg-slate-100/90 p-1 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-900/80 dark:ring-white/[0.08] ${className}`}
     >
       {items.map((item) => {
         const active = item.value === value;
@@ -515,7 +517,7 @@ export function Segmented<T extends string>({ items, value, onChange, label, cla
             role="radio"
             aria-checked={active}
             onClick={() => onChange(item.value)}
-            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition-all duration-150
+            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg ${fullWidth ? 'flex-1 justify-center' : ''} px-3 py-1.5 text-[13px] font-medium transition-all duration-150
               focus-visible:outline-2 focus-visible:outline-brand-500 ${
                 active
                   ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-900/[0.06] dark:bg-slate-800 dark:text-white dark:ring-white/[0.08]'

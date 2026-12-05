@@ -14,6 +14,7 @@ import {
   SegmentedControl,
   type SegmentOption,
 } from '../../src/components/ui';
+import { BrandMark } from '../../src/components/BrandMark';
 import { Reveal } from '../../src/components/motion';
 import type { Theme } from '../../src/lib/theme';
 import { useThemedStyles } from '../../src/lib/useTheme';
@@ -139,9 +140,8 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
           <Reveal>
             <View style={styles.masthead}>
-              <View style={styles.brandMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                {/* A fixed-size logo glyph; the heading below carries the name at any text size. */}
-                <Text style={styles.brandLetters} maxFontSizeMultiplier={1}>SC</Text>
+              <View style={styles.brandMark}>
+                <BrandMark size={64} />
               </View>
               <Text accessibilityRole="header" style={styles.title}>{t('common:app.name')}</Text>
               <Text style={styles.subtitle}>{t('brand.tagline')}</Text>
@@ -263,17 +263,7 @@ const makeStyles = (theme: Theme) =>
       gap: theme.space.xxl,
     },
     masthead: { alignItems: 'center', gap: theme.space.xs, paddingTop: theme.space.lg },
-    brandMark: {
-      width: 64, height: 64, borderRadius: theme.radius.lg + 4,
-      backgroundColor: theme.color.brand, alignItems: 'center', justifyContent: 'center',
-      marginBottom: theme.space.md,
-      shadowColor: theme.color.brand,
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: theme.scheme === 'dark' ? 0 : 0.25,
-      shadowRadius: 14,
-      elevation: theme.scheme === 'dark' ? 0 : 4,
-    },
-    brandLetters: { ...theme.type.title, fontSize: 22, fontWeight: '700', color: theme.color.onBrand },
+    brandMark: { marginBottom: theme.space.md },
     title: { ...theme.type.display, color: theme.color.ink, textAlign: 'center' },
     subtitle: { ...theme.type.body, color: theme.color.inkMuted, textAlign: 'center' },
     notice: {

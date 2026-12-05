@@ -6,6 +6,7 @@ import { aboutDetails } from '../src/lib/about';
 import { env } from '../src/lib/env';
 import { useAuth } from '../src/providers/AuthProvider';
 import { Button, Card, IconWell, Screen, SectionHeader, screenPadding } from '../src/components/ui';
+import { BrandMark } from '../src/components/BrandMark';
 import type { IconName } from '../src/components/icons';
 import type { Theme } from '../src/lib/theme';
 import { useTheme, useThemedStyles } from '../src/lib/useTheme';
@@ -54,8 +55,8 @@ export default function AboutScreen() {
     <Screen>
       <ScrollView contentContainerStyle={[screenPadding(theme), styles.gap]}>
         <View style={styles.hero}>
-          <View style={styles.brandMark} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.brandLetters} maxFontSizeMultiplier={1}>SC</Text>
+          <View style={styles.brandMark}>
+            <BrandMark size={64} />
           </View>
           <Text accessibilityRole="header" style={styles.appName}>{t('common:app.name')}</Text>
           <Text style={styles.hint}>
@@ -124,16 +125,7 @@ const makeStyles = (theme: Theme) =>
     gap: { gap: theme.space.lg },
     section: { gap: theme.space.sm },
     hero: { alignItems: 'center', gap: theme.space.xs, paddingVertical: theme.space.lg },
-    brandMark: {
-      width: 64,
-      height: 64,
-      borderRadius: theme.radius.lg + 4,
-      backgroundColor: theme.color.brand,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: theme.space.sm,
-    },
-    brandLetters: { ...theme.type.title, fontSize: 22, fontWeight: '700', color: theme.color.onBrand },
+    brandMark: { marginBottom: theme.space.sm },
     appName: { ...theme.type.title, color: theme.color.ink },
     infoHeading: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
     heading: { ...theme.type.heading, color: theme.color.ink, flex: 1 },

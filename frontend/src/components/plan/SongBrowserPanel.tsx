@@ -257,7 +257,7 @@ export const SongBrowserPanel = ({ plan, insertPoint, onInsertPointChange, onAdd
         label={t('songBrowser.tabsLabel')}
         value={tab}
         onChange={setTab}
-        className="w-full [&>button]:flex-1 [&>button]:justify-center"
+        fullWidth
         items={SONG_BROWSER_TABS.map((value) => ({ value, label: t(`songBrowser.tabs.${value}`) }))}
       />
       {tab === 'suggested' && !searching && (

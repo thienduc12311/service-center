@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface AuthLayoutProps {
@@ -21,28 +21,47 @@ export interface BrandMarkProps {
   size?: 'sm' | 'md' | 'lg';
 }
 
-const MARK_SIZES: Record<NonNullable<BrandMarkProps['size']>, { box: string; glyph: string }> = {
-  sm: { box: 'size-9 rounded-xl', glyph: 'size-5' },
-  md: { box: 'size-11 rounded-xl', glyph: 'size-6' },
-  lg: { box: 'size-14 rounded-2xl', glyph: 'size-7' },
+const MARK_SIZES: Record<NonNullable<BrandMarkProps['size']>, string> = {
+  sm: 'size-9 rounded-[22%]',
+  md: 'size-11 rounded-[22%]',
+  lg: 'size-14 rounded-[22%]',
 };
 
-/** Luminous geometric emblem used across the app shell and standalone pages. */
+/** The app icon (same artwork as `public/favicon.svg` and the PWA icons). */
 export const BrandMark = ({ size = 'md' }: BrandMarkProps) => {
-  const { box, glyph } = MARK_SIZES[size];
+  const id = useId();
+  const bg = `${id}-bg`;
+  const gold = `${id}-gold`;
   return (
-    <span
+    <svg
       aria-hidden="true"
-      className={`relative grid shrink-0 place-items-center overflow-hidden bg-gradient-to-br from-brand-500 via-brand-600 to-violet-700 text-white
-        shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_8px_20px_-4px_rgb(79_70_229/0.45)] ring-1 ring-inset ring-white/20 ${box}`}
+      viewBox="0 0 1024 1024"
+      className={`shrink-0 shadow-[0_8px_20px_-4px_rgb(79_70_229/0.45)] ${MARK_SIZES[size]}`}
     >
-      <svg viewBox="0 0 24 24" className={glyph} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M5 16.5C5 12.4 8.1 9 12 9s7 3.4 7 7.5" />
-        <path d="M8.5 16.5c0-2 1.6-3.7 3.5-3.7s3.5 1.7 3.5 3.7" opacity="0.7" />
-        <path d="M12 4.5v2" />
-        <path d="M4.5 19h15" />
-      </svg>
-    </span>
+      <defs>
+        <linearGradient id={bg} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6366f1" />
+          <stop offset="1" stopColor="#5b21b6" />
+        </linearGradient>
+        <linearGradient id={gold} x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0" stopColor="#f59e0b" />
+          <stop offset="1" stopColor="#fbbf24" />
+        </linearGradient>
+      </defs>
+      <rect width="1024" height="1024" rx="228" fill={`url(#${bg})`} />
+      <g transform="translate(0 22)">
+        <rect x="272" y="196" width="480" height="636" rx="64" fill="#ffffff" />
+        <rect x="404" y="148" width="216" height="104" rx="36" fill="#c7d2fe" />
+        <circle cx="380" cy="372" r="46" fill={`url(#${gold})`} />
+        <path d="M356 372 l18 18 l32 -36" fill="none" stroke="#fff" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="456" y="352" width="232" height="40" rx="20" fill="#c7d2fe" />
+        <circle cx="380" cy="512" r="46" fill={`url(#${gold})`} />
+        <path d="M356 512 l18 18 l32 -36" fill="none" stroke="#fff" strokeWidth="18" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="456" y="492" width="180" height="40" rx="20" fill="#c7d2fe" />
+        <circle cx="380" cy="652" r="46" fill="none" stroke="#c7d2fe" strokeWidth="14" />
+        <rect x="456" y="632" width="232" height="40" rx="20" fill="#e0e7ff" />
+      </g>
+    </svg>
   );
 };
 

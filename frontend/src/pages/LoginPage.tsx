@@ -125,7 +125,7 @@ export const LoginPage = () => {
           label={t('common:app.name')}
           value={mode}
           onChange={switchMode}
-          className="grid w-full grid-cols-2"
+          fullWidth
           items={[
             { value: 'sign-in', label: t('login.modes.signIn') },
             { value: 'sign-up', label: t('login.modes.signUp') },
