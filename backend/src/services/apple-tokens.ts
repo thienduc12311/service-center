@@ -49,6 +49,7 @@ interface AppleCallResult {
   body: Record<string, unknown>;
 }
 
+/** Throws only for a network failure or timeout (the caller decides whether that matters). */
 const callApple = async (path: '/auth/token' | '/auth/revoke', form: Record<string, string>): Promise<AppleCallResult> => {
   const response = await fetch(`${APPLE_ISSUER}${path}`, {
     method: 'POST',
@@ -66,17 +67,45 @@ const callApple = async (path: '/auth/token' | '/auth/revoke', form: Record<stri
   return { ok: response.ok, status: response.status, body };
 };
 
-const hasAppleIdentity = async (userId: string): Promise<boolean> => {
+/** The Apple user ids (`sub`) of the login's Apple identities; empty without one. */
+const appleSubjects = async (userId: string): Promise<Set<string>> => {
   const { data, error } = await adminDb.auth.admin.getUserById(userId);
   if (error || !data.user) throw new HttpError(502, 'Could not check your account; try again');
-  return (data.user.identities ?? []).some((identity) => identity.provider === 'apple');
+  const subjects = new Set<string>();
+  for (const identity of data.user.identities ?? []) {
+    if (identity.provider !== 'apple') continue;
+    const sub = identity.identity_data?.sub;
+    subjects.add(typeof sub === 'string' && sub ? sub : identity.id);
+  }
+  return subjects;
+};
+
+/**
+ * The `sub` of the id_token Apple returned from its own token endpoint (read
+ * over TLS straight from Apple, so its signature needs no second check), or
+ * null when Apple sent none.
+ */
+const idTokenSubject = (body: Record<string, unknown>): string | null => {
+  const idToken = body.id_token;
+  if (typeof idToken !== 'string') return null;
+  try {
+    const payload = JSON.parse(Buffer.from(idToken.split('.')[1] ?? '', 'base64url').toString('utf8')) as { sub?: unknown };
+    return typeof payload.sub === 'string' && payload.sub ? payload.sub : null;
+  } catch {
+    return null;
+  }
 };
 
 const appleRejected = (): HttpError =>
   new HttpError(422, 'Apple did not accept that sign-in. Try signing in with Apple again.', 'apple_token_invalid');
 
-/** A refresh token for the input, checked with Apple, and who it was issued to. */
-const refreshTokenFor = async (input: AppleTokenInput): Promise<{ token: string; clientId: string }> => {
+/**
+ * A refresh token for the input, checked with Apple, who it was issued to,
+ * and which Apple user it belongs to (when Apple said).
+ */
+const refreshTokenFor = async (
+  input: AppleTokenInput,
+): Promise<{ token: string; clientId: string; subject: string | null }> => {
   if ('authorization_code' in input) {
     const clientId = config.APPLE_BUNDLE_ID;
     const result = await callApple('/auth/token', {
@@ -90,7 +119,7 @@ const refreshTokenFor = async (input: AppleTokenInput): Promise<{ token: string;
       if (result.status >= 500) throw HttpError.upstreamUnavailable();
       throw appleRejected();
     }
-    return { token, clientId };
+    return { token, clientId, subject: idTokenSubject(result.body) };
   }
 
   // A refresh token is checked by using it once: Apple answers 400 invalid_grant
@@ -106,7 +135,7 @@ const refreshTokenFor = async (input: AppleTokenInput): Promise<{ token: string;
     if (result.status >= 500) throw HttpError.upstreamUnavailable();
     throw appleRejected();
   }
-  return { token: input.refresh_token, clientId };
+  return { token: input.refresh_token, clientId, subject: idTokenSubject(result.body) };
 };
 
 /**
@@ -116,10 +145,22 @@ const refreshTokenFor = async (input: AppleTokenInput): Promise<{ token: string;
  */
 export const saveAppleToken = async (userId: string, input: AppleTokenInput): Promise<{ stored: boolean }> => {
   if (!appleRevocationAvailable()) return { stored: false };
-  if (!(await hasAppleIdentity(userId))) {
+  const subjects = await appleSubjects(userId);
+  if (subjects.size === 0) {
     throw new HttpError(409, 'Sign in with Apple first.', 'apple_identity_required');
   }
-  const { token, clientId } = await refreshTokenFor(input);
+  let checked: Awaited<ReturnType<typeof refreshTokenFor>>;
+  try {
+    checked = await refreshTokenFor(input);
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    // Apple unreachable or timed out, or our key is unusable: not the client's fault.
+    console.error('[apple] checking the token failed', err instanceof Error ? err.message : 'unknown error');
+    throw HttpError.upstreamUnavailable();
+  }
+  const { token, clientId, subject } = checked;
+  // Someone else's token must not be filed (and later revoked) under this login.
+  if (subject && !subjects.has(subject)) throw appleRejected();
   await unwrap(
     raw(adminDb)
       .from(TABLE)
@@ -131,33 +172,49 @@ export const saveAppleToken = async (userId: string, input: AppleTokenInput): Pr
   return { stored: true };
 };
 
+/** A login's stored Apple token, read before the login (and so the row) is deleted. */
+export interface StoredAppleToken {
+  clientId: string;
+  sealedToken: string;
+}
+
 /**
- * Revokes the login's stored Apple token, if any, and forgets it. Best effort:
- * deleting an account must never fail because Apple is slow or the key was
- * rotated, so problems are logged, not thrown.
+ * Reads the login's stored Apple token, if any, so it can be revoked once the
+ * login is gone (the row goes with it). Never throws: account deletion must
+ * not fail over Apple.
  */
-export const revokeAppleToken = async (userId: string): Promise<void> => {
+export const takeStoredAppleToken = async (userId: string): Promise<StoredAppleToken | null> => {
   try {
     const row = (await unwrap(
       raw(adminDb).from(TABLE).select('client_id, sealed_token').eq('user_id', userId).maybeSingle(),
     )) as { client_id: string; sealed_token: string } | null;
-    if (!row) return;
-    const token = openSecret(row.sealed_token);
+    return row ? { clientId: row.client_id, sealedToken: row.sealed_token } : null;
+  } catch (err) {
+    console.error('[apple] reading the stored token failed', err instanceof Error ? err.message : 'unknown error');
+    return null;
+  }
+};
+
+/**
+ * Revokes a token read with takeStoredAppleToken, after the login was deleted,
+ * so a failed deletion still has its token to revoke on retry. Best effort:
+ * problems are logged, never thrown.
+ */
+export const revokeStoredAppleToken = async (stored: StoredAppleToken | null): Promise<void> => {
+  if (!stored) return;
+  try {
+    const token = openSecret(stored.sealedToken);
     if (!token || !appleRevocationAvailable()) {
       console.error('[apple] cannot revoke a stored token: the key is missing or was rotated');
       return;
     }
     const result = await callApple('/auth/revoke', {
-      client_id: row.client_id,
-      client_secret: appleClientSecret(row.client_id),
+      client_id: stored.clientId,
+      client_secret: appleClientSecret(stored.clientId),
       token,
       token_type_hint: 'refresh_token',
     });
-    if (!result.ok) {
-      console.error(`[apple] revoking the token failed (${result.status})`);
-      return;
-    }
-    await unwrap(raw(adminDb).from(TABLE).delete().eq('user_id', userId));
+    if (!result.ok) console.error(`[apple] revoking the token failed (${result.status})`);
   } catch (err) {
     console.error('[apple] revoking the token failed', err instanceof Error ? err.message : 'unknown error');
   }

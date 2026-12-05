@@ -61,8 +61,12 @@ vi.mock('../lib/supabase.js', async (importOriginal) => {
 
 // Sign in with Apple revocation has its own tests (apple-tokens.test.ts); here only its place in the order.
 vi.mock('./apple-tokens.js', () => ({
-  revokeAppleToken: async (userId: string) => {
-    fixture.calls.push(`revokeApple:${userId}`);
+  takeStoredAppleToken: async (userId: string) => {
+    fixture.calls.push(`takeApple:${userId}`);
+    return { clientId: 'c', sealedToken: `sealed:${userId}` };
+  },
+  revokeStoredAppleToken: async (stored: { sealedToken: string } | null) => {
+    fixture.calls.push(`revokeApple:${stored?.sealedToken ?? 'none'}`);
   },
 }));
 
@@ -119,15 +123,16 @@ describe('deleteAccount', () => {
     expect(fixture.calls).toEqual([]);
   });
 
-  it('prepares, removes own pictures, revokes Apple access, then deletes the login', async () => {
+  it('prepares, removes own pictures, deletes the login, then revokes Apple access', async () => {
     fixture.avatars = [{ name: 'a.jpg' }, { name: 'b.png' }];
     const result = await deleteAccount({ db: callerDb([]), userId: 'user-1' });
     expect(result).toEqual({ deleted_organization_ids: ['solo-org'] });
     expect(fixture.calls).toEqual([
       'rpc:prepare_account_deletion:user-1',
       'list:avatars/users/user-1',
-      'revokeApple:user-1',
+      'takeApple:user-1',
       'deleteUser:user-1',
+      'revokeApple:sealed:user-1',
     ]);
     expect(fixture.removed).toEqual([['users/user-1/a.jpg', 'users/user-1/b.png']]);
   });

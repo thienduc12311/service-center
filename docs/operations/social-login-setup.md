@@ -39,7 +39,7 @@ You need the Apple Developer account that publishes the iOS app.
 3. **Keys → +**: name "Service Center Sign in with Apple", turn on **Sign in with Apple**, configure it with the primary App ID, register, and **download the `.p8` key**. Apple lets you download it only once. Note the **Key ID** and your **Team ID** (top right of the portal).
 4. Generate the client secret JWT Supabase asks for. It expires after at most 6 months, so **put a calendar reminder 5 months out** to make a new one. Supabase's Apple provider page links a generator. Inputs: Team ID, Key ID, Services ID, `.p8` contents.
 5. Supabase dashboard → **Authentication → Sign In / Providers → Apple** → enable.
-   - **Client IDs**: the Services ID **and** the bundle ID, comma separated: `com.servicecenter.signin.prod,com.servicecenter.app`. Native iOS sign-in tokens are issued to the bundle ID.
+   - **Client IDs**: the Services ID **and** the bundle ID, comma separated: `com.servicecenter.signin.prod,com.servicecenter.app`. Native iOS sign-in tokens are issued to the bundle ID. **Keep the Services ID first**: Supabase uses the first one for the web flow, and the API checks web tokens as the Services ID, so the other order makes every web token save fail with `apple_token_invalid`.
    - **Secret key**: the JWT from step 4.
    - Local: `SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` in `supabase/.env`, and `enabled = true` under `[auth.external.apple]` in your working copy only.
 6. Backend env, needed to revoke Apple's access when an account is deleted:

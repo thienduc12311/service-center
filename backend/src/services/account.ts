@@ -1,7 +1,7 @@
 import type { AccountDeletionPlan, AccountDeletionResult, BlockedUser, UserBlockRow } from '@service-center/shared';
 import { adminDb, raw, unwrap, unwrapDeleted, unwrapOne, type Db } from '../lib/supabase.js';
 import { HttpError } from '../lib/errors.js';
-import { revokeAppleToken } from './apple-tokens.js';
+import { revokeStoredAppleToken, takeStoredAppleToken } from './apple-tokens.js';
 import {
   mapAccountDeletionPlan,
   mapBlockedUser,
@@ -61,14 +61,16 @@ export const deleteAccount = async (caller: AccountCaller): Promise<AccountDelet
   )) as string[] | null;
 
   await removeOwnAvatars(caller.userId);
-  // Sign in with Apple (5.1.1(v)): best effort, never blocks the deletion.
-  await revokeAppleToken(caller.userId);
+  // Sign in with Apple (5.1.1(v)): read now, revoked once the login is gone.
+  const appleToken = await takeStoredAppleToken(caller.userId);
 
   const { error } = await adminDb.auth.admin.deleteUser(caller.userId);
   if (error) {
     console.error(`[account] deleting the login failed (${error.status ?? 'no status'})`);
     throw new HttpError(502, 'Could not delete your account; try again');
   }
+  // Best effort, never fails the deletion.
+  await revokeStoredAppleToken(appleToken);
   return { deleted_organization_ids: deleted ?? [] };
 };
 

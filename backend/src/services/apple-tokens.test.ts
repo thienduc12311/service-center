@@ -35,7 +35,7 @@ const fixture = vi.hoisted(() => {
   process.env.APPLE_BUNDLE_ID = 'com.servicecenter.app';
   return {
     publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }) as string,
-    identities: [] as { provider: string }[],
+    identities: [] as { provider: string; id?: string; identity_data?: Record<string, unknown> }[],
     rows: new Map<string, StoredRow>(),
     appleCalls: [] as AppleCall[],
     /** Status and body Apple answers, per path. */
@@ -69,15 +69,18 @@ vi.mock('../lib/supabase.js', async (importOriginal) => {
   return { ...actual, adminDb: { from, auth: { admin: { getUserById } } } };
 });
 
-const { appleClientSecret, revokeAppleToken, saveAppleToken } = await import('./apple-tokens.js');
+const { appleClientSecret, revokeStoredAppleToken, saveAppleToken, takeStoredAppleToken } = await import('./apple-tokens.js');
+
+/** An unsigned id_token carrying `sub`, as Apple's token endpoint returns it. */
+const idToken = (sub: string) => `h.${Buffer.from(JSON.stringify({ sub })).toString('base64url')}.s`;
 const { openSecret } = await import('../lib/secret-box.js');
 
 beforeEach(() => {
-  fixture.identities = [{ provider: 'apple' }];
+  fixture.identities = [{ provider: 'apple', id: 'apple-sub-1', identity_data: { sub: 'apple-sub-1' } }];
   fixture.rows.clear();
   fixture.appleCalls = [];
   fixture.appleAnswers = {
-    '/auth/token': { status: 200, body: { refresh_token: 'apple-refresh-1', access_token: 'a', id_token: 'i' } },
+    '/auth/token': { status: 200, body: { refresh_token: 'apple-refresh-1', access_token: 'a', id_token: idToken('apple-sub-1') } },
     '/auth/revoke': { status: 200, body: {} },
   };
   vi.stubGlobal('fetch', async (url: string, init: { body: string }) => {
@@ -165,27 +168,47 @@ describe('saveAppleToken', () => {
     expect(fixture.rows.size).toBe(0);
   });
 
+  it("refuses a token Apple issued for another Apple user", async () => {
+    fixture.appleAnswers['/auth/token'] = { status: 200, body: { access_token: 'a', id_token: idToken('someone-else') } };
+    await expect(saveAppleToken('user-1', { refresh_token: 'stolen' })).rejects.toMatchObject({
+      status: 422,
+      code: 'apple_token_invalid',
+    });
+    expect(fixture.rows.size).toBe(0);
+  });
+
+  it('answers 503 when Apple cannot be reached', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed');
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(saveAppleToken('user-1', { refresh_token: 't' })).rejects.toMatchObject({ status: 503 });
+    errors.mockRestore();
+  });
+
   it('answers 503 rather than blaming the client when Apple is down', async () => {
     fixture.appleAnswers['/auth/token'] = { status: 503, body: {} };
     await expect(saveAppleToken('user-1', { refresh_token: 't' })).rejects.toMatchObject({ status: 503 });
   });
 });
 
-describe('revokeAppleToken', () => {
-  it('revokes the stored token with the client it was issued to, then forgets it', async () => {
+describe('takeStoredAppleToken and revokeStoredAppleToken', () => {
+  it('revokes the stored token with the client it was issued to', async () => {
     await saveAppleToken('user-1', { authorization_code: 'code-1' });
     fixture.appleCalls = [];
-    await revokeAppleToken('user-1');
+    const stored = await takeStoredAppleToken('user-1');
+    expect(stored?.clientId).toBe('com.servicecenter.app');
+    await revokeStoredAppleToken(stored);
     expect(fixture.appleCalls).toHaveLength(1);
     expect(fixture.appleCalls[0]).toMatchObject({
       path: '/auth/revoke',
       form: { client_id: 'com.servicecenter.app', token: 'apple-refresh-1', token_type_hint: 'refresh_token' },
     });
-    expect(fixture.rows.has('user-1')).toBe(false);
   });
 
   it('does nothing for a login that never signed in with Apple', async () => {
-    await revokeAppleToken('user-2');
+    expect(await takeStoredAppleToken('user-2')).toBeNull();
+    await revokeStoredAppleToken(null);
     expect(fixture.appleCalls).toEqual([]);
   });
 
@@ -193,15 +216,16 @@ describe('revokeAppleToken', () => {
     await saveAppleToken('user-1', { authorization_code: 'code-1' });
     fixture.appleAnswers['/auth/revoke'] = { status: 500, body: {} };
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await expect(revokeAppleToken('user-1')).resolves.toBeUndefined();
+    await expect(revokeStoredAppleToken(await takeStoredAppleToken('user-1'))).resolves.toBeUndefined();
     expect(errors).toHaveBeenCalled();
     errors.mockRestore();
   });
 
   it('never throws when the stored token cannot be opened (key rotated)', async () => {
-    fixture.rows.set('user-1', { user_id: 'user-1', client_id: 'com.servicecenter.app', sealed_token: 'v1.garbage.x.y' });
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await expect(revokeAppleToken('user-1')).resolves.toBeUndefined();
+    await expect(
+      revokeStoredAppleToken({ clientId: 'com.servicecenter.app', sealedToken: 'v1.garbage.x.y' }),
+    ).resolves.toBeUndefined();
     expect(fixture.appleCalls).toEqual([]);
     errors.mockRestore();
   });
