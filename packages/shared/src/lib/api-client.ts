@@ -260,6 +260,7 @@ import type { RealtimeResourceTopicsInput } from '../schemas/realtime.js';
 import type { CreatePersonInput, UpdatePersonInput } from '../schemas/people.js';
 import type {
   IdentityReconciliation,
+  InvitationAcceptResult,
   PersonDeliveryReadiness,
   GlobalSearchResults,
   PersonRosterEvent,
@@ -851,7 +852,7 @@ export class ServiceCenterApi {
   previewInvitation = (token: string) =>
     this.request<InvitationPreview>('GET', `/api/v1/invitations/${token}`);
   acceptInvitation = (token: string, body: { password?: string }) =>
-    this.request<{ email: string; linked_existing_account: boolean }>(
+    this.request<InvitationAcceptResult>(
       'POST',
       `/api/v1/invitations/${token}/accept`,
       body,

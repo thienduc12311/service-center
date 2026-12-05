@@ -548,13 +548,6 @@ const OrganizationSettings = ({
             {[organization?.denomination, organization?.city, organization?.country].filter(Boolean).join(' · ') ||
               t('organization.emptyDescription')}
           </p>
-          {canEdit && organization?.slug && (
-            <div className="mt-2 flex items-center gap-2 text-sm" title={t('organization.churchIdHint')}>
-              <span className="text-slate-500 dark:text-slate-400">{t('organization.churchId')}</span>
-              <code className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">{organization.slug}</code>
-              <CopyButton value={organization.slug} />
-            </div>
-          )}
         </div>
         {canEdit && organization && (
           <label className="button inline-flex h-9 cursor-pointer items-center gap-2 bg-white px-3.5 text-sm font-medium text-slate-700 shadow-sm shadow-slate-900/5 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700 dark:hover:bg-slate-800">
@@ -571,6 +564,13 @@ const OrganizationSettings = ({
         <Button variant="ghost" icon={creating ? undefined : 'plus'} onClick={() => setCreating((value) => !value)}>
           {creating ? t('common:actions.cancel') : t('churchApplication.newTitle')}
         </Button>
+        {canEdit && organization?.slug && (
+          <div className="flex basis-full flex-wrap items-center gap-2 text-sm" title={t('organization.churchIdHint')}>
+            <span className="whitespace-nowrap text-slate-500 dark:text-slate-400">{t('organization.churchId')}</span>
+            <code className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-200">{organization.slug}</code>
+            <CopyButton value={organization.slug} />
+          </div>
+        )}
       </div>
 
       {editingProfile && organization && (

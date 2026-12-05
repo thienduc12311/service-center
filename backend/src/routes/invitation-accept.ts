@@ -195,7 +195,11 @@ invitationAcceptRouter.post(
       throw HttpError.conflict('This invitation is no longer valid — it may have just been used or expired');
     }
 
-    const result: InvitationAcceptResult = { email: invitation.email, linked_existing_account: existingUserId !== null };
+    const result: InvitationAcceptResult = {
+      email: invitation.email,
+      linked_existing_account: existingUserId !== null,
+      organization_id: invitation.organization_id,
+    };
     res.json(result);
   },
 );

@@ -16,6 +16,7 @@ import { AppearanceProvider, useAppearance } from '../src/providers/AppearancePr
 import { Button, ErrorNotice, Loading, Screen } from '../src/components/ui';
 import { OfflineLibrary } from '../src/components/rehearsal/OfflineLibrary';
 import { loadStoredOrganizationId } from '../src/lib/organization-storage';
+import { takePendingInvite } from '../src/lib/pending-invite';
 import { useOfflinePackCleanup } from '../src/lib/useOfflinePack';
 import { useScheduleWidgetSync } from '../src/lib/useScheduleWidgetSync';
 import { fonts } from '../src/lib/theme';
@@ -132,7 +133,10 @@ const RootNavigator = () => {
       String(segments[0]),
     );
 
-    if (!session && !inAuthGroup && !inPublicRoute) router.replace('/(auth)/login');
+    // Signed out from the invite screen to accept it as another login.
+    const pendingInvite = session ? null : takePendingInvite();
+    if (pendingInvite) router.replace({ pathname: '/accept-invite', params: { token: pendingInvite } });
+    else if (!session && !inAuthGroup && !inPublicRoute) router.replace('/(auth)/login');
     else if (session && inAuthGroup) router.replace('/(tabs)');
   }, [session, loading, segments, router]);
 
