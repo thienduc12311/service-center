@@ -53,7 +53,9 @@
       "country": "Country",
       "denomination": "Denomination",
       "memberCount": "Congregation size"
-    }
+    },
+    "churchId": "Church ID",
+    "churchIdHint": "People can use this ID to ask to join your church."
   },
   "capabilities": {
     "plans": {

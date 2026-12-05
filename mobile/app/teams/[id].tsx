@@ -59,7 +59,7 @@ const NO_POSITION = 'none';
 export default function TeamScreen() {
   const params = useLocalSearchParams<{ id?: string }>();
   const { t, i18n } = useTranslation(['teams', 'people', 'common']);
-  const { queryScope, canEditRoster, role, generation, isCurrentGeneration } = useAuth();
+  const { queryScope, can, canEditRoster, role, generation, isCurrentGeneration } = useAuth();
   const owner = canOpenPeopleDetails(role);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -88,6 +88,14 @@ export default function TeamScreen() {
   const remove = useMutation({
     mutationFn: (member: TeamMember) => api.removeTeamMember(team?.id ?? '', member.membership_id),
     onSuccess: () => refresh(),
+  });
+
+  const deleteTeam = useMutation({
+    mutationFn: (id: string) => api.deleteTeam(id),
+    onSuccess: async () => {
+      await refresh();
+      router.back();
+    },
   });
 
   if (!teamId.success) {
@@ -137,6 +145,15 @@ export default function TeamScreen() {
     ]);
   };
 
+  // Same rule as the website's Teams page.
+  const deletable = can('teams.manage', { serviceTypeId: team.service_type_id });
+  const confirmDeleteTeam = (): void => {
+    Alert.alert(t('teamsPage.delete.title', { team: team.name }), t('teamsPage.delete.description'), [
+      { text: t('common:actions.cancel'), style: 'cancel' },
+      { text: t('teamsPage.delete.submit'), style: 'destructive', onPress: () => deleteTeam.mutate(team.id) },
+    ]);
+  };
+
   const searchable = needsListSearch(team.members.length);
   const shownCount = sections.reduce((total, section) => total + section.data.length, 0);
 
@@ -175,6 +192,20 @@ export default function TeamScreen() {
               {team.members.length > 0 && shownCount === 0 ? <Text style={styles.muted}>{t('people:mobileDirectory.noMatch')}</Text> : null}
             </View>
           </View>
+        }
+        ListFooterComponent={
+          deletable ? (
+            <View style={styles.footer}>
+              <ErrorNotice error={deleteTeam.error} />
+              <Button
+                title={t('teamsPage.delete.submit')}
+                icon="trash"
+                variant="danger"
+                loading={deleteTeam.isPending}
+                onPress={confirmDeleteTeam}
+              />
+            </View>
+          ) : null
         }
         renderSectionHeader={({ section }) => (
           <Text style={styles.groupTitle}>{t('mobileTeams.positionGroup', { position: section.title, count: section.data.length })}</Text>
@@ -397,6 +428,7 @@ const makeStyles = (theme: Theme) =>
   StyleSheet.create({
     flex: { flex: 1 },
     stack: { gap: theme.space.lg, marginBottom: theme.space.sm },
+    footer: { gap: theme.space.sm, marginTop: theme.space.xl },
     section: { gap: theme.space.sm },
     hero: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
     heroTile: {

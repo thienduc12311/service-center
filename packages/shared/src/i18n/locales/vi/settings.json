@@ -53,7 +53,9 @@
       "country": "Quốc gia",
       "denomination": "Hệ phái",
       "memberCount": "Số tín hữu"
-    }
+    },
+    "churchId": "Mã hội thánh",
+    "churchIdHint": "Mọi người có thể dùng mã này để xin tham gia hội thánh của bạn."
   },
   "capabilities": {
     "plans": {

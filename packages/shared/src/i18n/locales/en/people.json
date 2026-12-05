@@ -91,6 +91,12 @@
       "shareHint": "No email delivery is configured yet — share this link directly:",
       "send": "Send invite",
       "resend": "Resend invite"
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete {{name}}?",
+      "message": "This removes them from the church roster. If they have a login, they also lose access to this church, and a login they never confirmed is deleted. You can then add them again and send a new invitation.",
+      "submit": "Delete person"
     }
   },
   "bulk": {

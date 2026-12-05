@@ -43,7 +43,7 @@ const STAGE_MESSAGE_KEY = {
  */
 export default function AcceptInviteScreen() {
   const { t } = useTranslation(['auth', 'common']);
-  const { session } = useAuth();
+  const { session, refreshUser } = useAuth();
   const router = useRouter();
   const styles = useThemedStyles(makeStyles);
   const params = useLocalSearchParams<{ token?: string | string[] }>();
@@ -83,6 +83,13 @@ export default function AcceptInviteScreen() {
         setStage('preview');
       } catch (err) {
         if (!active) return;
+        // Signed in and the link is spent: almost always this person just
+        // accepted it (the session landing re-runs this check). Nothing is
+        // left to do here, so go on into the app instead of a dead end.
+        if (session && err instanceof ApiError && err.code === 'invitation_used') {
+          router.replace('/(tabs)');
+          return;
+        }
         if (err instanceof ApiError && err.code === 'invitation_expired') setStage('expired');
         else if (err instanceof ApiError && err.code === 'invitation_used') setStage('already-used');
         else setStage('invalid');
@@ -93,7 +100,7 @@ export default function AcceptInviteScreen() {
     return () => {
       active = false;
     };
-  }, [session, token]);
+  }, [session, token, router]);
 
   const submit = async (): Promise<void> => {
     if (!token) return;
@@ -112,8 +119,9 @@ export default function AcceptInviteScreen() {
         return;
       }
       if (signInError) throw signInError;
-      // No manual navigation — the root layout redirects to (tabs) once the
-      // new session lands, same as a normal sign-in on the login screen.
+      // This is a public route, so the root layout does not leave it on its
+      // own once the session lands.
+      router.replace('/(tabs)');
     } catch (err) {
       // The address already has a login: it joins from its own session.
       if (err instanceof ApiError && err.code === 'invitation_sign_in_required') {
@@ -132,6 +140,8 @@ export default function AcceptInviteScreen() {
     setError(null);
     try {
       await api.acceptInvitation(token, {});
+      // Load the new church into the account before showing the app.
+      await refreshUser();
       router.replace('/(tabs)');
     } catch (err) {
       setError(err);
@@ -164,6 +174,11 @@ export default function AcceptInviteScreen() {
             <Reveal index={1}>
               <Card>
                 <Text style={styles.body}>{t(STAGE_MESSAGE_KEY[stage])}</Text>
+                {session ? (
+                  <Button title={t('invite.goToApp')} onPress={() => router.replace('/(tabs)')} />
+                ) : (
+                  <Button title={t('invite.goToSignIn')} onPress={() => router.replace('/(auth)/login')} />
+                )}
               </Card>
             </Reveal>
           ) : null}
