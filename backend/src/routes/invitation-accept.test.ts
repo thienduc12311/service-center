@@ -38,6 +38,8 @@ interface Fixture {
   createUserCalls: CreateUserCall[];
   /** Access token -> user id the fake Auth server accepts. */
   sessions: Record<string, string>;
+  /** User id -> login email the fake Auth server reports (default whoever@example.test). */
+  sessionEmails: Record<string, string>;
   resendError: AuthErrorFake | null;
   resendCalls: ResendCall[];
   acceptCalls: AcceptCall[];
@@ -60,6 +62,7 @@ const fixture = vi.hoisted((): Fixture => {
     createUserError: null,
     createUserCalls: [],
     sessions: {},
+    sessionEmails: {},
     resendError: null,
     resendCalls: [],
     acceptCalls: [],
@@ -124,7 +127,8 @@ vi.mock('../lib/supabase.js', async (importOriginal) => {
   const getUser = (token: string) => {
     const id = fixture.sessions[token];
     if (!id) return Promise.resolve({ data: { user: null }, error: { name: 'AuthApiError', status: 401, message: 'bad jwt' } });
-    return Promise.resolve({ data: { user: { id, email: 'whoever@example.test', banned_until: null } }, error: null });
+    const email = fixture.sessionEmails[id] ?? 'whoever@example.test';
+    return Promise.resolve({ data: { user: { id, email, banned_until: null } }, error: null });
   };
   const resend = (input: ResendCall) => {
     fixture.resendCalls.push({ type: input.type, email: input.email });
@@ -150,6 +154,7 @@ beforeEach(() => {
   fixture.createUserError = null;
   fixture.createUserCalls = [];
   fixture.sessions = {};
+  fixture.sessionEmails = {};
   fixture.resendError = null;
   fixture.resendCalls = [];
   fixture.acceptCalls = [];
@@ -231,6 +236,48 @@ describe('POST /api/v1/invitations/:token/accept', () => {
     expect(fixture.acceptCalls).toEqual([]);
     expect(fixture.resendCalls).toEqual([]);
   });
+  // Social sign-in (docs/specs/social-login.md): back from Google with another address.
+  describe('signed in with a different email than the invitation', () => {
+    it('answers invitation_email_mismatch instead of asking for a password', async () => {
+      fixture.sessions = { 'gmail-token': 'gmail-user' };
+      fixture.sessionEmails = { 'gmail-user': 'someone.else@gmail.test' };
+      const res = await request(app).post('/api/v1/invitations/tok/accept').set('Authorization', 'Bearer gmail-token').send({});
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('invitation_email_mismatch');
+      expect(res.body.details).toEqual({ invitation_email: INVITATION.email });
+      expect(fixture.acceptCalls).toEqual([]);
+      expect(fixture.createUserCalls).toEqual([]);
+    });
+
+    it('compares the addresses without regard to case', async () => {
+      fixture.sessions = { 'tok-a': 'unconfirmed-user' };
+      fixture.sessionEmails = { 'unconfirmed-user': 'INVITEE@Example.test' };
+      const res = await request(app).post('/api/v1/invitations/tok/accept').set('Authorization', 'Bearer tok-a').send({});
+      // Same address but no confirmed login holds it: the old answer stands.
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('password_required');
+    });
+  });
+
+  // Released clients must get exactly the answers they got before social sign-in.
+  describe('request shapes released clients send', () => {
+    it('signed in as someone else and choosing a password still creates the invited account', async () => {
+      fixture.sessions = { 'inviter-token': 'inviter' };
+      const res = await request(app)
+        .post('/api/v1/invitations/tok/accept')
+        .set('Authorization', 'Bearer inviter-token')
+        .send({ password: 'long-enough-pw' });
+      expect(res.status).toBe(200);
+      expect(fixture.createUserCalls).toEqual([{ email: INVITATION.email, password: 'long-enough-pw', email_confirm: false }]);
+    });
+
+    it('a stale session without a password still gets password_required, not 401', async () => {
+      const res = await request(app).post('/api/v1/invitations/tok/accept').set('Authorization', 'Bearer expired').send({});
+      expect(res.status).toBe(422);
+      expect(res.body.code).toBe('password_required');
+    });
+  });
+
   describe('concurrent accepts of one invitation (W10-SEC-D4)', () => {
     // Auth's answer to the loser of the race: the unique email index, no code.
     const raceError: AuthErrorFake = { message: 'duplicate key value violates unique constraint', code: '' };

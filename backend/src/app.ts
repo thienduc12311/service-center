@@ -23,6 +23,7 @@ import { peopleRouter } from './routes/people.js';
 import { rosterRouter, searchRouter } from './routes/roster.js';
 import { invitationAcceptRouter } from './routes/invitation-accept.js';
 import { appVersionRouter } from './routes/app-version.js';
+import { authConfigRouter } from './routes/auth-config.js';
 import { assignmentRespondRouter } from './routes/assignment-respond.js';
 import { calendarFeedRouter } from './routes/calendar-feed.js';
 import { serviceTypesRouter } from './routes/service-types.js';
@@ -144,6 +145,9 @@ export const createApp = (): Express => {
   );
   // After logging and rate limiting, so rejected bodies are still logged and throttled.
   app.use(rejectUnsupportedText);
+
+  // Public: read before anyone signs in.
+  app.use('/api/v1/auth-config', authConfigRouter);
 
   // /me and /organizations work before an organization is chosen; every other
   // route resolves and authorises one first.

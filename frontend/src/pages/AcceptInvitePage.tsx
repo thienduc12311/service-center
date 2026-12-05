@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ApiError, MIN_PASSWORD_LENGTH, newPasswordError, type InvitationPreview } from '@service-center/shared';
 import { api } from '../lib/api';
@@ -10,6 +10,8 @@ import { Icon } from '../components/icons';
 import { AuthLayout, BrandMark } from '../components/AuthLayout';
 import { LocaleSwitcher, useRecipientLanguage } from '../i18n';
 import { localizeAuthError } from './LoginPage';
+import { SocialSignIn } from '../components/auth/SocialSignIn';
+import type { SocialInviteState } from './AuthCallbackPage';
 
 type Stage =
   | 'loading'
@@ -38,8 +40,11 @@ const STAGE_MESSAGE_KEY = {
  */
 export const AcceptInvitePage = () => {
   const { t } = useTranslation(['auth', 'common']);
-  const { session, refreshUser } = useAuth();
+  const { session, refreshUser, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Back from "Continue with Google" on this page (see AuthCallbackPage).
+  const cameFromSocial = (location.state as Partial<SocialInviteState> | null)?.socialInvite === true;
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
 
@@ -137,6 +142,15 @@ export const AcceptInvitePage = () => {
   /** Already signed in as the invited email (e.g. after a join request): just join, no password. */
   const signedInAsInvitee =
     Boolean(session?.user.email && preview) && session?.user.email?.toLowerCase() === preview?.email.toLowerCase();
+  /** Came back from Google with another address: joining needs the invited email. */
+  const socialMismatch = Boolean(session && preview && cameFromSocial && !signedInAsInvitee);
+  const invitePath = `/accept-invite?token=${encodeURIComponent(token ?? '')}`;
+
+  const useDifferentAccount = async () => {
+    setError(null);
+    await signOut();
+    navigate(invitePath, { replace: true, state: null });
+  };
 
   const joinSignedIn = async () => {
     if (!token) return;
@@ -260,7 +274,26 @@ export const AcceptInvitePage = () => {
         </div>
       )}
 
-      {stage === 'preview' && preview && !signedInAsInvitee && (
+      {stage === 'preview' && preview && socialMismatch && (
+        <div className="card space-y-4 p-6 text-sm text-slate-600 shadow-xl shadow-slate-900/5 sm:p-8 dark:text-slate-300 dark:shadow-none">
+          <div className="flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-600/15 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/25">
+              <Icon name="alert" className="size-4" />
+            </span>
+            <div className="space-y-2">
+              <h2 className="font-semibold text-slate-900 dark:text-white">{t('invite.mismatchTitle', { email: preview.email })}</h2>
+              <p>{t('invite.mismatchBody', { current: session?.user.email ?? '', email: preview.email })}</p>
+              <p>{t('invite.mismatchAdmin')}</p>
+            </div>
+          </div>
+          <ErrorNotice error={error} />
+          <Button size="lg" className="w-full" onClick={() => void useDifferentAccount()}>
+            {t('invite.useDifferentAccount')}
+          </Button>
+        </div>
+      )}
+
+      {stage === 'preview' && preview && !signedInAsInvitee && !socialMismatch && (
         <form onSubmit={submitAccept} className="card space-y-5 p-6 shadow-xl shadow-slate-900/5 sm:p-8 dark:shadow-none">
           <div className="surface-inset flex items-start gap-3 p-4">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-200">
@@ -280,6 +313,8 @@ export const AcceptInvitePage = () => {
               />
             </p>
           </div>
+          {/* A signed-in visitor keeps the password form only, as before. */}
+          {!session && <SocialSignIn returnTo={invitePath} inviteToken={token ?? undefined} />}
           <div>
             <label className="label" htmlFor="password">
               {t('invite.password')}

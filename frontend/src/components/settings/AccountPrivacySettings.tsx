@@ -8,6 +8,7 @@ import { keys } from '../../hooks/queries';
 import { useAuth } from '../../providers/AuthProvider';
 import { useFormatters } from '../../i18n';
 import { Avatar, Button, ErrorNotice, Modal, Notice, Spinner } from '../ui';
+import { SignInMethodsSettings } from './SignInMethodsSettings';
 
 interface BlockedRowProps {
   person: BlockedUser;
@@ -219,9 +220,10 @@ const DeleteAccount = () => {
   );
 };
 
-/** Settings → Account & privacy: blocked people and account deletion. */
+/** Settings → Account & privacy: sign-in methods, blocked people and account deletion. */
 export const AccountPrivacySettings = () => (
   <div className="space-y-6">
+    <SignInMethodsSettings />
     <BlockedPeople />
     <DeleteAccount />
   </div>

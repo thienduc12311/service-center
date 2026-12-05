@@ -858,7 +858,42 @@
     "deleteAlertTitle": "Xoá tài khoản của bạn?",
     "deleteAlertMessage": "Tài khoản và dữ liệu cá nhân của bạn sẽ bị xoá vĩnh viễn. Không thể hoàn tác.",
     "deleteDoneTitle": "Đã xoá tài khoản",
-    "deleteDoneMessage": "Tài khoản của bạn đã được xoá. Cảm ơn bạn đã sử dụng Service Center."
+    "deleteDoneMessage": "Tài khoản của bạn đã được xoá. Cảm ơn bạn đã sử dụng Service Center.",
+    "signInMethods": {
+      "title": "Cách đăng nhập",
+      "description": "Những cách bạn có thể đăng nhập vào tài khoản này.",
+      "provider": {
+        "email": "Email và mật khẩu",
+        "google": "Google"
+      },
+      "connect": "Kết nối",
+      "connected": "Đã kết nối",
+      "notConnected": "Chưa kết nối",
+      "disconnect": "Ngắt kết nối",
+      "disconnectTitle": "Ngắt kết nối {{provider}}?",
+      "disconnectBody": "Bạn sẽ không thể đăng nhập bằng {{provider}} nữa. Bạn có thể kết nối lại sau.",
+      "disconnectFailed": "Không ngắt kết nối được. Vui lòng thử lại.",
+      "lastMethod": "Đây là cách đăng nhập duy nhất của bạn nên không thể ngắt kết nối.",
+      "lastMethodHint": "Google là cách đăng nhập duy nhất của bạn. Hãy thêm mật khẩu để có thể đăng nhập bằng email, kể cả trên ứng dụng di động.",
+      "linked": "Đã kết nối {{provider}}.",
+      "disconnected": "Đã ngắt kết nối {{provider}}."
+    },
+    "password": {
+      "add": "Thêm mật khẩu",
+      "change": "Đổi mật khẩu",
+      "none": "Chưa có mật khẩu",
+      "addHint": "Thêm mật khẩu để bạn có thể đăng nhập bằng email, kể cả trên ứng dụng di động.",
+      "newPassword": "Mật khẩu mới",
+      "save": "Lưu mật khẩu",
+      "saved": "Đã lưu mật khẩu của bạn.",
+      "codeSent": "Để xác nhận đó là bạn, chúng tôi đã gửi mã đến {{email}}. Hãy nhập mã bên dưới.",
+      "code": "Mã",
+      "codeInvalid": "Mã không đúng hoặc đã hết hạn. Hãy kiểm tra email và thử lại."
+    },
+    "addPasswordPrompt": {
+      "body": "Thêm mật khẩu để dùng được cả ứng dụng di động Service Center.",
+      "dismiss": "Ẩn"
+    }
   },
   "churchApplication": {
     "title": "Đăng ký hội thánh của bạn",

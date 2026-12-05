@@ -22,6 +22,8 @@ vi.mock('../lib/supabase', () => ({ supabase: {} }));
 vi.mock('../lib/api', () => ({ api: {} }));
 vi.mock('./church/PlatformAccessBanner', () => ({ PlatformAccessBanner: () => null }));
 vi.mock('./church/StorageUsage', () => ({ StorageWarningBanner: () => null }));
+vi.mock('./auth/AddPasswordPrompt', () => ({ AddPasswordPrompt: () => null }));
+vi.mock('./auth/SocialSignIn', () => ({ SocialSignIn: () => null }));
 
 afterEach(cleanup);
 

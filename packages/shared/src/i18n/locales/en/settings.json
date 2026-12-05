@@ -871,7 +871,42 @@
     "deleteAlertTitle": "Delete your account?",
     "deleteAlertMessage": "Your account and personal data are deleted permanently. This cannot be undone.",
     "deleteDoneTitle": "Account deleted",
-    "deleteDoneMessage": "Your account has been deleted. Thank you for using Service Center."
+    "deleteDoneMessage": "Your account has been deleted. Thank you for using Service Center.",
+    "signInMethods": {
+      "title": "Sign-in methods",
+      "description": "The ways you can sign in to this account.",
+      "provider": {
+        "email": "Email and password",
+        "google": "Google"
+      },
+      "connect": "Connect",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "disconnect": "Disconnect",
+      "disconnectTitle": "Disconnect {{provider}}?",
+      "disconnectBody": "You won't be able to sign in with {{provider}} anymore. You can connect it again later.",
+      "disconnectFailed": "We couldn't disconnect it. Please try again.",
+      "lastMethod": "This is your only way to sign in, so it can't be disconnected.",
+      "lastMethodHint": "Google is your only way to sign in. Add a password so you can also sign in with your email, including in the mobile app.",
+      "linked": "{{provider}} is now connected.",
+      "disconnected": "{{provider}} was disconnected."
+    },
+    "password": {
+      "add": "Add password",
+      "change": "Change password",
+      "none": "No password yet",
+      "addHint": "Add a password so you can also sign in with your email, including in the mobile app.",
+      "newPassword": "New password",
+      "save": "Save password",
+      "saved": "Your password is saved.",
+      "codeSent": "To confirm it's you, we emailed a code to {{email}}. Enter it below.",
+      "code": "Code",
+      "codeInvalid": "That code isn't right or has expired. Check the email and try again."
+    },
+    "addPasswordPrompt": {
+      "body": "Add a password to also use the Service Center mobile app.",
+      "dismiss": "Dismiss"
+    }
   },
   "churchApplication": {
     "title": "Register your church",
