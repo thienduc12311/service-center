@@ -313,8 +313,6 @@ export const AcceptInvitePage = () => {
               />
             </p>
           </div>
-          {/* A signed-in visitor keeps the password form only, as before. */}
-          {!session && <SocialSignIn returnTo={invitePath} inviteToken={token ?? undefined} />}
           <div>
             <label className="label" htmlFor="password">
               {t('invite.password')}
@@ -349,6 +347,8 @@ export const AcceptInvitePage = () => {
           <Button type="submit" size="lg" loading={busy} className="w-full">
             {t('invite.createAccount')}
           </Button>
+          {/* A signed-in visitor keeps the password form only, as before. */}
+          {!session && <SocialSignIn returnTo={invitePath} inviteToken={token ?? undefined} />}
         </form>
       )}
     </AuthLayout>

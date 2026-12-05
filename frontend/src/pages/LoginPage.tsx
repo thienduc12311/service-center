@@ -142,8 +142,6 @@ export const LoginPage = () => {
           ]}
         />
 
-        <SocialSignIn returnTo={returnPathFrom(location.state) ?? '/'} />
-
         {mode === 'sign-up' && (
           <div>
             <label className="label" htmlFor="full-name">{t('login.fields.fullName')}</label>
@@ -237,6 +235,8 @@ export const LoginPage = () => {
         <Button type="submit" size="lg" loading={busy} className="w-full">
           {mode === 'sign-in' ? t('login.submitSignIn') : t('login.submitSignUp')}
         </Button>
+
+        <SocialSignIn returnTo={returnPathFrom(location.state) ?? '/'} />
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">

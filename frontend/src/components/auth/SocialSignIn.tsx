@@ -28,7 +28,7 @@ interface SocialSignInProps {
 }
 
 /**
- * "Continue with Google" above an email form, with an "or" divider. Renders
+ * An "or" divider, then "Continue with Google", below an email form. Renders
  * nothing while no provider is switched on (GET /auth-config).
  */
 export const SocialSignIn = ({ returnTo, inviteToken }: SocialSignInProps) => {
@@ -57,6 +57,11 @@ export const SocialSignIn = ({ returnTo, inviteToken }: SocialSignInProps) => {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center gap-3 text-xs font-medium tracking-wide text-slate-400 uppercase dark:text-slate-500" aria-hidden="true">
+        <span className="h-px flex-1 bg-app-border" />
+        {t('social.or')}
+        <span className="h-px flex-1 bg-app-border" />
+      </div>
       {providers.map((provider) => (
         <button
           key={provider}
@@ -70,11 +75,6 @@ export const SocialSignIn = ({ returnTo, inviteToken }: SocialSignInProps) => {
         </button>
       ))}
       <ErrorNotice error={error} />
-      <div className="flex items-center gap-3 text-xs font-medium tracking-wide text-slate-400 uppercase dark:text-slate-500" aria-hidden="true">
-        <span className="h-px flex-1 bg-app-border" />
-        {t('social.or')}
-        <span className="h-px flex-1 bg-app-border" />
-      </div>
     </div>
   );
 };
