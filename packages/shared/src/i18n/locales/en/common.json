@@ -218,5 +218,15 @@
     "selectedNames_other": "{{count}} selected: {{names}}",
     "optionCount_one": "{{count}} option",
     "optionCount_other": "{{count}} options"
+  },
+  "appUpdate": {
+    "requiredTitle": "Update required",
+    "requiredBody": "This version of Service Center is no longer supported. Update to the latest version to keep using the app.",
+    "requiredNoStore": "Update Service Center from your app store to keep using it.",
+    "updateNow": "Update now",
+    "readyTitle": "Update ready",
+    "readyBody": "A new version of Service Center has downloaded. Restart now to use it, or it will load the next time you open the app.",
+    "restartNow": "Restart now",
+    "later": "Later"
   }
 }

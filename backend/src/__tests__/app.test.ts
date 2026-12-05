@@ -39,6 +39,13 @@ describe('app', () => {
     expect(res.body.status).toBe('ok');
   });
 
+  it('serves the mobile app version policy without authentication', async () => {
+    const res = await request(app).get('/api/v1/app-version');
+    expect(res.status).toBe(200);
+    expect(res.body.ios).toEqual({ min_version: null, store_url: expect.stringContaining('apps.apple.com') });
+    expect(res.body.android).toHaveProperty('min_version');
+  });
+
   it('rejects API calls with no bearer token', async () => {
     const res = await request(app).get('/api/v1/plans');
     expect(res.status).toBe(401);

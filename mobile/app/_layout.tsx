@@ -19,6 +19,8 @@ import { loadStoredOrganizationId } from '../src/lib/organization-storage';
 import { takePendingInvite } from '../src/lib/pending-invite';
 import { useOfflinePackCleanup } from '../src/lib/useOfflinePack';
 import { useScheduleWidgetSync } from '../src/lib/useScheduleWidgetSync';
+import { useOtaUpdates, useRequiredUpdate } from '../src/lib/useAppUpdates';
+import { UpdateRequired } from '../src/components/UpdateRequired';
 import { fonts } from '../src/lib/theme';
 import { useTheme } from '../src/lib/useTheme';
 
@@ -100,6 +102,7 @@ const OfflineFallback = ({ userId, onBack }: OfflineFallbackProps) => {
 const BackgroundEffects = () => {
   useOfflinePackCleanup();
   useScheduleWidgetSync();
+  useOtaUpdates();
   return null;
 };
 
@@ -188,6 +191,12 @@ const RootNavigator = () => {
   );
 };
 
+/** Replaces the whole app with "Update required" while this build is below the supported minimum. */
+const UpdateGate = () => {
+  const { required, storeUrl } = useRequiredUpdate();
+  return required ? <UpdateRequired storeUrl={storeUrl} /> : <RootNavigator />;
+};
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
@@ -199,7 +208,7 @@ export default function RootLayout() {
                 <NavigationIntentProvider>
                   <AppStatusBar />
                   <BackgroundEffects />
-                  <RootNavigator />
+                  <UpdateGate />
                 </NavigationIntentProvider>
               </NotificationsProvider>
             </LanguageProvider>

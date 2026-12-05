@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { z } from 'zod';
+import { APP_VERSION_PATTERN } from '@service-center/shared';
 import { parseTrustProxy } from './lib/trust-proxy.js';
 import { optionalSecret } from './lib/optional-secret.js';
 
@@ -62,6 +63,13 @@ const envSchema = z.object({
     z.string().url().default('https://apps.apple.com/us/app/service-center-ag/id6826502654'),
   ),
   ANDROID_PLAY_STORE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
+  /**
+   * Oldest mobile app version each platform still accepts (`GET
+   * /api/v1/app-version`). An older install shows a blocking "Update required"
+   * screen. Unset or empty: every version may run.
+   */
+  IOS_MIN_APP_VERSION: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(APP_VERSION_PATTERN, 'must look like 1.0.2').optional()),
+  ANDROID_MIN_APP_VERSION: z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(APP_VERSION_PATTERN, 'must look like 1.0.2').optional()),
 
   /** Send real push notifications through Expo. Off by default: local runs log instead. */
   PUSH_ENABLED: z.enum(['true', 'false']).default('false').transform((v) => v === 'true'),

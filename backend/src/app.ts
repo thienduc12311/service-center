@@ -22,6 +22,7 @@ import { organizationStorageRouter } from './routes/organization-storage.js';
 import { peopleRouter } from './routes/people.js';
 import { rosterRouter, searchRouter } from './routes/roster.js';
 import { invitationAcceptRouter } from './routes/invitation-accept.js';
+import { appVersionRouter } from './routes/app-version.js';
 import { assignmentRespondRouter } from './routes/assignment-respond.js';
 import { calendarFeedRouter } from './routes/calendar-feed.js';
 import { serviceTypesRouter } from './routes/service-types.js';
@@ -159,6 +160,7 @@ export const createApp = (): Express => {
   app.use('/api/v1/admin', requireAuth, adminRouter);
   // Fully public: the caller isn't signed in yet — a valid token is the
   // entire authorisation for this route (see invitation-accept.ts).
+  app.use('/api/v1/app-version', appVersionRouter);
   app.use('/api/v1/invitations', invitationAcceptRouter);
   app.use('/api/v1/assignment-responses', assignmentRespondRouter);
   app.use('/api/v1/calendar-feed', calendarFeedRouter);

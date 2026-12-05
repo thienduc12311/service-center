@@ -22,6 +22,7 @@ import type {
   PlatformAdminRoster,
 } from '../types/platform-users.js';
 import type { InvitePlatformAdminRequest } from '../schemas/platform-users.js';
+import type { AppVersionPolicy } from './app-version.js';
 import type { PlatformUserBlockRow } from '../types/database.js';
 import type {
   AdminChurchApplication,
@@ -847,6 +848,10 @@ export class ServiceCenterApi {
   /** Already removed (a double submit) counts as done. */
   removeMember = (userId: string) =>
     settleIfGone(this.request<void>('DELETE', `/api/v1/people/members/${encodeURIComponent(userId)}`));
+
+  // -------------------------------------------------- mobile app version
+  /** Public: the oldest mobile version each platform still supports. */
+  appVersionPolicy = () => this.request<AppVersionPolicy>('GET', '/api/v1/app-version');
 
   // -------------------------------------------------- invitation acceptance
   previewInvitation = (token: string) =>

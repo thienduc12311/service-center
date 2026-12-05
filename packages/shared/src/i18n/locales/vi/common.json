@@ -204,5 +204,15 @@
     "change": "Đổi…",
     "selectedNames_other": "Đã chọn {{count}}: {{names}}",
     "optionCount_other": "{{count}} lựa chọn"
+  },
+  "appUpdate": {
+    "requiredTitle": "Cần cập nhật",
+    "requiredBody": "Phiên bản Service Center này không còn được hỗ trợ. Hãy cập nhật lên phiên bản mới nhất để tiếp tục sử dụng ứng dụng.",
+    "requiredNoStore": "Hãy cập nhật Service Center từ kho ứng dụng để tiếp tục sử dụng.",
+    "updateNow": "Cập nhật ngay",
+    "readyTitle": "Đã có bản cập nhật",
+    "readyBody": "Phiên bản mới của Service Center đã được tải về. Khởi động lại ngay để dùng, hoặc bản mới sẽ được dùng vào lần mở ứng dụng tiếp theo.",
+    "restartNow": "Khởi động lại",
+    "later": "Để sau"
   }
 }

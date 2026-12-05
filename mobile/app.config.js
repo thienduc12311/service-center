@@ -13,11 +13,18 @@ if (webAppDomain && !/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i.test(webAppDomain)) {
 }
 
 /** @type {import('expo/config').ExpoConfig} */
+const EAS_PROJECT_ID = '31103a65-05de-4a27-bc00-3cb9a1c830a0';
+
 const config = {
   name: 'Service Center',
   slug: 'service-center',
   owner: 'thienduc12311',
-  version: '0.1.2',
+  // The App Store's marketing version; it must rise above the last store release (1.0.1).
+  version: '1.0.2',
+  // Over-the-air JavaScript updates (EAS Update). The fingerprint changes
+  // whenever native code does, so an update only reaches builds that can run it.
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: { url: `https://u.expo.dev/${EAS_PROJECT_ID}` },
   orientation: 'portrait',
   scheme: 'servicecenter',
   userInterfaceStyle: 'automatic',
@@ -55,6 +62,7 @@ const config = {
   },
   plugins: [
     'expo-router',
+    'expo-updates',
     // The notification icon/colour only apply to a native build; in Expo Go
     // the default OS presentation is used.
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#4f46e5' }],
@@ -103,7 +111,7 @@ const config = {
     supabaseAnonKey: '',
     apiUrl: 'http://localhost:4000',
     webAppDomain,
-    eas: { projectId: '31103a65-05de-4a27-bc00-3cb9a1c830a0' },
+    eas: { projectId: EAS_PROJECT_ID },
   },
 };
 

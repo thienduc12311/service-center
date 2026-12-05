@@ -34,6 +34,8 @@ export const keepScopedData = (scope: ProtectedQueryScope | null): ScopedPlaceho
 
 export const queryKeys = {
   privateRoot,
+  /** Public, not tied to a session: the oldest app version each platform still supports. */
+  appVersionPolicy: () => ['public', 'app-version-policy'] as const,
   organization: (scope: ProtectedQueryScope | null) =>
     [...privateRoot(scope), 'organization'] as const,
   /** The active church's media usage against its quota (owners and admins). */

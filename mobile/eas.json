@@ -7,18 +7,21 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
-      "environment": "preview"
+      "environment": "preview",
+      "channel": "preview"
     },
     "production": {
       "environment": "production",
       "autoIncrement": true,
       "ios": {
         "image": "macos-tahoe-26.6-xcode-27.2"
-      }
+      },
+      "channel": "production"
     }
   },
   "submit": {
