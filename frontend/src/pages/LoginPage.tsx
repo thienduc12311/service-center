@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { LocalizedError, type QualifiedTranslationKey } from '@service-center/shared';
+import { LocalizedError, MIN_PASSWORD_LENGTH, newPasswordError, type QualifiedTranslationKey } from '@service-center/shared';
 import { supabase } from '../lib/supabase';
 import { clearAccountDeleted, wasAccountDeleted } from '../lib/account-deleted-notice';
 import { LocaleSwitcher } from '../i18n';
@@ -62,6 +62,7 @@ export const LoginPage = () => {
   const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState<unknown>(null);
@@ -72,6 +73,7 @@ export const LoginPage = () => {
 
   const switchMode = (next: Mode) => {
     setMode(next);
+    setConfirmation('');
     setError(null);
     setNotice(null);
   };
@@ -80,6 +82,13 @@ export const LoginPage = () => {
     event.preventDefault();
     setError(null);
     setNotice(null);
+    if (mode === 'sign-up') {
+      const problem = newPasswordError(password, confirmation);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     setBusy(true);
 
     try {
@@ -185,7 +194,7 @@ export const LoginPage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               required
             />
             <button
@@ -199,6 +208,25 @@ export const LoginPage = () => {
             </button>
           </div>
         </div>
+
+        {mode === 'sign-up' && (
+          <div>
+            <label className="label" htmlFor="confirm-password">{t('login.fields.confirmPassword')}</label>
+            <div className="relative">
+              <Icon name="lock" className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-slate-400" />
+              <input
+                id="confirm-password"
+                type={showPassword ? 'text' : 'password'}
+                className="input h-11 pl-10"
+                value={confirmation}
+                onChange={(e) => setConfirmation(e.target.value)}
+                autoComplete="new-password"
+                minLength={MIN_PASSWORD_LENGTH}
+                required
+              />
+            </div>
+          </div>
+        )}
 
         <ErrorNotice error={error} />
         {notice && <Notice tone="success">{notice}</Notice>}

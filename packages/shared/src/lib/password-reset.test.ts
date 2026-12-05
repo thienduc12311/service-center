@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newPasswordProblem, passwordResetLinkFailed, passwordResetRedirectUrl } from './password-reset.js';
+import { LocalizedError } from '../i18n/errors.js';
+import { newPasswordError, newPasswordProblem, passwordResetLinkFailed, passwordResetRedirectUrl } from './password-reset.js';
 
 describe('passwordResetRedirectUrl', () => {
   it('points at the web reset page without a doubled slash', () => {
@@ -13,6 +14,16 @@ describe('newPasswordProblem', () => {
     expect(newPasswordProblem('short', 'short')).toBe('tooShort');
     expect(newPasswordProblem('long enough', 'long enougH')).toBe('mismatch');
     expect(newPasswordProblem('long enough', 'long enough')).toBeNull();
+  });
+});
+
+describe('newPasswordError', () => {
+  it('names the problem as a catalog key, or nothing when the password is fine', () => {
+    const error = newPasswordError('long enough', 'different');
+    expect(error).toBeInstanceOf(LocalizedError);
+    expect(error?.translatable.key).toBe('auth:passwordReset.reset.mismatch');
+    expect(newPasswordError('short', 'short')?.translatable.key).toBe('auth:passwordReset.reset.tooShort');
+    expect(newPasswordError('long enough', 'long enough')).toBeNull();
   });
 });
 

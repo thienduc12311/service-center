@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ApiError,
   externalLinkTokenSchema,
+  newPasswordError,
   ServiceCenterApi,
   type InvitationAcceptResult,
   type InvitationPreview,
@@ -68,6 +69,7 @@ export default function AcceptInviteScreen() {
   const [stage, setStage] = useState<Stage>('loading');
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // Once the token is verified, show the screen in the invited Person's saved language.
@@ -109,8 +111,10 @@ export default function AcceptInviteScreen() {
 
   const submit = async (): Promise<void> => {
     if (!token) return;
+    const problem = newPasswordError(password, confirmation);
+    setError(problem);
+    if (problem) return;
     setBusy(true);
-    setError(null);
     try {
       const result = await api.acceptInvitation(token, { password });
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -330,6 +334,14 @@ export default function AcceptInviteScreen() {
                   label={t('invite.password')}
                   value={password}
                   onChangeText={setPassword}
+                  placeholder="••••••••"
+                  secureTextEntry
+                  autoComplete="new-password"
+                />
+                <Field
+                  label={t('login.fields.confirmPassword')}
+                  value={confirmation}
+                  onChangeText={setConfirmation}
                   placeholder="••••••••"
                   secureTextEntry
                   autoComplete="new-password"

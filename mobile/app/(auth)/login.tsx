@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { isAuthError, isAuthRetryableFetchError } from '@supabase/supabase-js';
-import { LocalizedError, passwordResetRedirectUrl, type QualifiedTranslationKey } from '@service-center/shared';
+import { LocalizedError, newPasswordError, passwordResetRedirectUrl, type QualifiedTranslationKey } from '@service-center/shared';
 import { supabase } from '../../src/lib/supabase';
 import { env } from '../../src/lib/env';
 import {
@@ -67,6 +67,7 @@ export default function LoginScreen() {
   const [mode, setMode] = useState<AuthMode>('sign-in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [fullName, setFullName] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -75,9 +76,16 @@ export default function LoginScreen() {
   const [forgot, setForgot] = useState(false);
 
   const submit = async (): Promise<void> => {
-    setBusy(true);
     setError(null);
     setNotice(null);
+    if (mode === 'sign-up') {
+      const problem = newPasswordError(password, confirmation);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
+    setBusy(true);
     try {
       if (mode === 'sign-in') {
         const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -103,6 +111,7 @@ export default function LoginScreen() {
 
   const switchMode = (next: AuthMode): void => {
     setMode(next);
+    setConfirmation('');
     setForgot(false);
     setError(null);
     setNotice(null);
@@ -202,6 +211,16 @@ export default function LoginScreen() {
                 secureTextEntry
                 autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
               />
+              {mode === 'sign-up' ? (
+                <Field
+                  label={t('login.fields.confirmPassword')}
+                  value={confirmation}
+                  onChangeText={setConfirmation}
+                  placeholder="••••••••"
+                  secureTextEntry
+                  autoComplete="new-password"
+                />
+              ) : null}
               {mode === 'sign-in' ? (
                 <Pressable
                   accessibilityRole="button"

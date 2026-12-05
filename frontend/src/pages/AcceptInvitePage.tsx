@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Trans, useTranslation } from 'react-i18next';
-import { ApiError, type InvitationPreview } from '@service-center/shared';
+import { ApiError, MIN_PASSWORD_LENGTH, newPasswordError, type InvitationPreview } from '@service-center/shared';
 import { api } from '../lib/api';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../providers/AuthProvider';
@@ -46,6 +46,7 @@ export const AcceptInvitePage = () => {
   const [stage, setStage] = useState<Stage>('loading');
   const [preview, setPreview] = useState<InvitationPreview | null>(null);
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   // Once the token is verified, show the page in the invited Person's saved language.
@@ -84,8 +85,10 @@ export const AcceptInvitePage = () => {
 
   const submitLegacy = async (event: FormEvent) => {
     event.preventDefault();
+    const problem = newPasswordError(password, confirmation);
+    setError(problem);
+    if (problem) return;
     setBusy(true);
-    setError(null);
     try {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
@@ -101,8 +104,10 @@ export const AcceptInvitePage = () => {
   const submitAccept = async (event: FormEvent) => {
     event.preventDefault();
     if (!token) return;
+    const problem = newPasswordError(password, confirmation);
+    setError(problem);
+    if (problem) return;
     setBusy(true);
-    setError(null);
     try {
       const result = await api.acceptInvitation(token, { password });
       const { error: signInError } = await supabase.auth.signInWithPassword({
@@ -207,7 +212,22 @@ export const AcceptInvitePage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
+              required
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="confirm-password">
+              {t('login.fields.confirmPassword')}
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              className="input h-11"
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
               required
             />
           </div>
@@ -271,7 +291,22 @@ export const AcceptInvitePage = () => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="new-password"
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
+              required
+            />
+          </div>
+          <div>
+            <label className="label" htmlFor="confirm-password">
+              {t('login.fields.confirmPassword')}
+            </label>
+            <input
+              id="confirm-password"
+              type="password"
+              className="input h-11"
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
               required
             />
           </div>

@@ -4,6 +4,8 @@
  * which works from any device without app deep links.
  */
 
+import { LocalizedError } from '../i18n/errors.js';
+
 /** Same minimum as sign-up. */
 export const MIN_PASSWORD_LENGTH = 8;
 
@@ -21,6 +23,12 @@ export const newPasswordProblem = (password: string, confirmation: string): NewP
   if (password.length < MIN_PASSWORD_LENGTH) return 'tooShort';
   if (password !== confirmation) return 'mismatch';
   return null;
+};
+
+/** `newPasswordProblem` as an error for a form's error notice, or null when the password can be saved. */
+export const newPasswordError = (password: string, confirmation: string): LocalizedError | null => {
+  const problem = newPasswordProblem(password, confirmation);
+  return problem ? new LocalizedError({ key: `auth:passwordReset.reset.${problem}` }) : null;
 };
 
 /**
