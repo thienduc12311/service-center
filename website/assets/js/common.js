@@ -16,27 +16,19 @@
     });
   }
 
-  // Store buttons (<a data-store="appStoreUrl|playStoreUrl">): live link once the
-  // store URL is set in config.js, a non-clickable "Coming soon" badge until then.
-  const STORE_LABELS = {
-    appStoreUrl: { live: 'Download on the', soon: 'Coming soon to the' },
-    playStoreUrl: { live: 'Get it on', soon: 'Coming soon on' },
-  };
+  // Store badges (<a data-store="appStoreUrl|playStoreUrl">): the official badge
+  // artwork linked to the listing once the store URL is set in config.js, a
+  // non-clickable "Coming soon" pill until then.
   document.querySelectorAll('[data-store]').forEach((el) => {
-    const key = el.getAttribute('data-store');
-    const labels = STORE_LABELS[key] || STORE_LABELS.appStoreUrl;
-    const label = el.querySelector('[data-store-label]');
-    const url = config[key];
+    const url = config[el.getAttribute('data-store')];
     if (url) {
       el.setAttribute('href', url);
       el.removeAttribute('aria-disabled');
       el.classList.remove('is-soon');
-      if (label) label.textContent = labels.live;
     } else {
       el.removeAttribute('href');
       el.setAttribute('aria-disabled', 'true');
       el.classList.add('is-soon');
-      if (label) label.textContent = labels.soon;
     }
   });
 

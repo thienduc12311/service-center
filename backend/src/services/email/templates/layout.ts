@@ -21,6 +21,9 @@ export interface EmailBranding {
   /** Unset until the app is published: the badge shows "Coming soon". */
   iosAppStoreUrl: string | null;
   androidPlayStoreUrl: string | null;
+  /** Absolute URLs of the stores' official badge artwork, as PNG. */
+  appStoreBadgeImageUrl: string;
+  googlePlayBadgeImageUrl: string;
 }
 
 export interface BrandedEmailLayoutInput {
@@ -38,11 +41,20 @@ export interface BrandedEmailLayoutInput {
 }
 
 export interface StoreBadge {
+  /** Alt text for the badge image, e.g. "Download on the App Store". */
   label: string;
-  /** Short line under the badge when the link is not out yet. */
+  /** Store name shown in the plain "coming soon" line, e.g. "Google Play". */
+  storeName: string;
+  /** Short line shown instead of the badge when the link is not out yet. */
   comingSoonLabel: string;
   url: string | null;
+  imageUrl: string;
+  /** Display width in CSS pixels at the shared 40px badge height. */
+  width: number;
 }
+
+/** Every badge renders at this height so the two stores' artwork matches. */
+const STORE_BADGE_HEIGHT = 40;
 
 export const paragraph = (html: string, style = ''): string =>
   `<p style="margin:0 0 16px;font-size:16px;line-height:24px;color:${TEXT_COLOR};${style}">${html}</p>`;
@@ -67,23 +79,19 @@ export const divider = (): string =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td style="border-top:1px solid ${BORDER_COLOR};font-size:0;line-height:0">&nbsp;</td></tr></table>`;
 
 /**
- * One store badge. Drawn in HTML rather than as the stores' artwork so it
- * needs no hosted images; a badge without a URL is greyed out and inert.
+ * One store badge: the store's official artwork, linked to the listing. Apple
+ * and Google only allow their badges to link to a live app, so a store without
+ * a URL gets a plain "Google Play · Coming soon" line instead of the artwork.
  */
 const storeBadge = (badge: StoreBadge): string => {
-  const live = badge.url !== null;
-  const background = live ? '#000000' : '#cbd5e1';
-  const label = `<span style="font-family:${FONT_STACK};font-size:14px;font-weight:600;line-height:18px;color:#ffffff">${escapeHtml(badge.label)}</span>`;
-  const inner = live
-    ? `<a href="${escapeHtml(badge.url ?? '')}" target="_blank" style="display:inline-block;padding:10px 16px;text-decoration:none;border-radius:8px">${label}</a>`
-    : `<span style="display:inline-block;padding:10px 16px">${label}</span>`;
-  const note = live
-    ? ''
-    : `<div style="padding-top:4px;font-family:${FONT_STACK};font-size:12px;line-height:16px;color:${MUTED_COLOR}">${escapeHtml(badge.comingSoonLabel)}</div>`;
-  return `<td align="center" valign="top" style="padding:4px 6px">`
-    + `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="${background}" style="border-radius:8px">${inner}</td></tr></table>`
-    + note
-    + `</td>`;
+  const content = badge.url !== null
+    ? `<a href="${escapeHtml(badge.url)}" target="_blank" style="display:inline-block;text-decoration:none">`
+      + `<img src="${escapeHtml(badge.imageUrl)}" width="${badge.width}" height="${STORE_BADGE_HEIGHT}" alt="${escapeHtml(badge.label)}" style="display:block;width:${badge.width}px;height:${STORE_BADGE_HEIGHT}px;border:0">`
+      + `</a>`
+    : `<div style="height:${STORE_BADGE_HEIGHT}px;font-family:${FONT_STACK};font-size:13px;line-height:${STORE_BADGE_HEIGHT}px;color:${MUTED_COLOR};white-space:nowrap">`
+      + `${escapeHtml(badge.storeName)} &middot; ${escapeHtml(badge.comingSoonLabel)}`
+      + `</div>`;
+  return `<td align="center" valign="middle" style="padding:4px 6px">${content}</td>`;
 };
 
 export const storeBadges = (badges: readonly StoreBadge[]): string =>

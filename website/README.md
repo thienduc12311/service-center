@@ -32,7 +32,7 @@ appStoreUrl: 'https://apps.apple.com/us/app/service-center-ag/id6826502654', // 
 playStoreUrl: 'https://play.google.com/store/apps/details?id=com.servicecenter.app',
 ```
 
-While a URL is empty, its badge shows **Coming soon** and is not clickable; once set, every badge on the landing page and docs becomes a live download link. The badges are drawn in CSS. Apple and Google require their official badge artwork once the apps are live, so swap in the official badges from Apple Marketing Tools and Google Play at that point.
+While a URL is empty, that store shows a plain **Coming soon** pill that is not clickable; once set, every badge on the landing page and docs becomes the store's official badge artwork (`assets/img/badges/`), linked to the listing. Apple and Google only allow their badges on a live app, which is why the artwork is hidden until then. The invitation email uses the same artwork (`frontend/public/email/`).
 
 ## Light and dark themes
 

@@ -211,22 +211,18 @@ a:hover { text-decoration: underline; }
 .btn-link { color: var(--indigo-400); font-size: 19px; display: inline-flex; align-items: center; gap: 4px; }
 .btn-link::after { content: "›"; font-size: 1.2em; line-height: 1; transform: translateY(-1px); }
 
-/* App Store badge (built in CSS; swap for Apple's official badge artwork when the app is live). */
-.store-badge {
-  display: inline-flex; align-items: center; gap: 10px;
-  height: 52px; padding: 0 20px 0 14px; border-radius: 13px;
-  background: #000; color: #fff; text-decoration: none;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.35);
-  transition: transform .2s, box-shadow .2s;
-}
-.store-badge:hover { text-decoration: none; transform: translateY(-1px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.6); }
-.store-badge svg { width: 26px; height: 26px; flex: none; }
-.store-badge .store-text { display: flex; flex-direction: column; line-height: 1.05; text-align: left; }
-.store-badge small { font-size: 11px; letter-spacing: .02em; opacity: .85; }
-.store-badge strong { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
-.store-badge.is-soon { cursor: default; opacity: .9; }
+/* Store badges: the official Apple / Google artwork, linked to the listing. Both
+   stores only allow their badge on a live app, so a store without a URL in
+   config.js shows a plain "Coming soon" pill instead of the artwork. */
+.store-badge { display: inline-flex; align-items: center; height: 50px; text-decoration: none; transition: transform .2s; }
+.store-badge:hover { text-decoration: none; transform: translateY(-1px); }
+.store-badge .store-art { display: block; height: 50px; width: auto; }
+.store-badge .store-soon { display: none; }
+.store-badge.is-soon { cursor: default; padding: 0 18px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 14px; white-space: nowrap; }
 .store-badge.is-soon:hover { transform: none; }
-.store-badge.is-soon small { color: var(--amber); opacity: 1; }
+.store-badge.is-soon .store-art { display: none; }
+.store-badge.is-soon .store-soon { display: inline; }
+.store-badge.is-soon strong { color: var(--ink); font-weight: 600; }
 
 /* ---------------------------------------------------------------- footer */
 .footer { background: var(--bg-soft); color: var(--muted); font-size: 12px; padding: 40px 0 32px; border-top: 1px solid var(--line); }

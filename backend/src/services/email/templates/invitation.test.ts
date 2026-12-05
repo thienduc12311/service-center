@@ -16,6 +16,8 @@ const unpublished: EmailBranding = {
   logoUrl: 'https://app.test/icon-192.png',
   iosAppStoreUrl: null,
   androidPlayStoreUrl: null,
+  appStoreBadgeImageUrl: 'https://app.test/email/app-store-badge.png',
+  googlePlayBadgeImageUrl: 'https://app.test/email/google-play-badge.png',
 };
 
 const published: EmailBranding = {
@@ -36,20 +38,22 @@ describe('invitationEmail', () => {
     expect(content.html).not.toContain('Riley <b>');
   });
 
-  it('shows both store badges as coming soon until the apps are published', () => {
+  it('shows a plain coming-soon line instead of the badge artwork until the apps are published', () => {
     const content = invitationEmail(notification, unpublished);
-    expect(content.html).toContain('Download on the App Store');
-    expect(content.html).toContain('Get it on Google Play');
-    expect(content.html.match(/Coming soon/g)).toHaveLength(2);
+    expect(content.html).toContain('App Store &middot; Coming soon');
+    expect(content.html).toContain('Google Play &middot; Coming soon');
+    expect(content.html).not.toContain('badge.png');
     expect(content.html).not.toContain('apps.apple.com');
     expect(content.text).toContain('Download on the App Store: coming soon');
     expect(content.text).toContain('Get it on Google Play: coming soon');
   });
 
-  it('links the store badges once their URLs are configured', () => {
+  it('links the official store badge artwork once their URLs are configured', () => {
     const content = invitationEmail(notification, published);
     expect(content.html).toContain('href="https://apps.apple.com/app/id123"');
     expect(content.html).toContain('href="https://play.google.com/store/apps/details?id=test.app"');
+    expect(content.html).toContain('<img src="https://app.test/email/app-store-badge.png" width="120" height="40" alt="Download on the App Store"');
+    expect(content.html).toContain('<img src="https://app.test/email/google-play-badge.png" width="134" height="40" alt="Get it on Google Play"');
     expect(content.html).not.toContain('Coming soon');
     expect(content.text).toContain('Download on the App Store: https://apps.apple.com/app/id123');
   });
@@ -66,5 +70,6 @@ describe('invitationEmail', () => {
     expect(content.subject).toBe('Tham gia Riverside & Co');
     expect(content.html).toContain('<html lang="vi">');
     expect(content.html).toContain('Sắp ra mắt');
+    expect(invitationEmail({ ...notification, locale: 'vi' }, published).html).toContain('alt="Tải về trên App Store"');
   });
 });

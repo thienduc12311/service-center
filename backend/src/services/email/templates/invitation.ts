@@ -21,6 +21,8 @@ export const configuredEmailBranding = (): EmailBranding => ({
   logoUrl: new URL('/icon-192.png', config.APP_URL).toString(),
   iosAppStoreUrl: config.IOS_APP_STORE_URL ?? null,
   androidPlayStoreUrl: config.ANDROID_PLAY_STORE_URL ?? null,
+  appStoreBadgeImageUrl: new URL('/email/app-store-badge.png', config.APP_URL).toString(),
+  googlePlayBadgeImageUrl: new URL('/email/google-play-badge.png', config.APP_URL).toString(),
 });
 
 /** Sent in the invited Person's saved language (set by a manager before they have a login). */
@@ -36,9 +38,24 @@ export const invitationEmail = (
   const subject = t('email.invitation.subject', { organization });
   const footer = t('email.invitation.footer', { organization });
   const comingSoon = t('email.invitation.comingSoon');
+  // Widths keep each artwork's aspect ratio at the shared 40px height.
   const badges: StoreBadge[] = [
-    { label: t('email.invitation.appStore'), comingSoonLabel: comingSoon, url: branding.iosAppStoreUrl },
-    { label: t('email.invitation.googlePlay'), comingSoonLabel: comingSoon, url: branding.androidPlayStoreUrl },
+    {
+      label: t('email.invitation.appStore'),
+      storeName: 'App Store',
+      comingSoonLabel: comingSoon,
+      url: branding.iosAppStoreUrl,
+      imageUrl: branding.appStoreBadgeImageUrl,
+      width: 120,
+    },
+    {
+      label: t('email.invitation.googlePlay'),
+      storeName: 'Google Play',
+      comingSoonLabel: comingSoon,
+      url: branding.androidPlayStoreUrl,
+      imageUrl: branding.googlePlayBadgeImageUrl,
+      width: 134,
+    },
   ];
 
   const bodyHtml = [
