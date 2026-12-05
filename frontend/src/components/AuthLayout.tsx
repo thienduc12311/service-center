@@ -73,7 +73,7 @@ export const BrandMark = ({ size = 'md' }: BrandMarkProps) => {
 export const AuthLayout = ({ children, corner, hideBrand = false, width = 'sm' }: AuthLayoutProps) => {
   const { t } = useTranslation('common');
   return (
-    <div className="relative isolate min-h-full overflow-hidden bg-app-canvas">
+    <div className="relative isolate min-h-dvh overflow-hidden bg-app-canvas">
       <div
         aria-hidden="true"
         className="bg-dot-grid pointer-events-none absolute inset-0 -z-20 [mask-image:radial-gradient(ellipse_at_50%_20%,#000_25%,transparent_75%)]"
@@ -87,7 +87,7 @@ export const AuthLayout = ({ children, corner, hideBrand = false, width = 'sm' }
         className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(36rem_24rem_at_95%_100%,rgb(139_92_246/0.12),transparent_70%)] dark:bg-[radial-gradient(36rem_24rem_at_95%_100%,rgb(139_92_246/0.16),transparent_70%)]"
       />
       {corner && <div className="absolute top-4 right-4 z-10 sm:top-6 sm:right-6">{corner}</div>}
-      <div className={`mx-auto flex min-h-full w-full flex-col justify-center px-4 py-12 sm:py-16 ${WIDTHS[width]}`}>
+      <div className={`mx-auto flex min-h-dvh w-full flex-col justify-center px-4 py-12 sm:py-16 ${WIDTHS[width]}`}>
         {!hideBrand && (
           <div className="mb-8 flex flex-col items-center text-center">
             <BrandMark size="lg" />
