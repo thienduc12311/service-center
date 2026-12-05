@@ -129,7 +129,7 @@ const envSchema = z.object({
   NOTIFICATION_UNREAD_RETENTION_DAYS: z.coerce.number().int().min(1).default(180),
   /**
    * Social sign-in providers whose buttons the apps show (GET /auth-config):
-   * comma list; phase 1 knows only `google`. Empty (default): none. Turning one off
+   * comma list of `google`, `apple`. Empty (default): none. Turning one off
    * only hides its buttons; the Supabase provider stays on so people who
    * signed up with it can still sign in. See docs/operations/social-login-setup.md.
    */
@@ -145,6 +145,22 @@ const envSchema = z.object({
       }
       return names as SocialProvider[];
     }),
+  /**
+   * Sign in with Apple token revocation (App Store Review Guideline
+   * 5.1.1(v)): the API stores each Apple user's refresh token, encrypted with
+   * INTEGRATION_SECRET_KEY, and revokes it when the account is deleted. All
+   * of APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY (the .p8 contents;
+   * `\n` allowed) and APPLE_SERVICES_ID are needed; APPLE_BUNDLE_ID is the
+   * client id for codes from native iOS sign-in.
+   */
+  APPLE_TEAM_ID: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  APPLE_KEY_ID: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  APPLE_PRIVATE_KEY: z.preprocess(
+    (v) => (v === '' ? undefined : typeof v === 'string' ? v.replace(/\\n/g, '\n') : v),
+    z.string().optional(),
+  ),
+  APPLE_SERVICES_ID: z.preprocess((v) => (v === '' ? undefined : v), z.string().optional()),
+  APPLE_BUNDLE_ID: z.preprocess((v) => (v === '' ? undefined : v), z.string().default('com.servicecenter.app')),
   MAIL_FROM_ADDRESS: z.string().email().default('notifications@example.com'),
   MAIL_FROM_NAME: z.string().default('Service Center'),
 });
@@ -160,6 +176,15 @@ const env = parsed.data;
 
 for (const message of configWarnings) console.warn(message);
 
+const appleRevocationConfigured = Boolean(
+  env.APPLE_TEAM_ID && env.APPLE_KEY_ID && env.APPLE_PRIVATE_KEY && env.APPLE_SERVICES_ID && env.INTEGRATION_SECRET_KEY,
+);
+if (env.AUTH_SOCIAL_PROVIDERS.includes('apple') && !appleRevocationConfigured) {
+  console.warn(
+    'Sign in with Apple is switched on but token revocation is not configured (APPLE_TEAM_ID, APPLE_KEY_ID, APPLE_PRIVATE_KEY, APPLE_SERVICES_ID, INTEGRATION_SECRET_KEY). Deleting an account will not revoke Apple access.',
+  );
+}
+
 if (env.NODE_ENV === 'production' && env.WEBHOOK_ALLOW_PRIVATE_DESTINATIONS) {
   throw new Error('WEBHOOK_ALLOW_PRIVATE_DESTINATIONS must not be enabled in production.');
 }
@@ -168,6 +193,7 @@ export const config = {
   ...env,
   isProduction: env.NODE_ENV === 'production',
   isTest: env.NODE_ENV === 'test',
+  appleRevocationConfigured,
   corsOrigins: env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean),
   version: '0.1.0',
 } as const;

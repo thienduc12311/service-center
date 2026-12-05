@@ -12,6 +12,7 @@ import { LocaleSwitcher, useRecipientLanguage } from '../i18n';
 import { localizeAuthError } from './LoginPage';
 import { SocialSignIn } from '../components/auth/SocialSignIn';
 import type { SocialInviteState } from './AuthCallbackPage';
+import { isAppleRelayEmail } from '../lib/social-auth';
 
 type Stage =
   | 'loading'
@@ -43,7 +44,7 @@ export const AcceptInvitePage = () => {
   const { session, refreshUser, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  // Back from "Continue with Google" on this page (see AuthCallbackPage).
+  // Back from "Continue with Google/Apple" on this page (see AuthCallbackPage).
   const cameFromSocial = (location.state as Partial<SocialInviteState> | null)?.socialInvite === true;
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
@@ -142,7 +143,7 @@ export const AcceptInvitePage = () => {
   /** Already signed in as the invited email (e.g. after a join request): just join, no password. */
   const signedInAsInvitee =
     Boolean(session?.user.email && preview) && session?.user.email?.toLowerCase() === preview?.email.toLowerCase();
-  /** Came back from Google with another address: joining needs the invited email. */
+  /** Came back from Google or Apple with another address: joining needs the invited email. */
   const socialMismatch = Boolean(session && preview && cameFromSocial && !signedInAsInvitee);
   const invitePath = `/accept-invite?token=${encodeURIComponent(token ?? '')}`;
 
@@ -283,6 +284,7 @@ export const AcceptInvitePage = () => {
             <div className="space-y-2">
               <h2 className="font-semibold text-slate-900 dark:text-white">{t('invite.mismatchTitle', { email: preview.email })}</h2>
               <p>{t('invite.mismatchBody', { current: session?.user.email ?? '', email: preview.email })}</p>
+              {isAppleRelayEmail(session?.user.email) && <p>{t('invite.mismatchAppleRelay')}</p>}
               <p>{t('invite.mismatchAdmin')}</p>
             </div>
           </div>

@@ -36,6 +36,10 @@ export const queryKeys = {
   privateRoot,
   /** Public, not tied to a session: the oldest app version each platform still supports. */
   appVersionPolicy: () => ['public', 'app-version-policy'] as const,
+  /** Public: which social sign-in providers are switched on. */
+  authConfig: () => ['public', 'auth-config'] as const,
+  /** The signed-in login as Supabase Auth has it (identities, metadata). */
+  authUser: (userId: string | null | undefined) => ['account', userId ?? null, 'auth-user'] as const,
   organization: (scope: ProtectedQueryScope | null) =>
     [...privateRoot(scope), 'organization'] as const,
   /** The active church's media usage against its quota (owners and admins). */

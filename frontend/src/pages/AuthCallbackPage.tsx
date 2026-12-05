@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { authRedirectError } from '../lib/supabase';
-import { clearPendingSocialAuth, readPendingSocialAuth, type PendingSocialAuth } from '../lib/social-auth';
+import { appleTokenToSave, clearPendingSocialAuth, readPendingSocialAuth, type PendingSocialAuth } from '../lib/social-auth';
+import { api } from '../lib/api';
 import { useAuth } from '../providers/AuthProvider';
 import { Button, Loading } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -42,7 +43,7 @@ export interface SocialInviteState {
 }
 
 /**
- * Every Google redirect, for signing in or for connecting Google to the
+ * Every Google or Apple redirect, for signing in or for connecting one to the
  * signed-in account, lands here. Supabase reads the session from the URL;
  * this page waits for it, then goes where the redirect started from
  * (docs/specs/social-login.md).
@@ -62,6 +63,11 @@ export const AuthCallbackPage = () => {
     }
     if (loading || !session) return;
     clearPendingSocialAuth();
+    // Best effort and never awaited: a failure must not hold up the sign-in.
+    const appleToken = appleTokenToSave(pending, session);
+    if (appleToken) {
+      api.saveAppleToken(appleToken).catch((error: unknown) => console.warn('Could not save the Apple token', error));
+    }
     if (pending?.intent === 'link') {
       navigate(pending.returnTo, { replace: true, state: { linkedProvider: pending.provider } satisfies LinkedProviderState });
       return;
@@ -86,7 +92,7 @@ export const AuthCallbackPage = () => {
     );
   }
 
-  const provider = t(`social.providerName.${pending?.provider ?? 'google'}`);
+  const provider = t(`social.providerName.${pending?.provider ?? 'any'}`);
   return (
     <AuthLayout corner={<LocaleSwitcher />}>
       <div className="card flex flex-col items-center gap-3 p-8 text-center text-sm text-slate-600 dark:text-slate-300">

@@ -9,7 +9,7 @@ import { accountHasPassword } from '../../lib/account-password';
 import { useSocialProviders } from '../../hooks/useAuthConfig';
 import { useAuthUser, useRefreshAuthUser } from '../../hooks/useAuthUser';
 import type { LinkedProviderState } from '../../pages/AuthCallbackPage';
-import { GoogleLogo } from '../auth/SocialSignIn';
+import { PROVIDER_LOGO } from '../auth/SocialSignIn';
 import { SetPasswordForm } from '../auth/SetPasswordForm';
 import { Button, ErrorNotice, Modal, Notice, Spinner } from '../ui';
 import { Icon } from '../icons';
@@ -27,7 +27,7 @@ const UNLINK_ERROR_KEYS: Readonly<Record<string, QualifiedTranslationKey>> = {
 
 const ProviderMark = ({ provider }: { provider: string }) => (
   <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-slate-50 ring-1 ring-inset ring-app-border dark:bg-white/[0.04]">
-    {provider === 'google' ? <GoogleLogo /> : <Icon name="mail" className="size-4 text-slate-500" />}
+    {isSocialProvider(provider) ? PROVIDER_LOGO[provider]() : <Icon name="mail" className="size-4 text-slate-500" />}
   </span>
 );
 
@@ -43,7 +43,7 @@ const MethodRow = ({ provider, detail, action }: MethodRowProps) => {
     <li className="flex items-center gap-3 py-3">
       <ProviderMark provider={provider} />
       <div className="min-w-0 flex-1">
-        <p className="font-medium text-slate-900 dark:text-white">{t(`account.signInMethods.provider.${provider === 'google' ? 'google' : 'email'}`)}</p>
+        <p className="font-medium text-slate-900 dark:text-white">{t(`account.signInMethods.provider.${isSocialProvider(provider) ? provider : 'email'}`)}</p>
         {detail && <p className="truncate text-xs text-slate-500 dark:text-slate-400">{detail}</p>}
       </div>
       {action}
@@ -90,7 +90,7 @@ export const SignInMethodsSettings = () => {
   // Supabase only lets an identity go while another remains; a password set
   // later is not an identity, so it does not count here.
   const canDisconnect = identities.length > 1;
-  const connectable = enabledProviders.filter((provider) => !socialIdentities.some((identity) => identity.provider === provider));
+  const connectable = SOCIAL_PROVIDERS.filter((provider) => enabledProviders.includes(provider)).filter((provider) => !socialIdentities.some((identity) => identity.provider === provider));
 
   const connect = async (provider: SocialProvider) => {
     setError(null);
@@ -100,7 +100,8 @@ export const SignInMethodsSettings = () => {
     const { error: linkError } = await supabase.auth.linkIdentity({ provider, options: { redirectTo: authCallbackUrl() } });
     if (linkError) {
       setBusy(null);
-      setError(new LocalizedError({ key: UNLINK_ERROR_KEYS[linkError.code ?? ''] ?? 'auth:social.startFailed' }));
+      const key = UNLINK_ERROR_KEYS[linkError.code ?? ''];
+      setError(new LocalizedError(key ? { key } : { key: 'auth:social.startFailed', values: { provider: providerLabel(provider) } }));
     }
   };
 
@@ -170,7 +171,7 @@ export const SignInMethodsSettings = () => {
       </ul>
 
       {methodCount === 1 && socialIdentities.length === 1 && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t('account.signInMethods.lastMethodHint')}</p>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t('account.signInMethods.lastMethodHint', { provider: providerLabel(socialIdentities[0]!.provider) })}</p>
       )}
       <ErrorNotice error={error} />
       {success && <Notice tone="success" className="mt-3">{success}</Notice>}

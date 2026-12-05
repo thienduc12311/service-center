@@ -877,7 +877,8 @@
       "description": "The ways you can sign in to this account.",
       "provider": {
         "email": "Email and password",
-        "google": "Google"
+        "google": "Google",
+        "apple": "Apple"
       },
       "connect": "Connect",
       "connected": "Connected",
@@ -887,7 +888,7 @@
       "disconnectBody": "You won't be able to sign in with {{provider}} anymore. You can connect it again later.",
       "disconnectFailed": "We couldn't disconnect it. Please try again.",
       "lastMethod": "This is your only way to sign in, so it can't be disconnected.",
-      "lastMethodHint": "Google is your only way to sign in. Add a password so you can also sign in with your email, including in the mobile app.",
+      "lastMethodHint": "{{provider}} is your only way to sign in. Add a password so you can also sign in with your email.",
       "linked": "{{provider}} is now connected.",
       "disconnected": "{{provider}} was disconnected."
     },
@@ -901,7 +902,8 @@
       "saved": "Your password is saved.",
       "codeSent": "To confirm it's you, we emailed a code to {{email}}. Enter it below.",
       "code": "Code",
-      "codeInvalid": "That code isn't right or has expired. Check the email and try again."
+      "codeInvalid": "That code isn't right or has expired. Check the email and try again.",
+      "addHintEmail": "Add a password so you can also sign in with your email."
     },
     "addPasswordPrompt": {
       "body": "Add a password to also use the Service Center mobile app.",

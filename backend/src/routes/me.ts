@@ -1,7 +1,9 @@
 import { Router, type Request } from 'express';
 import {
   PERSON_LINK_REQUIRED,
+  appleTokenSchema,
   deleteAccountSchema,
+  type AppleTokenInput,
   userBlockParamsSchema,
   updateLanguagePreferenceSchema,
   updateProfileSchema,
@@ -24,6 +26,7 @@ import {
   unblockUser,
   type AccountCaller,
 } from '../services/account.js';
+import { saveAppleToken } from '../services/apple-tokens.js';
 
 export const meRouter: Router = Router();
 
@@ -79,6 +82,15 @@ meRouter.get('/account-deletion', async (req, res) => {
  */
 meRouter.delete('/', validateBody(deleteAccountSchema), async (req, res) => {
   res.json(await deleteAccount(accountCaller(req)));
+});
+
+/**
+ * After a Sign in with Apple, keeps what Apple handed the client so deleting
+ * the account can revoke Apple's access (docs/specs/social-login.md).
+ * `stored: false` when this server has no Apple key; clients ignore failures.
+ */
+meRouter.post('/apple-token', validateBody(appleTokenSchema), async (req, res) => {
+  res.json(await saveAppleToken(req.auth.userId, req.body as AppleTokenInput));
 });
 
 // ---------------------------------------------------------------- blocks --

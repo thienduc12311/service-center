@@ -12,15 +12,17 @@ import {
 } from '@service-center/shared';
 import { api } from '../src/lib/api';
 import { env } from '../src/lib/env';
-import { holdPendingInvite, takePendingInvite } from '../src/lib/pending-invite';
+import { dropPendingInvite, holdPendingInvite } from '../src/lib/pending-invite';
 import { supabase } from '../src/lib/supabase';
 import { useAuth } from '../src/providers/AuthProvider';
 import { Button, Card, ErrorNotice, Field, Loading, Screen, ScreenHeader } from '../src/components/ui';
 import { Reveal } from '../src/components/motion';
+import { SocialSignIn } from '../src/components/SocialSignIn';
+import { isAppleRelayEmail } from '../src/lib/social-auth';
 import type { Theme } from '../src/lib/theme';
 import { useThemedStyles } from '../src/lib/useTheme';
 import { useRecipientLanguage } from '../src/i18n';
-import { localizeAuthError } from './(auth)/login';
+import { localizeAuthError } from '../src/lib/auth-errors';
 import { outcomeAfterPreviewError, outcomeForExistingLogin, stageAfterPreview } from '../src/lib/invite-flow';
 
 type Stage =
@@ -62,7 +64,9 @@ export default function AcceptInviteScreen() {
   const { session, refreshUser, switchOrganization, signOut } = useAuth();
   const router = useRouter();
   const styles = useThemedStyles(makeStyles);
-  const params = useLocalSearchParams<{ token?: string | string[] }>();
+  const params = useLocalSearchParams<{ token?: string | string[]; social?: string | string[] }>();
+  // Back from signing in with Google or Apple on this invitation.
+  const cameFromSocial = params.social === '1';
   const parsedToken = externalLinkTokenSchema.safeParse(params.token);
   const token = parsedToken.success ? parsedToken.data : null;
 
@@ -194,11 +198,21 @@ export default function AcceptInviteScreen() {
       if (token) holdPendingInvite(token);
       await signOut();
     } catch (err) {
-      takePendingInvite();
+      dropPendingInvite();
       setError(err);
     } finally {
       setBusy(false);
     }
+  };
+
+  /**
+   * Signing in with Google or Apple reloads the account, which drops this
+   * screen: the root layout reopens the invitation once it has loaded, to
+   * join (same email) or explain a different one.
+   */
+  const holdForSocial = (): void => {
+    setError(null);
+    if (token) holdPendingInvite(token, true);
   };
 
   const join = async (): Promise<void> => {
@@ -275,6 +289,7 @@ export default function AcceptInviteScreen() {
                 <ErrorNotice error={error} />
                 <Button title={t('invite.signInToJoin')} onPress={() => void submitExisting()} loading={busy} disabled={!password} />
                 <Button variant="secondary" title={t('invite.goToSignIn')} onPress={() => router.replace('/(auth)/login')} />
+                <SocialSignIn onStart={holdForSocial} onAbandon={dropPendingInvite} />
               </Card>
             </Reveal>
           ) : null}
@@ -282,11 +297,30 @@ export default function AcceptInviteScreen() {
           {stage === 'signed-in-as-other' && preview ? (
             <Reveal index={1}>
               <Card>
-                <Text style={styles.body}>
-                  {t('invite.signedInAsOther', { current: session?.user.email ?? '', email: preview.email })}
-                </Text>
+                {cameFromSocial ? (
+                  <>
+                    <Text accessibilityRole="header" style={styles.heading}>
+                      {t('invite.mismatchTitle', { email: preview.email })}
+                    </Text>
+                    <Text style={styles.body}>
+                      {t('invite.mismatchBody', { current: session?.user.email ?? '', email: preview.email })}
+                    </Text>
+                    {isAppleRelayEmail(session?.user.email) ? (
+                      <Text style={styles.body}>{t('invite.mismatchAppleRelay')}</Text>
+                    ) : null}
+                    <Text style={styles.body}>{t('invite.mismatchAdmin')}</Text>
+                  </>
+                ) : (
+                  <Text style={styles.body}>
+                    {t('invite.signedInAsOther', { current: session?.user.email ?? '', email: preview.email })}
+                  </Text>
+                )}
                 <ErrorNotice error={error} />
-                <Button title={t('invite.signOutAndContinue')} onPress={() => void signOutToContinue()} loading={busy} />
+                <Button
+                  title={cameFromSocial ? t('invite.useDifferentAccount') : t('invite.signOutAndContinue')}
+                  onPress={() => void signOutToContinue()}
+                  loading={busy}
+                />
                 <Button variant="secondary" title={t('invite.goToApp')} onPress={() => router.replace('/(tabs)')} />
               </Card>
             </Reveal>
@@ -348,6 +382,7 @@ export default function AcceptInviteScreen() {
                 />
                 <ErrorNotice error={error} />
                 <Button title={t('invite.createAccount')} onPress={() => void submit()} loading={busy} />
+                <SocialSignIn onStart={holdForSocial} onAbandon={dropPendingInvite} />
               </Card>
             </Reveal>
           ) : null}
@@ -367,4 +402,5 @@ const makeStyles = (theme: Theme) =>
       gap: theme.space.xxl,
     },
     body: { ...theme.type.body, color: theme.color.inkMuted },
+    heading: { ...theme.type.heading, color: theme.color.ink },
   });

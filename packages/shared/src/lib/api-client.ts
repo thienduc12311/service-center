@@ -13,6 +13,7 @@ import type {
 import type { CreateApiCredentialRequest, CreateWebhookEndpointInput, SetWebhookEnabledInput } from '../schemas/integrations.js';
 import type { LanguagePreferenceResponse, UpdateLanguagePreferenceInput } from '../schemas/language.js';
 import type { AccountDeletionPlan, AccountDeletionResult, AuthConfig, BlockedUser, UserBlockRow } from '../types/account.js';
+import type { AppleTokenInput } from '../schemas/account.js';
 import type {
   AdminUserDetail,
   AdminUserDeletionResult,
@@ -670,6 +671,8 @@ export class ServiceCenterApi {
   accountDeletionPlan = () => this.request<AccountDeletionPlan>('GET', '/api/v1/me/account-deletion');
   /** Permanently deletes the caller's account (and any organization they are the only member of). Sign out afterwards. */
   deleteAccount = () => this.request<AccountDeletionResult>('DELETE', '/api/v1/me', { confirm: true });
+  /** After a Sign in with Apple, so deleting the account can revoke Apple's access. Best effort. */
+  saveAppleToken = (input: AppleTokenInput) => this.request<{ stored: boolean }>('POST', '/api/v1/me/apple-token', input);
   /** People the caller blocked, newest first. */
   blockedUsers = () => this.request<BlockedUser[]>('GET', '/api/v1/me/blocks');
   /** Hides this person's messages and comments from the caller and stops their notifications. Idempotent. */

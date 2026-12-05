@@ -19,8 +19,9 @@ const config = {
   name: 'Service Center',
   slug: 'service-center',
   owner: 'thienduc12311',
-  // The App Store's marketing version; it must rise above the last store release (1.0.1).
-  version: '1.0.2',
+  // The App Store's marketing version; it must rise above the last store release.
+  // 1.0.3 adds native modules (Sign in with Apple), so it needs a new build, not an OTA update.
+  version: '1.0.3',
   // Over-the-air JavaScript updates (EAS Update). The fingerprint changes
   // whenever native code does, so an update only reaches builds that can run it.
   runtimeVersion: { policy: 'fingerprint' },
@@ -32,6 +33,8 @@ const config = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'com.servicecenter.app',
+    // Sign in with Apple (docs/specs/social-login.md): adds the entitlement.
+    usesAppleSignIn: true,
     // HTTPS only — exempt from export-compliance documentation, so TestFlight
     // doesn't ask on every build.
     config: { usesNonExemptEncryption: false },
@@ -63,6 +66,7 @@ const config = {
   plugins: [
     'expo-router',
     'expo-updates',
+    'expo-apple-authentication',
     // The notification icon/colour only apply to a native build; in Expo Go
     // the default OS presentation is used.
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#4f46e5' }],

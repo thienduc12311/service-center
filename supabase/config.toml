@@ -28,7 +28,7 @@ file_size_limit = "50MiB"
 enabled = true
 site_url = "http://localhost:5173"
 # Social sign-in returns to /auth/callback (web) and /accept-invite; mobile uses the app scheme.
-additional_redirect_urls = ["http://localhost:5173", "http://localhost:5173/**", "servicecenter://auth-callback", "exp://127.0.0.1:8081"]
+additional_redirect_urls = ["http://localhost:5173", "http://localhost:5173/**", "servicecenter://auth-callback", "exp://127.0.0.1:8081", "exp://127.0.0.1:8081/--/auth-callback"]
 # W7-JRN-D3: 15 minutes bounds what a signed-out token can still read where the
 # session check cannot run (Realtime). Hosted projects: set the same value in
 # Dashboard > Authentication > Sessions (JWT expiry). See docs/adr/0005-*.md.
@@ -63,7 +63,7 @@ enabled = true
 enable_confirmations = true
 double_confirm_changes = true
 
-# Social sign-in, phase 1: Google (docs/specs/social-login.md). Off locally until you create
+# Social sign-in (docs/specs/social-login.md). Off locally until you create
 # your own OAuth clients (docs/operations/social-login-setup.md): put the
 # values in supabase/.env, switch `enabled` on in your working copy only, and
 # restart. Hosted projects are configured in the dashboard instead.
@@ -71,4 +71,12 @@ double_confirm_changes = true
 enabled = false
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+skip_nonce_check = false
+
+[auth.external.apple]
+enabled = false
+# The Services ID and the iOS bundle ID, comma separated: native iOS sign-in
+# tokens are issued to the bundle ID.
+client_id = "env(SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
 skip_nonce_check = false

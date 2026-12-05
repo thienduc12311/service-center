@@ -36,6 +36,7 @@ import { findConfirmedUserIdByEmail } from './auth-users.js';
 import { platformAdminInvitationEmail } from './email/templates/platform-admin-invitation.js';
 import { sendPlatformEmails } from './platform-email.js';
 import type { PlatformActor } from './platform-admin.js';
+import { revokeStoredAppleToken, takeStoredAppleToken } from './apple-tokens.js';
 
 /**
  * Super-admin user management and super-admin invitations. Service role
@@ -123,10 +124,14 @@ export const deleteUser = async (
     throw error;
   }
 
+  // Sign in with Apple: read now, revoked once the login is gone (the row goes with it).
+  const appleToken = await takeStoredAppleToken(userId);
+
   // Re-checks the plan under lock, writes the audit line and deletes the login in one transaction.
   const rows = (await unwrap(raw(adminDb).rpc('admin_delete_user', { p_actor: actor.userId, p_user: userId }))) as
     | AdminDeletedOrganizationRow[]
     | null;
+  await revokeStoredAppleToken(appleToken);
   return { deleted_organizations: (rows ?? []).map(mapAdminDeletedOrganization) };
 };
 

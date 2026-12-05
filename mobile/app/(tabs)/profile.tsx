@@ -587,6 +587,14 @@ export default function ProfileScreen() {
             <SectionHeader title={t('account.entry')} />
             <Card compact style={styles.rows}>
               <SettingsRow
+                icon="person"
+                accent={theme.accent.neutral}
+                title={t('account.signInMethods.title')}
+                hint={t('account.signInMethods.description')}
+                onPress={() => router.push('/sign-in-methods')}
+              />
+              <SettingsRow
+                divided
                 icon="people"
                 accent={theme.accent.neutral}
                 title={t('account.blockedEntry')}
