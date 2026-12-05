@@ -17,7 +17,7 @@ const config = {
   name: 'Service Center',
   slug: 'service-center',
   owner: 'thienduc12311',
-  version: '0.1.1',
+  version: '0.1.2',
   orientation: 'portrait',
   scheme: 'servicecenter',
   userInterfaceStyle: 'automatic',
