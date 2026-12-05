@@ -92,7 +92,7 @@ export const AuthCallbackPage = () => {
     );
   }
 
-  const provider = t(`social.providerName.${pending?.provider ?? 'google'}`);
+  const provider = t(`social.providerName.${pending?.provider ?? 'any'}`);
   return (
     <AuthLayout corner={<LocaleSwitcher />}>
       <div className="card flex flex-col items-center gap-3 p-8 text-center text-sm text-slate-600 dark:text-slate-300">

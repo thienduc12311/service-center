@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import * as AppleAuthentication from 'expo-apple-authentication';
 import Svg, { Path } from 'react-native-svg';
 import type { SocialProvider } from '@service-center/shared';
-import { usesNativeApple } from '../lib/social-auth';
 import { signInWithProvider, type SocialFlowResult } from '../lib/social-sign-in';
 import { useSocialButtons } from '../lib/useSocialProviders';
 import type { Theme } from '../lib/theme';
@@ -41,30 +39,17 @@ interface ProviderButtonProps {
 }
 
 /**
- * One provider's button. Apple on iOS is Apple's own native button; elsewhere
- * Apple is black (white in dark mode) and Google follows its light/dark
- * neutral button.
+ * One provider's button: Apple black (white in dark mode) with its logo, per
+ * Apple's button guidelines, and Google its light/dark neutral button. Not
+ * Apple's native button view, which is missing wherever the native module is
+ * (Expo Go) and would show a red error in the login card; the native sheet
+ * still runs on iOS.
  */
 const ProviderButton = ({ provider, pending, disabled, onPress }: ProviderButtonProps) => {
   const { t } = useTranslation('auth');
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const dark = theme.scheme === 'dark';
-
-  if (usesNativeApple(provider, Platform.OS)) {
-    return (
-      <View style={[styles.nativeWrap, disabled && styles.disabled]} pointerEvents={disabled ? 'none' : 'auto'}>
-        <AppleAuthentication.AppleAuthenticationButton
-          buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-          buttonStyle={dark ? AppleAuthentication.AppleAuthenticationButtonStyle.WHITE : AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-          cornerRadius={theme.radius.md}
-          style={styles.native}
-          onPress={onPress}
-        />
-        {pending ? <ActivityIndicator style={StyleSheet.absoluteFill} color={dark ? '#000' : '#fff'} /> : null}
-      </View>
-    );
-  }
 
   const apple = provider === 'apple';
   const background = apple ? (dark ? '#fff' : '#000') : dark ? '#131314' : '#fff';
@@ -159,9 +144,6 @@ const makeStyles = (theme: Theme) =>
     divider: { flexDirection: 'row', alignItems: 'center', gap: theme.space.md },
     rule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: theme.color.border },
     or: { ...theme.type.eyebrow, color: theme.color.inkFaint },
-    nativeWrap: { height: BUTTON_HEIGHT, justifyContent: 'center' },
-    native: { width: '100%', height: BUTTON_HEIGHT },
-    disabled: { opacity: 0.6 },
     button: {
       height: BUTTON_HEIGHT,
       flexDirection: 'row',

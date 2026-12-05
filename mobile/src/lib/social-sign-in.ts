@@ -9,6 +9,7 @@ import { createClient, isAuthError, type Session } from '@supabase/supabase-js';
 import { LocalizedError, ServiceCenterApi, type AppleTokenInput, type SocialProvider } from '@service-center/shared';
 import { env } from './env';
 import { supabase } from './supabase';
+import { installWebCrypto } from './web-crypto-polyfill';
 import { appleFullName, isCancellation, parseAuthRedirect, socialErrorKey, toHex, usesNativeApple } from './social-auth';
 
 /**
@@ -34,8 +35,9 @@ export type SocialFlowResult = 'done' | 'cancelled';
 /** Where the provider round trip comes back to (servicecenter://auth-callback, or exp://… in Expo Go). */
 export const authCallbackUrl = (): string => Linking.createURL('auth-callback');
 
-const pkceClient = () =>
-  createClient(env.supabaseUrl, env.supabaseAnonKey, {
+const pkceClient = () => {
+  installWebCrypto();
+  return createClient(env.supabaseUrl, env.supabaseAnonKey, {
     auth: {
       flowType: 'pkce',
       // Memory only: the code verifier lives as long as this one flow.
@@ -46,8 +48,13 @@ const pkceClient = () =>
       storageKey: 'service-center.social-auth',
     },
   });
+};
 
-const failure = (code: string | null | undefined) => new LocalizedError({ key: socialErrorKey(code) });
+/** Brand names, the same in every language; the messages say which provider failed. */
+const PROVIDER_NAMES: Record<SocialProvider, string> = { google: 'Google', apple: 'Apple' };
+
+const failure = (provider: SocialProvider, code: string | null | undefined) =>
+  new LocalizedError({ key: socialErrorKey(code), values: { provider: PROVIDER_NAMES[provider] } });
 
 const errorCodeOf = (error: unknown): string | null => {
   if (isAuthError(error)) return error.code ?? null;
@@ -95,12 +102,12 @@ const appleCredential = async () => {
       ],
       nonce: hashedNonce,
     });
-    if (!credential.identityToken) throw failure(null);
+    if (!credential.identityToken) throw failure('apple', null);
     return { credential, identityToken: credential.identityToken, rawNonce };
   } catch (error) {
     if (isCancellation(errorCodeOf(error))) return null;
     if (error instanceof LocalizedError) throw error;
-    throw failure(errorCodeOf(error));
+    throw failure('apple', errorCodeOf(error));
   }
 };
 
@@ -120,36 +127,37 @@ const afterNativeApple = async (
  * on the PKCE client. `start` asks Supabase for the provider URL.
  */
 const browserFlow = async (
+  provider: SocialProvider,
   client: ReturnType<typeof pkceClient>,
   start: (redirectTo: string) => Promise<{ url: string | null; errorCode: string | null }>,
 ): Promise<Session | null> => {
   const redirectTo = authCallbackUrl();
   const { url, errorCode } = await start(redirectTo);
-  if (!url) throw failure(errorCode);
+  if (!url) throw failure(provider, errorCode);
   const result = await WebBrowser.openAuthSessionAsync(url, redirectTo);
   if (result.type !== 'success') return null;
   const redirect = parseAuthRedirect(result.url);
   if (redirect.errorCode) {
     if (isCancellation(redirect.errorCode)) return null;
-    throw failure(redirect.errorCode);
+    throw failure(provider, redirect.errorCode);
   }
-  if (!redirect.code) throw failure(null);
+  if (!redirect.code) throw failure(provider, null);
   const { data, error } = await client.auth.exchangeCodeForSession(redirect.code);
-  if (error || !data.session) throw failure(errorCodeOf(error));
+  if (error || !data.session) throw failure(provider, errorCodeOf(error));
   return data.session;
 };
 
 /** Gives the app's own client the session a browser flow produced. */
-const adoptSession = async (session: Session): Promise<void> => {
+const adoptSession = async (provider: SocialProvider, session: Session): Promise<void> => {
   const { error } = await supabase.auth.setSession({
     access_token: session.access_token,
     refresh_token: session.refresh_token,
   });
-  if (error) throw failure(errorCodeOf(error));
+  if (error) throw failure(provider, errorCodeOf(error));
 };
 
 const afterBrowserFlow = async (provider: SocialProvider, session: Session): Promise<void> => {
-  await adoptSession(session);
+  await adoptSession(provider, session);
   if (provider === 'apple' && session.provider_refresh_token) {
     await saveAppleToken(session.access_token, { refresh_token: session.provider_refresh_token });
   }
@@ -165,13 +173,13 @@ export const signInWithProvider = async (provider: SocialProvider): Promise<Soci
       token: apple.identityToken,
       nonce: apple.rawNonce,
     });
-    if (error) throw failure(errorCodeOf(error));
+    if (error) throw failure('apple', errorCodeOf(error));
     await afterNativeApple(data.session, apple.credential);
     return 'done';
   }
 
   const client = pkceClient();
-  const session = await browserFlow(client, async (redirectTo) => {
+  const session = await browserFlow(provider, client, async (redirectTo) => {
     const { data, error } = await client.auth.signInWithOAuth({
       provider,
       options: {
@@ -198,7 +206,7 @@ export const connectProvider = async (provider: SocialProvider): Promise<SocialF
       token: apple.identityToken,
       nonce: apple.rawNonce,
     });
-    if (error) throw failure(errorCodeOf(error));
+    if (error) throw failure('apple', errorCodeOf(error));
     await afterNativeApple(data.session, apple.credential);
     return 'done';
   }
@@ -207,15 +215,15 @@ export const connectProvider = async (provider: SocialProvider): Promise<SocialF
   // if it is about to expire, so the PKCE client never refreshes (and so
   // never rotates) the app's refresh token itself.
   const { data: current, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError || !current.session) throw failure(errorCodeOf(sessionError));
+  if (sessionError || !current.session) throw failure(provider, errorCodeOf(sessionError));
   const client = pkceClient();
   const { error: setError } = await client.auth.setSession({
     access_token: current.session.access_token,
     refresh_token: current.session.refresh_token,
   });
-  if (setError) throw failure(errorCodeOf(setError));
+  if (setError) throw failure(provider, errorCodeOf(setError));
 
-  const session = await browserFlow(client, async (redirectTo) => {
+  const session = await browserFlow(provider, client, async (redirectTo) => {
     const { data, error } = await client.auth.linkIdentity({
       provider,
       options: {
